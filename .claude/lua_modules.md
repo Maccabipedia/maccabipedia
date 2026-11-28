@@ -1007,10 +1007,28 @@ The subpages built their own `Competition IN (…)` with
   `/שליפת נתונים` and the two biggest-results tables call
   `Module:FootballCompetition` (`seasons`, `biggest`). Its WHERE comes from
   `FootballQueries.build`, so the quote rule lives in one place.
-- Not moved: `הצגת שיאנים` (it goes through the shared
-  `שיאני כמות אירועי שחקן/עיצוב חדש`, and unofficial competitions such as
-  Melchett hide that section) and `הצגת הישגים` (it reads `Achievements`, which
-  has no quote-bearing row to measure a rule on).
+- `הצגת שיאנים` (records, PR #325): the four boxes keep the template's own
+  markup and each asks `leaderboardTab` (block `competition-records`, ONE tab
+  `רשמי`, the season page's boxes) for its rows - the shared leaderboard, so
+  one query for the four instead of four through the 128-caller
+  `שיאני כמות אירועי שחקן/עיצוב חדש`, which is untouched. Two settings make it
+  render as the old boxes did: the football row template takes positional
+  arguments (the "עוד" link's ViewData URL is built for that), and
+  `moreSharesLine` drops the newline after the link - the old box closed on
+  the link's line, so no `<p>` wrapped it; a newline adds one and its margin.
+  Deliberate departures: players tied at the last row are cut by name (the
+  old `ORDER BY COUNT(*)` cut them arbitrarily, and differed between two
+  renders of the same template on 11 of 21 pages), and the "עוד" URL is the
+  layer's. Kept as it was: a box with exactly ten players shows "עוד" (Cargo's
+  rule; the link opens an empty page).
+- `הצגת הישגים` (achievements, PR #325): its three lists
+  (`כדורגל/שליפות/מפעל/רשימת השתתפויות|זכיות|סגנויות`, also used by
+  פורטל מפעלים, קטגוריה:מפעלי כדורגל and תארים (כדורגל)) call
+  `FootballCompetition|achievementSeasons` - the template's query with only
+  the list quoted, by `Queries.inList('Achievements.Competition', …)` and the
+  rule `apostropheOnly` (measured 2026-11-28: the column stores גביע אופא, no
+  quote character anywhere). No order is passed: the page reads the first and
+  last season by position, from Cargo's default order, as before.
 
 Gate: `compare_competition_pages.py`, removed after the rollout (it is in the
 history of PR #320 if these templates are rewritten again). Its `check` is the
@@ -1018,7 +1036,14 @@ part worth rebuilding: every page's box, biggest-results margins and seasonal
 summary recomputed from Cargo with quote-blind matching. The records section
 needs its own comparison: lists that end on a tie name a different player
 between two renders of the SAME template (11 of 21 pages, old vs old), so
-compare it with player names masked - counts and labels must match. Two traps it
+compare it with player names masked - counts and labels must match. PR #325
+ran a scratch copy (not in the repo) with two additions: records old vs new per
+box - the markup around the rows byte for byte (the "עוד" URL aside), the same
+count at every rank, the same players at every count except the last count of
+a box cut at ten - and records + achievements against Cargo (the top ten counts,
+each player's own count, the link rule; each list's size, first and last
+season). A planted wrong filter in the module failed the check, which proved
+the pages ran the new code where old and new render the same. Two traps it
 now guards against, each of which once produced a false pass or a false failure:
 
 - **`action=parse&page=` can answer from the parser cache.** Right after the
@@ -1051,6 +1076,27 @@ now guards against, each of which once produced a false pass or a false failure:
   `id="הניצחונות הגדולים"`; MediaWiki writes `id="הניצחונות_הגדולים"`, so
   the biggest-results margins were never compared until the selftest altered a
   score and `check` passed it. A missing section is now a failure.
+- **A module is listed as `יחידה:`, not `Module:`, in `prop=templates`.**
+  `--new-uses Module:FootballCompetition` fails on every page even when the
+  module ran. On the achievements lists (PR #325) the competition pages
+  already used the module, so neither name proves anything there; the proof
+  was a planted candidate (wins asking for runner-ups) that changed all three
+  non-competition callers and 15 competition pages, while the real one changed
+  none.
+- **The prod module gate caught what local tests and the review missed (PR #325).**
+  `mw.uri.fullUrl` lists the query parameters in the Lua table's internal
+  order, and that order follows how the table was built. Adding three keys
+  to an already-built table, instead of writing them in the literal,
+  reordered the basketball leaderboards' "עוד" URL: the same link, different
+  bytes. Build a URL's parameters as one whole literal per case. The stub
+  tests cannot see this (the stub's URL builder is not MediaWiki's). Only a
+  byte comparison of real renders can.
+- **After a template switch, CI's before/after screenshots show the base side
+  broken.** The visual-diff job runs master's modules against templates it
+  downloads from prod, so once the new templates are live, a page that calls a
+  function only the PR's modules have shows red errors in "before" (גביע מלצ'ט,
+  PR #325). That is the job's mix of versions, not the live page. Check the
+  live page itself.
 
 `check` recomputes every page's box and its biggest-results margins from Cargo,
 matching names with quotes stripped on both sides, so it shares nothing with
