@@ -799,28 +799,40 @@ function StatsBlock.new(Queries, blocksData, name)
 		local query = FootballQueries.leaderboardColumnQuery(shared, columns, box.key .. '/' .. category)
 		local key = FootballQueries.groupKeyColumn(declaration.groupBy)
 		local record = box.sum and ('SUM(' .. FootballQueries.sumColumn(box.sum) .. ')') or 'COUNT(*)'
-		local parameters = {
+		-- Two whole literals, not one table patched after: the URL lists the
+		-- parameters in the table's internal order, which follows how it was
+		-- built, and a patched table reordered the basketball links' URL.
+		if declaration.rowArgs then
+			return tostring(mw.uri.fullUrl('מיוחד:ViewData', {
+				tables = query.tables,
+				join_on = query.join,
+				where = query.where,
+				fields = record .. '=' .. declaration.rowArgs[2] .. ', ' .. key .. '=' .. declaration.rowArgs[1],
+				group_by = key,
+				order_by = declaration.rowArgs[2] .. ' DESC',
+				format = 'template',
+				template = declaration.rowTemplate,
+				['named args'] = 'yes',
+				default = declaration.emptyText or '',
+				offset = tostring(top),
+				limit = '100',
+			}))
+		end
+		-- A row template that reads its arguments by position (football's):
+		-- name first, record second, ties by name as the box orders them.
+		return tostring(mw.uri.fullUrl('מיוחד:ViewData', {
 			tables = query.tables,
 			join_on = query.join,
 			where = query.where,
+			fields = key .. ', ' .. record,
 			group_by = key,
+			order_by = record .. ' DESC, ' .. key,
 			format = 'template',
 			template = declaration.rowTemplate,
 			default = declaration.emptyText or '',
 			offset = tostring(top),
 			limit = '100',
-		}
-		if declaration.rowArgs then
-			parameters.fields = record .. '=' .. declaration.rowArgs[2] .. ', ' .. key .. '=' .. declaration.rowArgs[1]
-			parameters.order_by = declaration.rowArgs[2] .. ' DESC'
-			parameters['named args'] = 'yes'
-		else
-			-- A row template that reads its arguments by position (football's):
-			-- name first, record second, ties by name as the box orders them.
-			parameters.fields = key .. ', ' .. record
-			parameters.order_by = record .. ' DESC, ' .. key
-		end
-		return tostring(mw.uri.fullUrl('מיוחד:ViewData', parameters))
+		}))
 	end
 
 	--- Run ONE query for every box in every category worth priming with this one,
