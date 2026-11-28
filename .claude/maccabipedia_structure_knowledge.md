@@ -103,7 +103,7 @@ All stats consumer templates filter Maccabi rows with `Team=1`, so the mismatch 
 
 ### Where Cargo declarations and stores live (template layout)
 
-- Almost every `#cargo_declare` lives on a dedicated template under `תבנית:טבלאות מידע/<table name in Hebrew>` (exception: `תבנית:קטלוג כרטיסים` declares `Tickets_Catalog` itself) (e.g. `תבנית:טבלאות מידע/משחקי כדורגל` declares `Football_Games`). These are **never transcluded by content pages**. Enumerate them via `api.php?action=query&list=pageswithprop&pwppropname=CargoTableName` (64 tables as of June 2026).
+- Almost every `#cargo_declare` lives on a dedicated template under `תבנית:טבלאות מידע/<table name in Hebrew>` (exception: `תבנית:קטלוג כרטיסים` declares `Tickets_Catalog` inline and is transcluded like a content template) (e.g. `תבנית:טבלאות מידע/משחקי כדורגל` declares `Football_Games`). These are **never transcluded by content pages**. Enumerate them via `api.php?action=query&list=pageswithprop&pwppropname=CargoTableName` (64 tables as of June 2026).
 - Only **2** templates use `#cargo_attach`, both basketball (`משחק כדורסל/שמירת משחק לקארגו`, `…/שמירת נתוני שחקנים/שמירת שחקן`). Enumerate via `pwppropname=CargoAttachedTable`.
 - Everything else stores via `#cargo_store` directly inside the content templates (e.g. `תבנית:קטלוג משחקים` stores `Football_Games`, `Games_Events`, `Games_Referees`, `Games_Videos`, `Football_Games_Uniforms` inline). Consequence: Cargo's "recreate data" tooling (which re-parses only pages transcluding declaring/attached templates) rebuilds almost nothing on this wiki — rows exist because they're written at page-save time. The mapping tables (`Days_In_Week`, `מיפוי…`) are stored by parsing the declaring template page itself.
 - Third source: **central data-entry pages** — the whole `Competitions` / `Basketball_Competitions` / `Volleyball_Competitions` catalog is stored from one page per sport (`הזנת מפעלי כדורגל/כדורסל/כדורעף`), not from the competition pages (those store only `Football_Competitions_Map`). The player/season stat queries INNER-join these catalogs (League/Trophy/International/Official flags), so a wiki copy missing the הזנת pages renders every aggregate as 0.
@@ -876,31 +876,56 @@ MediaWiki's `Special:UnusedTemplates` / `UnusedImages` / `UnusedCategories` and 
 links and transclusions. These pages show up on those lists but are in use, or are kept on purpose. Never delete
 one for being on a list.
 
+**Picked or read at run time**
+- **Main-page rotation pages** (`עמוד ראשי/ערך מומלץ/*`, `…/ציטוט מכביסטי/*`, `…/סטטיסטיקה מתחלפת/*`, rotating
+  images). The main-page templates choose them at random from a category, with DPL `randomcount` seeded by the
+  date, and transclude the pick with `{{:{{#arrayindex…}}}}`. Only the current pick has a link, so the rest sit
+  on Lonelypages. Here the category is the mechanism: membership *is* the use.
 - **Tracking pages and tracking categories**: see `.claude/tracking_categories.md`. A tracking page is read, not
   transcluded. An empty tracking category means nothing is broken today *only if a template still adds it* (see
   the rename case below).
-- **Cargo declaration templates** (`#cargo_declare`, mostly `תבנית:טבלאות מידע/*` — §5 — but not only, e.g.
-  `תבנית:קטלוג כרטיסים`) are never transcluded. Some also hold mapping-table rows.
-- **Files the skin or LocalSettings load by URL**: no wiki page links them.
+- **Names built at run time.** Each name is used the day its page or item exists. Patterns:
+  - Files: `{{דגל|country}}` flags. Profile photos `<name> - פרופיל.png`, and `<display name>-פרופיל.png` /
+    `.jpg` with no spaces (the per-sport profile templates and `תבנית:פרופיל`). Portal images `<name> מפעלים.jpg`,
+    `<name> מתקנים.jpg`; the portal templates strip `'` and `"` from the name first (`שם ללא גרש וגרשיים`).
+  - Templates: `{{פרופיל/פרטים מקצועיים/{{var:סוג פרופיל}}}}` and its `/סטטיסטיקות/`, `/משחקים בולטים/`,
+    `/מספרים עונתיים/` siblings; per-season tables `{{טבלת ליגת כדורגל {{var: עונה להצגה}}}}` and the like
+    (`.claude/season_page_tables.md`).
+  - Repo code: bots and Lua modules name pages in quoted strings, with `_` and f-strings (e.g. the league-table
+    updaters build `תבנית:טבלת ליגת כדורסל {season}`, and may write next season's table before any page asks for
+    it). A page a bot reads or writes by title is in use.
 - **Icons in a `#switch` branch no page uses today**, often written lowercase (`fb-…`). The branch fires the day
   its value appears.
-- **File names built at render time.** Each file is used the day its page or item exists. Patterns:
-  - `{{דגל|country}}` flags.
-  - Profile photos: `<name> - פרופיל.png`, and also `<display name>-פרופיל.png` / `.jpg` with no spaces
-    (the per-sport profile templates and `תבנית:פרופיל`).
-  - Portal images: `<name> מפעלים.jpg`, `<name> מתקנים.jpg`. The portal templates strip `'` and `"` from the
-    name first (`שם ללא גרש וגרשיים`), so search for the name without them.
+- **Files the skin or LocalSettings load by URL**: no wiki page links them.
+
+**Data and forms**
+- **Pages that store Cargo rows** (§5): the `הזנת …` data-entry pages (`הזנת מפעלי כדורגל/כדורסל/כדורעף`,
+  `הזנת זוכי תארים בכדורגל`) are on Lonelypages. Deleting one empties a whole table, and the stats with it.
+- **Cargo declaration templates** (`תבנית:טבלאות מידע/*`) are never transcluded. Some also hold mapping-table rows.
+- **Page Forms**: a template named only in a `טופס:` page's `{{{for template|…}}}`, and query-form templates
+  that render only in `Special:RunQuery`, never look used. `טופס:` pages themselves sit on Lonelypages.
+- **Misnamed content**: a league-table template holding a real table under a name no season page asks for (a
+  wrong year, a reversed `1981/80`). Rename it to the name its season page builds; don't delete it, because it
+  may be the only copy.
+
+**Kept on purpose, or fixed rather than deleted**
 - **A template named in a `#cargo_query` it never runs**: a second `format=` overrides `template=`, e.g.
-  `תבנית:הפרדת שליפת קארגו` in `שופטי כדורעף ללא עמוד`. This one really is unused, but keep it: fixing that
-  query needs it. Decide together with the query.
+  `תבנית:הפרדת שליפת קארגו` in `שופטי כדורעף ללא עמוד`. It really is unused, but keep it: fixing that query needs
+  it. Decide together with the query.
 - **Categories checked by `#קיים`/`#ifexist`**: the check shows on `linkshere`. Deleting the category page
   changes what the checking page renders.
-- **Pages filed in any category by a person**: decide together with that category, not alone.
+- **Pages filed in a category by a person**: decide together with that category, not alone (but see the
+  rotation pages above, where the category is the use).
+- **Files linked as `[[:קובץ:X]]`** (a link, not a display) still show on UnusedImages.
 - **Unused archive files** (press scans, league-table clippings, programs, game videos): attach them to their
-  game or season page; don't delete them.
+  game or season page. A ticket, poster, scarf or uniform file that looks unused usually has a bad or missing
+  tag (its tracking category says so): fix the tag.
+- **Redirects nobody links to inside the wiki** are still entry points from the search box, Google and old
+  outside links. Delete only those left by renames in the file, template and category namespaces.
+- **Recent work**: a page created or edited in the last weeks may be work in progress. Ask its author.
 
-What *is* safe to delete. Each needs a live check per page first: no members, no links, no redirects to it, and
-text that is the stub (or nothing):
+**What is safe to delete.** Each needs a live check per page first: no members, no links, no redirects to it,
+and text that is the stub (or nothing):
 
 - **Empty categories holding only the AutoCreateCategoryPages stub.** When a page joins again, the extension
   usually recreates the same stub. Some ways of adding a category bypass it (§13, maintenance script), but the
@@ -912,9 +937,11 @@ text that is the stub (or nothing):
 - **Tracking categories a template renamed**: the old name is empty and no template adds it. Retarget the pages
   that name it (e.g. project pages) first.
 
-To check that nothing names a page, search the raw text of every page (what `Special:ReplaceText` finds).
-Normalise `_` to a space and drop invisible direction marks (U+200E/U+200F) on both sides first. Then match a
-*reference*, not a substring. A substring search hits longer names that start with this one (`מספר 1` inside
-`מספר 14`) and prose. For a title with a namespace prefix, match the name after its prefix with
-`[:=|]\s*NAME\s*(?=[\]|}\n]|$)`. For a main-namespace page or a template, also match `[[NAME`, `[[NAME#` and
-`{{NAME` (a template is called without its `תבנית:` prefix).
+**Checking that nothing names a page.** Search the raw text of every page (what `Special:ReplaceText` finds) *and*
+the repo (`packages/`, `infra/lua_modules/`, `skins/`, LocalSettings). On both sides, normalise `_` to a space,
+drop invisible direction marks (U+200E/U+200F), and decode `%D7…` URL-encoded titles. Then match a *reference*,
+not a substring. A substring search hits longer names that start with this one (`מספר 1` inside `מספר 14`) and
+prose. For a title with a namespace prefix, match the name after its prefix with
+`[:=|"']\s*NAME\s*(?=[\]|}\n"']|$)`. For a main-namespace page or a template, also match `[[NAME`, `[[NAME#` and
+`{{NAME`, because a template is called without its `תבנית:` prefix. Finally, check the name patterns above that
+are built at run time.
