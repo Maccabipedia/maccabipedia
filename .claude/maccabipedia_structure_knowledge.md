@@ -876,6 +876,17 @@ MediaWiki's `Special:UnusedTemplates` / `UnusedImages` / `UnusedCategories` and 
 links and transclusions. These pages show up on those lists but are in use, or are kept on purpose. Never delete
 one for being on a list.
 
+**The rule for any cleanup.** The wiki does not tag these pages (a marker category was considered and turned down:
+one more thing to keep tagged). So every cleanup must find them itself, twice: when it builds the list it
+suggests, and again in the delete script, live, right before each delete. A page that falls in a class below is
+never suggested and never deleted, even if it is on a list someone approved. Approval of a list does not override
+this check.
+
+A name built at run time counts only while the page that builds it is in use. For example `תבנית:פרופיל` is
+itself unused, so the `פרופיל/משחקים בולטים/<type>` pages it would build are dead too. In the same way, a
+declaration of a Cargo table that prod never created, or a season table holding only a "no league this year"
+comment that no season page asks for, is not protected.
+
 **Picked or read at run time**
 - **Main-page rotation pages** (`עמוד ראשי/ערך מומלץ/*`, `…/ציטוט מכביסטי/*`, `…/סטטיסטיקה מתחלפת/*`, rotating
   images). The main-page templates choose them at random from a category, with DPL `randomcount` seeded by the
