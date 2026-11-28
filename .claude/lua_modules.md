@@ -94,8 +94,8 @@ masks the names of a boundary tie (same record, same count), then compares byte 
 byte; the "עוד..." link's query string is normalised too (Cargo built it from the
 template's raw SQL text). 16/16 sample pages across every family passed that.
 
-The "עוד..." link shows only when MORE than ten players qualify (`result.more`
-from the query layer, which already ranks every player). Until PR #327 the tab
+The "עוד..." link shows only when more players qualify than the tab shows (`כמות`, usually ten;
+`result.more` from the query layer, which already ranks every player). Until PR #327 the tab
 path kept Cargo's rule (link at rows == limit), so a tab of exactly ten linked to
 an empty page, while football's tab-strip boxes already went by `result.more`.
 Both paths now decide the same way.
