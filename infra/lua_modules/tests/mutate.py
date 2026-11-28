@@ -124,7 +124,7 @@ MUTATIONS = [
     ('tab: the key ignores the limit', RENDERER,
      "VAR_PREFIX, blockName, keyed, top)", "VAR_PREFIX, blockName, keyed, 0)"),
     ('tab: no more link ever', RENDERER,
-     "local more = (declaration.moreText or '') ~= '' and #result.rows >= top", "local more = false and #result.rows >= top"),
+     "local more = (declaration.moreText or '') ~= '' and result.more", "local more = false and result.more"),
     # The live defect of 2026-09-23: an empty first line was trimmed away by #vardefine
     # and the top player of every small tab was read back as the link.
     ('tab: the link line has no prefix', RENDERER,
@@ -270,6 +270,8 @@ MUTATIONS = [
      "cards = 'צהובים' }", "cards = 'מוצהבים' }"),
     ('competition records: the link on its own line', BLOCKS,
      '\tmoreSharesLine = true,', '\tmoreSharesLine = false,'),
+    ('tab more link back to Cargo rule (exactly ten links to an empty page)', RENDERER,
+     "and result.more\n", "and #result.rows >= top\n"),
     ('leaderboard link: positional ties not by name', RENDERER,
      "order_by = record .. ' DESC, ' .. key,", "order_by = record .. ' DESC',"),
     ('leaderboard link: positional fields swapped', RENDERER,

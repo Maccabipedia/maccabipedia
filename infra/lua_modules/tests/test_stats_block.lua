@@ -981,6 +981,17 @@ check('competition records: rows by position, and a more link past ten', functio
 	equals(html:sub(-#' עוד]'), ' עוד]', 'the link ends the rows with no newline, so the box closes on its line')
 end)
 
+check('competition records: exactly ten players, no more link', function(Blocks)
+	local rows = {}
+	for index = 1, 10 do
+		rows[index] = { g = 'שחקן ' .. index, c1 = tostring(100 - index) }
+	end
+	stub.willReturn(rows)
+	local html = Blocks.leaderboardTab(recordsFrame('הופעות'))
+	equals(#stub.expanded, 10, 'all ten shown')
+	lacks(html, 'עוד', 'no link to an empty page')
+end)
+
 check('competition records: an unknown box or category is refused', function(Blocks)
 	local ok, message = pcall(Blocks.leaderboardTab, recordsFrame('מוצהבים'))
 	equals(ok, false, 'refused')
