@@ -1076,6 +1076,27 @@ now guards against, each of which once produced a false pass or a false failure:
   `id="הניצחונות הגדולים"`; MediaWiki writes `id="הניצחונות_הגדולים"`, so
   the biggest-results margins were never compared until the selftest altered a
   score and `check` passed it. A missing section is now a failure.
+- **A module is listed as `יחידה:`, not `Module:`, in `prop=templates`.**
+  `--new-uses Module:FootballCompetition` fails on every page even when the
+  module ran. On the achievements lists (PR #325) the competition pages
+  already used the module, so neither name proves anything there; the proof
+  was a planted candidate (wins asking for runner-ups) that changed all three
+  non-competition callers and 15 competition pages, while the real one changed
+  none.
+- **The prod module gate caught what local tests and the review missed (PR #325).**
+  `mw.uri.fullUrl` lists the query parameters in the Lua table's internal
+  order, and that order follows how the table was built. Adding three keys
+  to an already-built table, instead of writing them in the literal,
+  reordered the basketball leaderboards' "עוד" URL: the same link, different
+  bytes. Build a URL's parameters as one whole literal per case. The stub
+  tests cannot see this (the stub's URL builder is not MediaWiki's). Only a
+  byte comparison of real renders can.
+- **After a template switch, CI's before/after screenshots show the base side
+  broken.** The visual-diff job runs master's modules against templates it
+  downloads from prod, so once the new templates are live, a page that calls a
+  function only the PR's modules have shows red errors in "before" (גביע מלצ'ט,
+  PR #325). That is the job's mix of versions, not the live page. Check the
+  live page itself.
 
 `check` recomputes every page's box and its biggest-results margins from Cargo,
 matching names with quotes stripped on both sides, so it shares nothing with
