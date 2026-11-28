@@ -871,7 +871,10 @@ function StatsBlock.new(Queries, blocksData, name)
 				-- was eaten with its newline, and the first player row came
 				-- back as the link. Seen live on a court page with two cup
 				-- players. The stub trims the same way now.
-				local more = (declaration.moreText or '') ~= '' and #result.rows >= top
+				-- result.more: MORE than `top` players, as the tab strip's boxes
+				-- decide. Cargo's rule (rows == limit) sent a tab of exactly ten
+				-- players to an empty page.
+				local more = (declaration.moreText or '') ~= '' and result.more
 					and tabMoreUrl(declaration, shared, columns, each, cat, top) or ''
 				local lines = { 'more=' .. more }
 				for _, row in ipairs(result.rows) do

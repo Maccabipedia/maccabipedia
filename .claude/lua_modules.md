@@ -94,6 +94,12 @@ masks the names of a boundary tie (same record, same count), then compares byte 
 byte; the "עוד..." link's query string is normalised too (Cargo built it from the
 template's raw SQL text). 16/16 sample pages across every family passed that.
 
+The "עוד..." link shows only when more players qualify than the tab shows (`כמות`, usually ten;
+`result.more` from the query layer, which already ranks every player). Until PR #327 the tab
+path kept Cargo's rule (link at rows == limit), so a tab of exactly ten linked to
+an empty page, while football's tab-strip boxes already went by `result.more`.
+Both paths now decide the same way.
+
 Cost, measured: the grouped query is ~0.2 s plus ~12 ms per conditional sum over
 57k rows, so priming 32 sums costs ~0.55 s and 48 would cost 0.8; expanding the row
 template (an existence check per player) for tabs the page never shows cost more
@@ -1019,8 +1025,9 @@ The subpages built their own `Competition IN (…)` with
   Deliberate departures: players tied at the last row are cut by name (the
   old `ORDER BY COUNT(*)` cut them arbitrarily, and differed between two
   renders of the same template on 11 of 21 pages), and the "עוד" URL is the
-  layer's. Kept as it was: a box with exactly ten players shows "עוד" (Cargo's
-  rule; the link opens an empty page).
+  layer's. A box with exactly ten players kept Cargo's "עוד" link to an empty
+  page at first; since PR #327 the link shows only past ten, as on every other
+  leaderboard.
 - `הצגת הישגים` (achievements, PR #325): its three lists
   (`כדורגל/שליפות/מפעל/רשימת השתתפויות|זכיות|סגנויות`, also used by
   פורטל מפעלים, קטגוריה:מפעלי כדורגל and תארים (כדורגל)) call

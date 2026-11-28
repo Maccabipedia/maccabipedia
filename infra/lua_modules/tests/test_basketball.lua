@@ -94,10 +94,10 @@ check('a category outside the tab strips is primed on its own, once', function(m
 	equals(#stub.calls, 2, 'and not again')
 end)
 
-check('a tab renders the row template with named args, and the more link at the limit',
+check('a tab renders the row template with named args, and the more link past the limit',
 	function(module)
 		local rows = {}
-		for index = 1, 10 do
+		for index = 1, 11 do
 			rows[index] = pointsLeague('שחקן ' .. index, tostring(100 - index))
 		end
 		stub.willReturn(rows)
@@ -113,6 +113,17 @@ check('a tab renders the row template with named args, and the more link at the 
 		contains(html, 'fields=SUM(' .. PLAYERS .. '.TotalPoints)=Record, ' .. PLAYERS
 			.. '.PlayerName=PlayerName', 'ranking the same sum')
 	end)
+
+check('exactly ten players: no more link (it would open an empty page)', function(module)
+	local rows = {}
+	for index = 1, 10 do
+		rows[index] = pointsLeague('שחקן ' .. index, tostring(100 - index))
+	end
+	stub.willReturn(rows)
+	local html = module.leaderboardTab(tabFrame())
+	equals(#stub.expanded, 10, 'all ten shown')
+	lacks(html, 'עוד...', 'no link')
+end)
 
 check('below the limit there is no more link', function(module)
 	stub.willReturn({ pointsLeague('דורון ג\'מצ\'י', '7490') })
