@@ -27,8 +27,8 @@ Only template parser functions add them: `#תנאי` / `#if`, `#קיים` on a m
 - **Missing or wrong input:** `משחקים ללא הזנת שופט ראשי`, `עמודים עם תמונה לא קיימת`, …
 - **Manual override present** (`…ידני`): the editor typed a value that replaces the one Cargo computes, e.g.
   `אנשי כדורגל עם משחק בכורה ידני` (from `פרופיל כדורגל`), and the same in `מפעל כדורגל`. Not an error.
-- **A state, not an error:** e.g. `משחקים עם עיתון המשחק` / `משחקים ללא עיתון המשחק`. Some of these are visible
-  and show at the bottom of articles.
+- **A state, not an error:** e.g. `משחקים עם עיתון המשחק` / `משחקים ללא עיתון המשחק` (both hidden). A
+  category that fills on thousands of articles and shows at the bottom of each is missing `__HIDDENCAT__`.
 - **Typed by hand on the page:** e.g. `עונות שעברו דיוק נתונים` on season pages.
 - **Names built from parameters**, e.g. `שירי {{…}} ללא ביצוע`. Some names also differ by an extra space or a
   trailing invisible right-to-left mark. MediaWiki ignores both, but grep doesn't, so normalise before you match.
@@ -36,10 +36,22 @@ Only template parser functions add them: `#תנאי` / `#if`, `#קיים` on a m
 ## Outside the tree
 
 - **Detached roots.** A tracking category whose page is only the AutoCreateCategoryPages stub has no parent
-  link, so its whole subtree is missing from a walk from the root. This happened to `עמודי מעקב למשחקי כדורסל`
-  (30 basketball tracking categories under it) and `עמודי מעקב לאתר`, both re-parented since. To find more:
-  category pages that are just the stub sentence while other category pages name them as parent. Give each one
-  the parent its twin has (e.g. the volleyball version of a basketball page).
+  link, so its whole subtree is missing from a walk from the root. These were found that way and given a parent
+  link. No `__HIDDENCAT__` was added, matching their visible twins: they hold only subcategories, so no article
+  shows them.
+
+  | Category | Parent |
+  |---|---|
+  | `עמודי מעקב למשחקי כדורסל` (30 basketball tracking categories under it) | `עמודי מעקב לכדורסל` |
+  | `עמודי מעקב לאתר` | `עמודי מעקב` |
+  | `עמודי מעקב לכרזות` | `עמודי מעקב` |
+  | `עמודי מעקב לעיתונות` | `עמודי מעקב` |
+  | `עמודי מעקב לתיוג כרזות משחק` | `עמודי מעקב לכרזות` |
+
+  To find more: category pages that are just the stub sentence while other category pages name them as parent.
+  Give each one the parent its twin has (e.g. the volleyball version of a basketball page). Still outside, on
+  purpose: `עמודי מעקב לפורטל עונה` (empty) and `עמודי מעקב לכזרות כדורסל` (empty, a typo of `כרזות`; a
+  delete candidate).
 - **Categories with no page at all.** Some categories a template adds were never created (e.g. several
   `פרופילים ללא …`, `שחקנים ללא מספר חולצה במכבי`). See also `maccabipedia_structure_knowledge.md` on red-link
   categories.
@@ -55,7 +67,7 @@ So the complete set is **every category a template adds**: grep template source 
   template renamed its category, the old name sits empty forever, with nothing adding it, e.g. `משחקים ללא שופט
   ידוע`, now `משחקים ללא הזנת שופט ראשי`. That one is a leftover, and pages pointing at it (such as project pages
   linking to it) show nothing. Check the template source before you call one either way.
-- **A new tracking category needs two lines on its page:** `__HIDDENCAT__` and its parent link, e.g.
+- **A new tracking category that templates add to articles needs two lines on its page:** `__HIDDENCAT__` and its parent link, e.g.
   `__HIDDENCAT__ [[קטגוריה: עמודי מעקב לתבניות]]`. MediaWiki then lists it in `קטגוריה:קטגוריות מוסתרות` by
   itself. Without the parent link nobody finds it; without `__HIDDENCAT__` it shows at the bottom of articles.
 - **Judge a page in any category together with that category.** A person filed it there for a reason. Even
