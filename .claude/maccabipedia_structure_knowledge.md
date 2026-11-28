@@ -878,9 +878,15 @@ one for being on a list.
 
 **The rule for any cleanup.** The wiki does not tag these pages (a marker category was considered and turned down:
 one more thing to keep tagged). So every cleanup must find them itself, twice: when it builds the list it
-suggests, and again in the delete script, live, right before each delete. A page that falls in a class below is
-never suggested and never deleted, even if it is on a list someone approved. Approval of a list does not override
-this check.
+suggests, and again in the delete script right before each delete (page text and categories read live, compared
+with lists taken from the last full dump). A page in one of the classes listed from here down to "What is safe to
+delete" is never suggested for deletion (at most it appears at a low score, marked never-delete) and never
+deleted, even if it is on a list someone approved. Approval of a list does not override this check.
+
+A script can find most classes by itself: the tracking tree, rotation categories, built file names, live Cargo
+declarations, `הזנת` and other data pages, forms, files the skin names, the keep-on-purpose list. A person must
+still check the rest: names built in repo code, `#switch` icons, `[[:קובץ:]]` links, archive files, redirects
+and recent work.
 
 A name built at run time counts only while the page that builds it is in use. For example `תבנית:פרופיל` is
 itself unused, so the `פרופיל/משחקים בולטים/<type>` pages it would build are dead too. In the same way, a
@@ -899,9 +905,10 @@ comment that no season page asks for, is not protected.
   - Files: `{{דגל|country}}` flags. Profile photos `<name> - פרופיל.png`, and `<display name>-פרופיל.png` /
     `.jpg` with no spaces (the per-sport profile templates and `תבנית:פרופיל`). Portal images `<name> מפעלים.jpg`,
     `<name> מתקנים.jpg`; the portal templates strip `'` and `"` from the name first (`שם ללא גרש וגרשיים`).
-  - Templates: `{{פרופיל/פרטים מקצועיים/{{var:סוג פרופיל}}}}` and its `/סטטיסטיקות/`, `/משחקים בולטים/`,
-    `/מספרים עונתיים/` siblings; per-season tables `{{טבלת ליגת כדורגל {{var: עונה להצגה}}}}` and the like
-    (`.claude/season_page_tables.md`).
+  - Templates: per-season tables `{{טבלת ליגת כדורגל {{var: עונה להצגה}}}}` and the like
+    (`.claude/season_page_tables.md`). Not protected: `{{פרופיל/פרטים מקצועיים/{{var:סוג פרופיל}}}}` and its
+    `/סטטיסטיקות/`, `/משחקים בולטים/`, `/מספרים עונתיים/` siblings, because only `תבנית:פרופיל` builds them and
+    it is itself unused.
   - Repo code: bots and Lua modules name pages in quoted strings, with `_` and f-strings (e.g. the league-table
     updaters build `תבנית:טבלת ליגת כדורסל {season}`, and may write next season's table before any page asks for
     it). A page a bot reads or writes by title is in use.
@@ -946,7 +953,9 @@ and text that is the stub (or nothing):
   `כדורסל/שחקנים שלבשו מספר N`, now `שחקני כדורסל שלבשו מספר N`. Treat months as a variable too, word-bounded
   (`יוני` sits inside `אצטדיונים`).
 - **Tracking categories a template renamed**: the old name is empty and no template adds it. Retarget the pages
-  that name it (e.g. project pages) first.
+  that name it (e.g. project pages) first. While its page still carries a parent link into the tracking tree,
+  the delete check refuses it. Once you have shown that no template adds the name, take that link off in a
+  separate edit, and only then delete.
 
 **Checking that nothing names a page.** Search the raw text of every page (what `Special:ReplaceText` finds) *and*
 the repo (`packages/`, `infra/lua_modules/`, `skins/`, LocalSettings). On both sides, normalise `_` to a space,

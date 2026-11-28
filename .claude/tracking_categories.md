@@ -37,7 +37,8 @@ Only template parser functions add them: `#תנאי` / `#if`, `#קיים` on a m
 
 - **Detached roots.** A tracking category whose page is only the AutoCreateCategoryPages stub has no parent
   link, so its whole subtree is missing from a walk from the root. These were found that way and given a parent
-  link (no `__HIDDENCAT__` added, matching their visible twins):
+  link. No `__HIDDENCAT__` was added, matching their visible twins: they hold only subcategories, so no article
+  shows them.
 
   | Category | Parent |
   |---|---|
@@ -66,7 +67,7 @@ So the complete set is **every category a template adds**: grep template source 
   template renamed its category, the old name sits empty forever, with nothing adding it, e.g. `משחקים ללא שופט
   ידוע`, now `משחקים ללא הזנת שופט ראשי`. That one is a leftover, and pages pointing at it (such as project pages
   linking to it) show nothing. Check the template source before you call one either way.
-- **A new tracking category needs two lines on its page:** `__HIDDENCAT__` and its parent link, e.g.
+- **A new tracking category that templates add to articles needs two lines on its page:** `__HIDDENCAT__` and its parent link, e.g.
   `__HIDDENCAT__ [[קטגוריה: עמודי מעקב לתבניות]]`. MediaWiki then lists it in `קטגוריה:קטגוריות מוסתרות` by
   itself. Without the parent link nobody finds it; without `__HIDDENCAT__` it shows at the bottom of articles.
 - **Judge a page in any category together with that category.** A person filed it there for a reason. Even
