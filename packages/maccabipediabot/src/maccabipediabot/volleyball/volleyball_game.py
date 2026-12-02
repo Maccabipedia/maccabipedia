@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
@@ -14,6 +14,15 @@ class VolleyballGame:
     stadium: Optional[str] = None
     maccabi_result: Optional[int] = None
     opponent_result: Optional[int] = None
+    # From the box score (iva_dataproject.py), when there is one. Empty means unknown.
+    maccabi_coach: str = ''
+    opponent_coach: str = ''
+    referee: str = ''
+    referee_helpers: str = ''
+    crowd: Optional[int] = None
+    set_scores: list[tuple[int, int]] = field(default_factory=list)  # (maccabi, opponent) per set
+    maccabi_players: list[str] = field(default_factory=list)  # wiki entries: name::number::points[::לא-שיחק]
+    opponent_players: list[str] = field(default_factory=list)
 
     @property
     def home_team(self):

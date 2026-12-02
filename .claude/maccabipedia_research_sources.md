@@ -213,6 +213,14 @@ that misses items.
 
 **Stats & results:**
 - IVA Premier League (from 2010/11 only): https://iva-web.dataproject.com/History.aspx?ID=29
+  — English-only. Each match's `MatchStatistics.aspx?mID=` page is the official box score:
+  set scores, referees (first listed = `שופט ראשי`), coaches, sometimes spectators, and per
+  player number, points (`PointsTot` = aces + spikes + blocks) and who took the court. Some
+  matches never get a box score (header and sets only). The game uploader reads it
+  (`volleyball/iva_dataproject.py`); `learn_iva_names.py` maps its names to the wiki's Hebrew.
+  Measured 2026-12-02 against 7 hand-filled 2026/27 pages: sets, coaches and referees matched
+  every time; hand-typed points and `לא-שיחק` often did not (Eilaboun game: Costa 8 on the
+  wiki vs 18 = 1 ace + 17 spikes on IVA).
 - Walla Sports Volleyball archive (from ~2006): https://sports.walla.co.il/archive/191?year=2006&month=3
 
 **Players & video:**

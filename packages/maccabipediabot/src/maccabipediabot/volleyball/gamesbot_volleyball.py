@@ -9,7 +9,7 @@ from maccabipediabot.common.wiki_login import get_site
 from maccabipediabot.common.logging_setup import setup_logging
 from maccabipediabot.common.page_names import build_volleyball_game_page_name
 from maccabipediabot.common.paths import volleyball_root
-from maccabipediabot.common.prettify_games_pages import prettify_game_page_main_template
+from maccabipediabot.common.prettify_games_pages import prettify_game_page_text
 from maccabipediabot.common.wiki_purge import purge_pages
 from maccabipediabot.volleyball.volleyball_game import VolleyballGame
 
@@ -134,9 +134,25 @@ def get_value_if_not_none_or_empty_string(value):
     return value if value is not None else ''
 
 
+def _set_score(volleyball_game: VolleyballGame, set_number: int, maccabi: bool) -> str:
+    if set_number > len(volleyball_game.set_scores):
+        return ''
+    return str(volleyball_game.set_scores[set_number - 1][0 if maccabi else 1])
+
+
+def _players_list(entries: List[str]) -> str:
+    """One player per line, each line after the first opening with a comma."""
+    return "\n,".join(entries)
+
+
 def fill_page_content(game_page, volleyball_game: VolleyballGame):
+    game_page.text = build_page_text(volleyball_game)
+
+
+def build_page_text(volleyball_game: VolleyballGame) -> str:
     volleyball_game_template = Template(volleyball_games_template_name)
     contains_game_hour = volleyball_game.date.strftime("%H:%M") != "00:00"
+    game = volleyball_game
 
     template_parameters = {GAME_ID: str(volleyball_game.date.strftime("%d-%m-%Y")),
                            GAME_HOUR: volleyball_game.date.strftime("%H:%M") if contains_game_hour else '',
@@ -148,37 +164,37 @@ def fill_page_content(game_page, volleyball_game: VolleyballGame):
                            STADIUM: volleyball_game.stadium if volleyball_game.stadium is not None else '',
                            MACCABI_RESULT: get_value_if_not_none_or_empty_string(volleyball_game.maccabi_result),
                            OPPONENT_RESULT: get_value_if_not_none_or_empty_string(volleyball_game.opponent_result),
-                           MACCABI_COACH: '',
-                           OPPONENT_COACH: '',
-                           REFEREE: '',
-                           REFEREE_HELPERS: '',
-                           CROWD: '',
+                           MACCABI_COACH: game.maccabi_coach,
+                           OPPONENT_COACH: game.opponent_coach,
+                           REFEREE: game.referee,
+                           REFEREE_HELPERS: game.referee_helpers,
+                           CROWD: get_value_if_not_none_or_empty_string(game.crowd),
                            BROADCAST: '',
 
                            HIGHLIGHTS_VIDEO: '',
                            CROWD_VIDEO: '',
                            FULL_GAME_VIDEO: '',
 
-                           MACCABI_FIRST_SET: '',
-                           OPPONENT_FIRST_SET: '',
-                           MACCABI_SECOND_SET: '',
-                           OPPONENT_SECOND_SET: '',
-                           MACCABI_THIRD_SET: '',
-                           OPPONENT_THIRD_SET: '',
-                           MACCABI_FORTH_SET: '',
-                           OPPONENT_FORTH_SET: '',
-                           MACCABI_FIFTH_SET: '',
-                           OPPONENT_FIFTH_SET: '',
+                           MACCABI_FIRST_SET: _set_score(game, 1, maccabi=True),
+                           OPPONENT_FIRST_SET: _set_score(game, 1, maccabi=False),
+                           MACCABI_SECOND_SET: _set_score(game, 2, maccabi=True),
+                           OPPONENT_SECOND_SET: _set_score(game, 2, maccabi=False),
+                           MACCABI_THIRD_SET: _set_score(game, 3, maccabi=True),
+                           OPPONENT_THIRD_SET: _set_score(game, 3, maccabi=False),
+                           MACCABI_FORTH_SET: _set_score(game, 4, maccabi=True),
+                           OPPONENT_FORTH_SET: _set_score(game, 4, maccabi=False),
+                           MACCABI_FIFTH_SET: _set_score(game, 5, maccabi=True),
+                           OPPONENT_FIFTH_SET: _set_score(game, 5, maccabi=False),
 
                            # We want to have these params at the end:
-                           MACCABI_PLAYERS: '',
-                           OPPONENT_PLAYERS: ''
+                           MACCABI_PLAYERS: _players_list(game.maccabi_players),
+                           OPPONENT_PLAYERS: _players_list(game.opponent_players)
                            }
 
     for argument_name, argument_value in template_parameters.items():
         volleyball_game_template.add(argument_name, argument_value)
 
-    game_page.text = str(volleyball_game_template)
+    return prettify_game_page_text(str(volleyball_game_template))
 
 
 def collect_related_pages_from_game(game: VolleyballGame) -> set[str]:
@@ -199,7 +215,9 @@ def collect_related_pages_from_game(game: VolleyballGame) -> set[str]:
     return pages_to_purge
 
 
-def create_or_update_game_page(volleyball_game: VolleyballGame, overwrite_existing_pages: bool = True):
+def create_or_update_game_page(volleyball_game: VolleyballGame, overwrite_existing_pages: bool = True,
+                               dry_run: bool = False) -> bool:
+    """Returns whether the page was (or, in a dry run, would be) written."""
     logging.info(f"create_or_update_game_page : {volleyball_game}")
 
     page_name = generate_page_name_from_game(volleyball_game)
@@ -210,34 +228,37 @@ def create_or_update_game_page(volleyball_game: VolleyballGame, overwrite_existi
     if game_page.exists():
         if not overwrite_existing_pages:
             logging.info(f"Don't edit existing pages, skipping: {page_name}")
-            return
+            return False
 
     logging.info("Page : {name} does not exists, creating\n".format(name=page_name))
+    old_text = game_page.text if game_page.exists() else ''
     fill_page_content(game_page, volleyball_game)
 
     logging.info("")  # Empty line
-    if SHOULD_SAVE:
-        logging.info("Saving {name}".format(name=game_page.title()))
-        game_page.save(summary="MaccabiBot - Uploading Volleyball Games")
+    if dry_run or not SHOULD_SAVE:
+        logging.info(f"Dry run, not saving {page_name}. The page would be:")
+        print(f"\n===== {page_name} =====\n{game_page.text}\n===== end =====\n")
+        if old_text:
+            pw.showDiff(old_text, game_page.text)
+        return True
 
-        logging.info(f"Prettifying {game_page.title()}")
-        prettify_game_page_main_template(game_page)
-
-    else:
-        logging.info("Not saving {name}".format(name=game_page.title()))
+    logging.info("Saving {name}".format(name=game_page.title()))
+    game_page.save(summary="MaccabiBot - Uploading Volleyball Games")
+    return True
 
 
-def create_or_update_volleyball_game_pages(games_to_add: List[VolleyballGame]):
+def create_or_update_volleyball_game_pages(games_to_add: List[VolleyballGame], dry_run: bool = False):
     logging.info("")  # Empty line
 
-    logging.info("Should save : {save}".format(save=SHOULD_SAVE))
+    logging.info("Should save : {save}".format(save=SHOULD_SAVE and not dry_run))
     logging.info("Should show diff: {diff}\n".format(diff=SHOULD_SHOW_DIFF))
 
     # Collect pages to purge across all games
     all_pages_to_purge = set()
 
     for volleyball_game in games_to_add:
-        create_or_update_game_page(volleyball_game, overwrite_existing_pages=False)
+        if not create_or_update_game_page(volleyball_game, overwrite_existing_pages=False, dry_run=dry_run):
+            continue
         pages_from_game = collect_related_pages_from_game(volleyball_game)
         all_pages_to_purge.update(pages_from_game)
 
@@ -250,7 +271,7 @@ def create_or_update_volleyball_game_pages(games_to_add: List[VolleyballGame]):
         all_pages_to_purge.add("פורטל שחקנים")
 
     # Batch purge all collected pages at the end
-    if SHOULD_SAVE and SHOULD_PURGE_RELATED_PAGES:
+    if SHOULD_SAVE and SHOULD_PURGE_RELATED_PAGES and not dry_run:
         purge_pages(site, all_pages_to_purge)
 
     logging.info("Finished handling existing games.")

@@ -39,7 +39,7 @@ After uploading/updating a game, purge all related pages using a **batch purge**
 2. Season page — `כדורעף:עונת YYYY/YY`
 3. Competition page — `כדורעף:Name`
 4. Stadium page — main namespace (stadium pages do **not** exist on the wiki yet; all purges are skipped)
-5. Players, coaches, referees — `כדורעף:Name` (not yet implemented; `VolleyballGame` model does not carry these fields)
+5. Players, coaches, referees — `כדורעף:Name` (not purged yet; the uploader fills these fields from IVA DataProject but does not purge their pages)
 
 Filter maccabistats sentinel values before purging: skip `"Cant found coach"`, `"Cant found referee"`, etc.
 Only purge related pages if the game page was actually saved (not skipped).
@@ -488,7 +488,10 @@ Volleyball game pages use template `משחק כדורעף`. Player data is a `::
 ,אומרי רויטמן::13::ללא-נקודות
 ```
 
-Both `|שחקנים מכבי=` and `|שחקנים יריבה=` use the same format. The volleyball model currently does not carry player data at the game-upload level (`VolleyballGame` dataclass has no players fields).
+Both `|שחקנים מכבי=` and `|שחקנים יריבה=` use the same format. The IVA uploader
+(`upload_volleyball_games_from_iva_site.py`) fills them, with sets, coaches, referees and crowd,
+from the IVA DataProject box score; names go through `volleyball/iva_names.json` and a name
+missing there is written in English (given name first) and reported, never guessed in Hebrew.
 
 ## 12. External Research Sources
 
