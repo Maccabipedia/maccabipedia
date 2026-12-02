@@ -56,15 +56,28 @@ def matches_games_template(*args, **kwargs):
     return args[0].name.strip() in [games_template_name, volleyball_games_template_name, basketball_games_template_name]
 
 
+# Player lists read better starting on their own line; every other value starts right after "="
+_PARAMS_STARTING_ON_NEW_LINE = {"אירועי שחקנים", "שחקנים מכבי", "שחקנים יריבה"}
+
+
 def prettify_game_page_main_template(game_page):
     """
     :type game_page: pywikibot.page.Page
     """
-    parsed_mw_text = mw.parse(game_page.text)
-    templates = parsed_mw_text.filter_templates(matches=matches_games_template)
-    if not templates:
+    new_text = prettify_game_page_text(game_page.text)
+    if new_text is None:
         logging.warning(f"Found no game template in this page: {game_page.title()}")
         return
+
+    _save_page_changes(game_page, new_text)
+
+
+def prettify_game_page_text(text: str):
+    """The page text with its game template laid out one param per line; None if it has none."""
+    parsed_mw_text = mw.parse(text)
+    templates = parsed_mw_text.filter_templates(matches=matches_games_template)
+    if not templates:
+        return None
 
     game_template = templates[0]
 
@@ -78,8 +91,8 @@ def prettify_game_page_main_template(game_page):
             param.value = f"{param.value}\n"
 
         # Players description value should start with new line - more readable. Avoid mistakes in other params by disable it there
-        if param.name == "אירועי שחקנים":
-            if not param.value.startswith("\n"):
+        if param.name.strip() in _PARAMS_STARTING_ON_NEW_LINE:
+            if param.value.strip() and not param.value.startswith("\n"):
                 param.value = f"\n{param.value}"
         else:
             if param.value.startswith("\n") and param.value != "\n":  # The value may be "empty" and contain only new line - that ok
@@ -88,7 +101,7 @@ def prettify_game_page_main_template(game_page):
         # Param name should not contain new lines - that may cause two "|" (param definition) to be at the same line
         param.name = param.name.strip("\n")
 
-    _save_page_changes(game_page, parsed_mw_text)
+    return str(parsed_mw_text)
 
 
 def main():
