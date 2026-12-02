@@ -22,7 +22,8 @@ def load_names(path: Path = NAMES_FILE) -> dict[str, dict[str, str]]:
 
 def save_names(names: dict[str, dict[str, str]], path: Path = NAMES_FILE) -> None:
     ordered = {kind: dict(sorted(names.get(kind, {}).items())) for kind in KINDS}
-    path.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # newline="\n": the same bytes on Windows and Linux, so a re-learn diffs only the new names
+    path.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def english_given_name_first(iva_name: str) -> str:
