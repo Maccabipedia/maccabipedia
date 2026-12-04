@@ -972,8 +972,8 @@ are built at run time.
 **Old category names that still hold pages: check for stuck memberships first.** When a template changes the
 category name it writes, MediaWiki should re-save the categories of every page using it (a background
 refreshLinks job). Sometimes that never happens, and the pages stay in the old name for months. For example,
-`תבנית:תיוג מדבקות וקלפים` switched from `מדבקות מעונת …` to `מדבקות וקלפים מעונת …`, but 29 sticker files
-stayed in 39 old categories until they were purged. The page text was right, only the stored categories were
+`תבנית:תיוג מדבקות וקלפים` switched from `מדבקות מעונת …` to `מדבקות וקלפים מעונת …`, but sticker files edited
+minutes before the switch stayed in the old categories until they were purged. The page text was right, only the stored categories were
 stale. So "an old-format category that still has members" may need no edit at all.
 
 - **Find them:** render each member fresh (`action=parse&prop=categories`, which saves nothing). If the fresh
