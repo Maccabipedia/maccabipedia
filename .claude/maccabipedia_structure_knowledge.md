@@ -968,3 +968,25 @@ prose. For a title with a namespace prefix, match the name after its prefix with
 `[:=|"']\s*NAME\s*(?=[\]|}\n"']|$)`. For a main-namespace page or a template, also match `[[NAME`, `[[NAME#` and
 `{{NAME`, because a template is called without its `תבנית:` prefix. Finally, check the name patterns above that
 are built at run time.
+
+**Old category names that still hold pages: check for stuck memberships first.** When a template changes the
+category name it writes, MediaWiki should re-save the categories of every page using it (a background
+refreshLinks job). Sometimes that never happens, and the pages stay in the old name for months. For example,
+`תבנית:תיוג מדבקות וקלפים` switched from `מדבקות מעונת …` to `מדבקות וקלפים מעונת …`, but 29 sticker files
+stayed in 39 old categories until they were purged. The page text was right, only the stored categories were
+stale. So "an old-format category that still has members" may need no edit at all.
+
+- **Find them:** render each member fresh (`action=parse&prop=categories`, which saves nothing). If the fresh
+  render no longer puts the member in that category, the membership is stuck. A category whose members all
+  render into it is current: leave it alone.
+- **Fix them:** `action=purge&forcelinkupdate=1` on the stuck pages (batches of 5–10). It changes no text.
+  Check one page first (`prop=categories` shows the stored list), then do the rest.
+- **Then:** the old categories are empty and can be deleted like any old format, after a live check that no
+  members are left. A category with no page simply disappears once it is empty.
+- **Do it every time a template renames a category:** after the rename, run the check on the old name.
+
+**Not stuck: game photos tagged with a space.** `{{תיוג מדיה ממשחק|משחק=משחק: …}}` with a space after the
+colon writes `קטגוריה:משחק: …/תמונות`, a different category from the game's `משחק:…/תמונות`. `משחק` is a
+namespace, so the game page's own title has no space there. The template's Cargo lookup (`_pageName="…"`)
+then finds nothing: the file's box says "ללא תוצאות" and the game page does not show the photo. A purge does not
+help here. The fix is the `משחק=` value itself (remove the space), or a template that normalises it.
