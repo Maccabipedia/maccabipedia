@@ -968,3 +968,32 @@ prose. For a title with a namespace prefix, match the name after its prefix with
 `[:=|"']\s*NAME\s*(?=[\]|}\n"']|$)`. For a main-namespace page or a template, also match `[[NAME`, `[[NAME#` and
 `{{NAME`, because a template is called without its `תבנית:` prefix. Finally, check the name patterns above that
 are built at run time.
+
+**Old category names that still hold pages: check for stuck memberships first.** When a template changes the
+category name it writes, MediaWiki should re-save the categories of every page using it (a background
+refreshLinks job). On this host the job queue does not drain on its own (§14, "Applying a change"), so pages
+can stay in the old name for months. For example,
+`תבנית:תיוג מדבקות וקלפים` switched from `מדבקות מעונת …` to `מדבקות וקלפים מעונת …`, but sticker files edited
+minutes before the switch stayed in the old categories until they were purged. The page text was right, only the stored categories were
+stale. So "an old-format category that still has members" may need no edit at all.
+
+- **Find them:** render each member fresh with `action=parse&page=<title>&prop=categories` (it saves nothing).
+  The membership is stuck only if the parse returns no error *and* puts the member in the new category instead
+  of the old one. A failed parse (Lua or Cargo error, timeout, 508) proves nothing, and purging it would save
+  the broken list. A member that still renders into its category is not stuck, but it may still carry a bad
+  template argument (see the game photos below).
+- **Fix them:** `action=purge&forcelinkupdate=1` on the stuck pages (batches of 5–10). It changes no text.
+  Check one page first (`action=query&prop=categories&titles=<title>&cllimit=max` shows the stored list), then
+  do the rest.
+- **Then:** the old categories are empty and can be deleted like any old format, after a live check that no
+  members are left. A category with no page simply disappears once it is empty.
+- **Do it every time a template renames a category:** after the rename, run the check on the old name.
+
+**Not stuck: game photos tagged with a space.** `{{תיוג מדיה ממשחק|משחק=משחק: …}}` with a space after the
+colon writes `קטגוריה:משחק: …/תמונות`, a different category from the game's `משחק:…/תמונות`. `משחק:` is a
+title prefix in the main namespace, not a namespace (see "Football `משחק:` is a title prefix" above), so the
+space is part of the title: `משחק: X` is another page, often a leftover redirect. The template's lookups
+(`Football_Games._pageTitle=` for football, `_pageName=` for basketball and volleyball) then find nothing: the
+file's box says "ללא תוצאות", the game page does not show the photo, and the season and opponent categories
+that `…/הוספה לקטגוריות` adds are missing too. The same goes for `כדורסל: ` and `כדורעף: ` with a space. A purge
+does not help here. The fix is the `משחק=` value itself (remove the space), or a template that normalises it.
