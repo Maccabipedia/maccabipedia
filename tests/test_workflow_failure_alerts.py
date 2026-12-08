@@ -7,6 +7,8 @@ Also pins the message the alert script builds from a real failed run's log.
 """
 
 import importlib.util
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -52,11 +54,16 @@ def test_every_workflow_that_runs_outside_a_pr_is_alerted(name):
     if triggers <= {"pull_request"}:
         assert name not in WATCHED
         return
+    assert name in WATCHED, f"add '{name}' to {WATCHER.name}"
     if name in SELF_ALERTING:
-        assert name not in WATCHED, "alerts on its own; watching it would alert twice"
         assert "if: failure()" in text and "MACCABIPEDIA_ERRORS_TELEGRAM_TO" in text
-        return
-    assert name in WATCHED, f"add '{name}' to {WATCHER.name} (or to SELF_ALERTING here)"
+
+
+def test_failure_job_skips_exactly_the_self_alerting_workflows():
+    """Watched for the recovery line only: the failure job must not alert on them twice."""
+    condition = yaml.safe_load(WATCHER.read_text(encoding="utf-8"))["jobs"]["alert"]["if"]
+    skipped = re.search(r"!contains\(fromJSON\('(\[.*?\])'\)", condition).group(1)
+    assert set(json.loads(skipped)) == SELF_ALERTING
 
 
 LOG = """\
@@ -147,3 +154,41 @@ def test_hung_job_killed_at_timeout_alerts_as_cancelled():
 def test_run_with_no_jobs_says_so():
     message = alert.build_message({**RUN, "conclusion": "startup_failure"}, [], {})
     assert "No failed step recorded (conclusion: startup_failure)" in message
+
+
+def _run(run_id, created_at, conclusion, event="schedule"):
+    return {"id": run_id, "name": "Upload Basketball Games To MaccabiPedia", "event": event,
+            "created_at": created_at, "conclusion": conclusion,
+            "html_url": f"https://github.com/o/r/actions/runs/{run_id}"}
+
+
+GREEN = _run(3, "2026-12-09T02:00:00Z", "success")
+
+
+def test_recovery_finds_the_red_run_before_the_green_one():
+    # Newest first, as the API lists them; the PR run and the skipped one say nothing.
+    recent = [
+        GREEN,
+        _run(2, "2026-12-08T20:00:00Z", "failure", event="pull_request"),
+        _run(5, "2026-12-08T10:00:00Z", "skipped"),
+        _run(1, "2026-12-07T23:28:51Z", "failure"),
+        _run(0, "2026-12-07T02:11:01Z", "success"),
+    ]
+    assert alert.previous_run(GREEN, recent)["id"] == 1
+
+
+def test_green_after_green_finds_a_green_run():
+    recent = [GREEN, _run(1, "2026-12-08T02:00:00Z", "success")]
+    assert alert.previous_run(GREEN, recent)["conclusion"] == "success"
+
+
+def test_first_run_ever_has_no_previous_run():
+    assert alert.previous_run(GREEN, [GREEN]) is None
+
+
+def test_recovery_message_links_both_runs():
+    message = alert.build_recovery_message(GREEN, _run(1, "2026-12-07T23:28:51Z", "failure"))
+    assert message.startswith("✅ <b>Upload Basketball Games To MaccabiPedia</b> is green again")
+    assert "since the red run of 2026-12-07 (failure)." in message
+    assert "Red run: https://github.com/o/r/actions/runs/1" in message
+    assert message.endswith("Green run: https://github.com/o/r/actions/runs/3")

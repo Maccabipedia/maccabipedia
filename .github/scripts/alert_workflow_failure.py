@@ -1,5 +1,8 @@
 """Post a failed GitHub Actions run to the MaccabiPedia error channel on Telegram.
 
+With --recovered, for a green run: if the run before it was red, post one ✅ line
+with both links, so the channel hears when a failure it was told about is over.
+
 Called by `.github/workflows/alert_on_workflow_failure.yaml` for every watched workflow
 that ends in failure outside a pull request. Reads the run, its jobs and each failed
 job's log through `gh api`, and sends: the workflow, which job and step failed, the
@@ -8,7 +11,7 @@ log lines just before the step died, and the run link.
 Stdlib + the `gh` CLI only, so the alert job needs no `uv sync`.
 
 Usage:
-    python3 .github/scripts/alert_workflow_failure.py <run_id> [--dry-run]
+    python3 .github/scripts/alert_workflow_failure.py <run_id> [--recovered] [--dry-run]
 
 Env: GH_TOKEN (read actions), GITHUB_REPOSITORY, and unless --dry-run,
 TELEGRAM_TOKEN and TELEGRAM_TO.
@@ -122,6 +125,37 @@ def build_message(run, failures, tails_by_job_id):
     return "\n".join(lines)
 
 
+# What a run that ended red can conclude with; the watcher's failure job uses the same list.
+_RED = (*_FAILED, "startup_failure")
+
+
+def previous_run(run, recent_runs):
+    """The run of the same workflow just before `run`, ignoring pull-request runs.
+
+    Pull-request runs are left out because the watcher never alerts on them, so a
+    red PR run is not something the channel heard about. Skipped runs say nothing
+    about health either way. `recent_runs` is the API's list, newest first.
+    """
+    for candidate in recent_runs:
+        if candidate["id"] == run["id"] or candidate["created_at"] >= run["created_at"]:
+            continue
+        if candidate["event"] == "pull_request" or candidate.get("conclusion") == "skipped":
+            continue
+        return candidate
+    return None
+
+
+def build_recovery_message(run, red_run):
+    """Telegram HTML line that closes the loop on a red run the channel was told about."""
+    return (
+        f"✅ <b>{html.escape(run['name'], quote=False)}</b> is green again "
+        f"({html.escape(run['event'], quote=False)}), the first success since the red run of "
+        f"{red_run['created_at'][:10]} ({html.escape(red_run['conclusion'], quote=False)}).\n"
+        f"Red run: {red_run['html_url']}\n"
+        f"Green run: {run['html_url']}"
+    )
+
+
 def send_telegram(token, chat_id, message, parse_mode="HTML"):
     """Send one message; return None on success, else Telegram's reason."""
     fields = {"chat_id": chat_id, "text": message, "disable_web_page_preview": "true"}
@@ -140,14 +174,37 @@ def send_telegram(token, chat_id, message, parse_mode="HTML"):
     return None if reply.get("ok") else str(reply)[:300]
 
 
+def announce_recovery(repo, run, dry_run):
+    recent = gh_api(
+        f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs?status=completed&per_page=30"
+    )["workflow_runs"]
+    before = previous_run(run, recent)
+    if before is None or before.get("conclusion") not in _RED:
+        print("previous run was not red: nothing to announce")
+        return
+    message = build_recovery_message(run, before)
+    if dry_run:
+        print(message)
+        return
+    refusal = send_telegram(os.environ["TELEGRAM_TOKEN"], os.environ["TELEGRAM_TO"], message)
+    if refusal is not None:
+        sys.exit(f"Telegram refused the recovery message: {refusal}")
+    print("recovery sent")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("run_id", type=int)
     parser.add_argument("--dry-run", action="store_true", help="print, do not send")
+    parser.add_argument("--recovered", action="store_true",
+                        help="the run is green: announce it only if the run before it was red")
     args = parser.parse_args()
 
     repo = os.environ["GITHUB_REPOSITORY"]
     run = gh_api(f"repos/{repo}/actions/runs/{args.run_id}")
+    if args.recovered:
+        announce_recovery(repo, run, args.dry_run)
+        return
     jobs = gh_api(f"repos/{repo}/actions/runs/{args.run_id}/jobs?per_page=100")["jobs"]
     failures = failed_steps(jobs)
     tails = {}
