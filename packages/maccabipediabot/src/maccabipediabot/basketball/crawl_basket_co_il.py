@@ -22,6 +22,7 @@ from maccabipediabot.basketball.translations import (
     basket_co_il_competition_name,
     is_known_team_name,
     normalize_player_name,
+    stadium_name_to_hebrew,
     team_name_to_hebrew,
 )
 from maccabipediabot.common.json_io import write_pydantic_list_as_json
@@ -119,7 +120,7 @@ def parse_game_page(html: str, partial_game: BasketballGame) -> BasketballGame:
 
     return partial_game.model_copy(update=dict(
         fixture=header["fixture"],
-        arena=header["stadium"],
+        arena=stadium_name_to_hebrew(header["stadium"]),
         crowd=header["crowd"],
         referee=header["main_referee"],
         referee_assistants=header["assistant_referees"],
