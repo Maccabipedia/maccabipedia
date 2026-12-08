@@ -33,6 +33,8 @@ _TEAM_NAMES: dict[str, str] = {
     "Elitzur Netanya": "אליצור עירוני נתניה",
     "Hapoel Holon": "הפועל חולון",
     "Maccabi Ramat Gan": "מכבי רמת גן",
+    "Maccabi Ashdod": "מכבי אשדוד",
+    "Hapoel Eilat": "הפועל אילת",
     "Valencia Basket": "ולנסיה",
     "Hapoel IBI Tel Aviv": "הפועל תל אביב",
     "FC Barcelona": "ברצלונה",
@@ -483,6 +485,8 @@ _PERSON_NAMES: dict[str, str] = {
 }
 
 _STADIUM_NAMES: dict[str, str] = {
+    # basket.co.il short Hebrew hall names → the wiki's name (its category + Cargo Stadium).
+    "הקריה": "היכל הקריה",
     "PAIS ARENA JERUSALEM": "פיס ארנה",
     "SALLE GASTON MEDECIN": "סאל גסטון מדסין",
     "MENORA MIVTACHIM ARENA": "היכל מנורה מבטחים",

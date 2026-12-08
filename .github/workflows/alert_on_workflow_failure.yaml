@@ -8,11 +8,17 @@ name: Alert on workflow failure
 #
 # Pull-request runs are left out: they already show on the PR.
 #
-# Not watched, on purpose (tests/test_workflow_failure_alerts.py fails on any workflow
-# that is in neither list):
-#   - Upload Basketball Games To MaccabiPedia, Upload Tickets From Telegram: they send
-#     their own failure alert with a richer message; watching them would alert twice.
-#   - Skin version bump, Before / after screenshots: pull_request only.
+# The loop closes too: when a watched run ends green and the run before it was red,
+# the `recovered` job posts one ✅ line, so the channel hears the failure is over.
+#
+# Watched mainly for the recovery line: Upload Basketball Games To MaccabiPedia
+# and Upload Tickets From Telegram send their own failure alert with a richer message,
+# so the failure job skips their plain `failure` (it would alert twice) but still
+# alerts on a cancel/timeout/startup failure, which their own steps never see.
+#
+# Not watched at all (tests/test_workflow_failure_alerts.py fails on any workflow
+# that is in neither list): Skin version bump, Before / after screenshots —
+# pull_request only.
 #
 # workflow_run reads this file from the default branch only, so a change here takes
 # effect after it merges. The names below are the `name:` of each workflow, not its file.
@@ -34,6 +40,8 @@ on:
       - Update MaccabiPedia Calendar (Volleyball)
       - Upload Last Game To MaccabiPedia
       - Upload Volleyball Games To MaccabiPedia
+      - Upload Basketball Games To MaccabiPedia
+      - Upload Tickets From Telegram
     types: [completed]
   # Re-send the alert for one past run by hand: to test the channel end to end
   # against a known failure, or to repeat an alert someone missed.
@@ -49,10 +57,18 @@ permissions:
 
 jobs:
   alert:
+    # The names list is SELF_ALERTING. Their own alert steps are `if: failure()`, so only
+    # a plain `failure` is skipped here; a hang GitHub cancels, or a startup failure,
+    # never runs those steps and must still reach the channel. A job-level `if` cannot
+    # read `env`, so both lists are written inline (the test pins them).
     if: >-
       github.event_name == 'workflow_dispatch' || (
         github.event.workflow_run.event != 'pull_request' &&
-        contains(fromJSON('["failure", "timed_out", "cancelled", "startup_failure"]'), github.event.workflow_run.conclusion)
+        contains(fromJSON('["failure", "timed_out", "cancelled", "startup_failure"]'), github.event.workflow_run.conclusion) &&
+        !(
+          github.event.workflow_run.conclusion == 'failure' &&
+          contains(fromJSON('["Upload Basketball Games To MaccabiPedia", "Upload Tickets From Telegram"]'), github.event.workflow_run.name)
+        )
       )
     runs-on: ubuntu-latest
     steps:
@@ -67,3 +83,21 @@ jobs:
           # Through env, not interpolated into the command: run_id is typed by hand.
           RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
         run: python3 .github/scripts/alert_workflow_failure.py "$RUN_ID"
+
+  recovered:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+      - name: Say the workflow is green again if its last run was red
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_TOKEN: ${{ secrets.MACCABIPEDIA_ERRORS_TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.MACCABIPEDIA_ERRORS_TELEGRAM_TO }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 .github/scripts/alert_workflow_failure.py "$RUN_ID" --recovered

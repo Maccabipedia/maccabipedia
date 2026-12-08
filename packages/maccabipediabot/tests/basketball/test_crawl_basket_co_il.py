@@ -296,5 +296,8 @@ def test_write_unknown_teams_report_round_trips(tmp_path):
     report = tmp_path / "unknown_teams.json"
     write_unknown_teams_report(report, affected)
     assert json.loads(report.read_text(encoding="utf-8")) == affected
+    # CI cats the file into a GITHUB_OUTPUT heredoc; without a trailing newline the
+    # closing delimiter lands on the JSON's last line and the step fails.
+    assert report.read_text(encoding="utf-8").endswith("\n")
 
     write_unknown_teams_report(None, affected)  # no path → no file, no error

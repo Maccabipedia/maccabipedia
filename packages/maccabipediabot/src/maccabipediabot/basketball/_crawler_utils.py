@@ -32,7 +32,7 @@ def write_unknown_teams_report(report_path: Path | None, affected_games: list[di
     the workflow grep the error text out of the crawl logs."""
     if report_path is not None:
         report_path.write_text(
-            json.dumps(affected_games, ensure_ascii=False, indent=2), encoding="utf-8"
+            json.dumps(affected_games, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
 

@@ -28,6 +28,8 @@ def test_lookup_functions_resolve_known_keys_and_pass_through_unknowns():
     # stadium
     assert stadium_name_to_hebrew("MENORA MIVTACHIM ARENA") == "היכל מנורה מבטחים"
     assert stadium_name_to_hebrew("Unknown Arena") == "Unknown Arena"
+    # basket.co.il short Hebrew hall name → the wiki's (game 26701, Ashdod 7.12.2026)
+    assert stadium_name_to_hebrew("הקריה") == "היכל הקריה"
 
 
 def test_normalize_player_name_strips_trailing_junior_suffix():
