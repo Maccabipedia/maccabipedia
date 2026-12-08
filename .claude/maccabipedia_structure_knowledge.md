@@ -997,7 +997,9 @@ space is part of the title: `משחק: X` is another page, often a leftover redi
 file's box says "ללא תוצאות", the game page does not show the photo, and the season and opponent categories
 that `…/הוספה לקטגוריות` adds are missing too. Basketball and volleyball break the same way: `כדורסל:` and
 `כדורעף:` are real namespaces, so a link or `{{#קיים}}` to `כדורסל: X` still resolves, but the category name
-and the Cargo `_pageName=` compare are plain strings and keep the space. Purging the file or the game page does
+and the Cargo `_pageName=` compare are plain strings and keep the space. Basketball press
+(`{{תיוג עיתוני כדורסל}}`) is the exception: files tagged `כדורסל: X` with the space still get every derived
+category, so they need no fix. Purging the file or the game page does
 not help while the space is there. The fix is the game value itself (remove the space), or a template that
 normalises it.
 
