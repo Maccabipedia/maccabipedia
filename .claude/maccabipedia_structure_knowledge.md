@@ -1010,6 +1010,8 @@ and scarves have no lookup, but write their category under the spaced name. Only
 scarves make a category named after the game, so a search by `משחק: ` category prefix misses press and tifo.
 Press is the only one with a tracking category: spaced press lands in
 `קטגוריה:קטעי עיתונות עם שיוך לא תקין למשחק`. Photos (`|default=` left empty), programmes, scarves and tifo
-write nothing when the game is not found, so no tracking category catches them. To find them all, scan the file text for
+write nothing when the game is not found, so no tracking category catches them. Before a cleanup like this, look
+through the whole tracking tree under `קטגוריה:קטגוריות תפעוליות` for others that may hold the broken files
+(`.claude/tracking_categories.md` says how to list it). To find them all, scan the file text for
 `=\s*(משחק|כדורסל|כדורעף):[ \t]+\d`. Once the space is removed, purge the game page too: its media gallery is
 cached and an edit to the file does not refresh it.
