@@ -166,7 +166,7 @@ When researching a neutral-venue game's designation: Yedioth box scores list the
 0. **Enumerate every reference first (catch-all).** Run a full-text wiki search for the OLD page title across **all namespaces** (`Special:Search`, or MCP `search_pages(query=<old title>, namespace=None)`) — this is the backstop that doesn't depend on knowing the mechanisms. It surfaces file pages (`תיוג` params), sibling games (series-nav), season/list/prose pages, and anything else that names the page **as a string** — including references that the link table and `Special:WhatLinksHere` miss, because template params stored as plain strings (e.g. `משחק=`, `שיוך משחק=`, `משחק קודם בסדרה=`) aren't always wikilinks. Update every hit via the steps below, then **re-run the search after the move** to confirm nothing still points at the old title.
 1. **Move** the page to the corrected title. **Sequencing matters:** do the media-param edits (step 3) and series-nav edits (step 4) **first**, then move with `noredirect=True`; or move-with-redirect, fix the params, then delete the redirect. Otherwise a file still naming the old title points at a vanished page (its `#cargo_query`/`#קיים` lookup breaks and it lands in an invalid-link tracking category).
 2. **Content** — if orientation changed, set the game template's `בית חוץ` to match the new title (`בית`/`חוץ`). Result fields (Maccabi sets/score first) are unaffected.
-3. **Attached media files — the easy-to-miss part (NOT all in Cargo).** Tickets / posters / programmes / newspaper-coverage are `File:` pages whose `{{תיוג …}}` template names the game in a game-page param. **The invariant across every media type: the link IS that param — edit it to the new title and the file's auto-derived categories (opponent / season / home-away / win-loss / stage) and any Cargo row re-derive. There is usually NO category literally named after the page.** Template + param by type and sport (names differ — don't assume one form):
+3. **Attached media files — the easy-to-miss part (NOT all in Cargo).** Tickets / posters / programmes / newspaper-coverage are `File:` pages whose `{{תיוג …}}` template names the game in a game-page param. **The invariant across every media type: the link IS that param — edit it to the new title and the file's auto-derived categories (opponent / season / home-away / win-loss / stage) and any Cargo row re-derive.** Photos, programmes and scarves also write a category named `<game title>/תמונות`, `/תוכניית משחק`, `/צעיפים`, which the game page gallery reads; it follows the param edit like everything else. Template + param by type and sport (names differ — don't assume one form):
    - **ticket** `{{תיוג כרטיס משחק <sport>|משחק=}}` — volleyball/football are file-only (no Cargo); **basketball also writes a `Basketball_Game_Tickets` (gamePage) row**.
    - **poster** — volleyball `{{תיוג כרזת משחק|ענף=כדורעף|משחק=}}`; **football `{{תיוג כרזת כדורגל|משחק=}}`, basketball `{{תיוג כרזת כדורסל|משחק=}}`** (per-sport wrappers, `משחק=` only). All write a `<Sport>_Game_Posters` row (`fileName`,`gamePage`).
    - **newspaper** — volleyball/basketball `{{תיוג עיתוני <sport>|…|שיוך משחק=}}`; **football the generic `{{תיוג עיתונים|…|שיוך משחק=}}`** (no sport suffix). Param is `שיוך משחק`, not `משחק`.
@@ -992,17 +992,20 @@ stale. So "an old-format category that still has members" may need no edit at al
 **Not stuck: game photos tagged with a space.** `{{תיוג מדיה ממשחק|משחק=משחק: …}}` with a space after the
 colon writes `קטגוריה:משחק: …/תמונות`, a different category from the game's `משחק:…/תמונות`. `משחק:` is a
 title prefix in the main namespace, not a namespace (see "Football `משחק:` is a title prefix" above), so the
-space is part of the title: `משחק: X` is another page, often a leftover redirect. The template's lookup
-(`Football_Games._pageTitle=`) then finds nothing: the file's box says "ללא תוצאות", the game page does not
-show the photo, and the season and opponent categories that `…/הוספה לקטגוריות` adds are missing too. A purge
-does not help here. The fix is the game value itself (remove the space), or a template that normalises it.
-Basketball and volleyball are not affected: `כדורסל:` and `כדורעף:` are real namespaces, so `כדורסל: X` with a
-space resolves to the same page.
+space is part of the title: `משחק: X` is another page, often a leftover redirect. The template's lookups
+(`Football_Games._pageTitle=` for football, `_pageName=` for basketball and volleyball) then find nothing: the
+file's box says "ללא תוצאות", the game page does not show the photo, and the season and opponent categories
+that `…/הוספה לקטגוריות` adds are missing too. Basketball and volleyball break the same way: `כדורסל:` and
+`כדורעף:` are real namespaces, so a link or `{{#קיים}}` to `כדורסל: X` still resolves, but the category name
+and the Cargo `_pageName=` compare are plain strings and keep the space. Purging the file or the game page does
+not help while the space is there. The fix is the game value itself (remove the space), or a template that
+normalises it.
 
-The same break hits every football media template, not only photos: press (`{{תיוג עיתונים|שיוך משחק=}}`),
+Every football media template breaks on the space, not only photos: press (`{{תיוג עיתונים|שיוך משחק=}}`),
 programmes (`{{תיוג תוכניית משחק|משחק=}}`), scarves (`{{צעיפים/תיוג|משחק=}}`) and tifo
-(`{{תפאורה/שיוך למשחק|שם עמוד המשחק=}}`, whose own doc example shows the space). Only photos, programmes and
+(`{{תפאורה/שיוך למשחק|שם עמוד המשחק=}}`). Photos, press and tifo fail the Cargo `_pageTitle` lookup; programmes
+and scarves have no lookup, but write their category under the spaced name. Only photos, programmes and
 scarves make a category named after the game, so a search by `משחק: ` category prefix misses press and tifo.
 Spaced press does land in `קטגוריה:קטעי עיתונות עם שיוך לא תקין למשחק`. To find them all, scan the file text for
-`=\s*משחק:[ \t]+\d`. After fixing a file, purge its game page too: the game page's media gallery is cached and
-an edit to the file does not refresh it.
+`=\s*(משחק|כדורסל|כדורעף):[ \t]+\d`. Once the space is removed, purge the game page too: its media gallery is
+cached and an edit to the file does not refresh it.
