@@ -33,6 +33,7 @@ _TEAM_NAMES: dict[str, str] = {
     "Elitzur Netanya": "אליצור עירוני נתניה",
     "Hapoel Holon": "הפועל חולון",
     "Maccabi Ramat Gan": "מכבי רמת גן",
+    "Maccabi Ashdod": "מכבי אשדוד",
     "Valencia Basket": "ולנסיה",
     "Hapoel IBI Tel Aviv": "הפועל תל אביב",
     "FC Barcelona": "ברצלונה",
