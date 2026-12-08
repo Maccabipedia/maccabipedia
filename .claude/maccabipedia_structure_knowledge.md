@@ -992,8 +992,17 @@ stale. So "an old-format category that still has members" may need no edit at al
 **Not stuck: game photos tagged with a space.** `{{תיוג מדיה ממשחק|משחק=משחק: …}}` with a space after the
 colon writes `קטגוריה:משחק: …/תמונות`, a different category from the game's `משחק:…/תמונות`. `משחק:` is a
 title prefix in the main namespace, not a namespace (see "Football `משחק:` is a title prefix" above), so the
-space is part of the title: `משחק: X` is another page, often a leftover redirect. The template's lookups
-(`Football_Games._pageTitle=` for football, `_pageName=` for basketball and volleyball) then find nothing: the
-file's box says "ללא תוצאות", the game page does not show the photo, and the season and opponent categories
-that `…/הוספה לקטגוריות` adds are missing too. The same goes for `כדורסל: ` and `כדורעף: ` with a space. A purge
-does not help here. The fix is the `משחק=` value itself (remove the space), or a template that normalises it.
+space is part of the title: `משחק: X` is another page, often a leftover redirect. The template's lookup
+(`Football_Games._pageTitle=`) then finds nothing: the file's box says "ללא תוצאות", the game page does not
+show the photo, and the season and opponent categories that `…/הוספה לקטגוריות` adds are missing too. A purge
+does not help here. The fix is the game value itself (remove the space), or a template that normalises it.
+Basketball and volleyball are not affected: `כדורסל:` and `כדורעף:` are real namespaces, so `כדורסל: X` with a
+space resolves to the same page.
+
+The same break hits every football media template, not only photos: press (`{{תיוג עיתונים|שיוך משחק=}}`),
+programmes (`{{תיוג תוכניית משחק|משחק=}}`), scarves (`{{צעיפים/תיוג|משחק=}}`) and tifo
+(`{{תפאורה/שיוך למשחק|שם עמוד המשחק=}}`, whose own doc example shows the space). Only photos, programmes and
+scarves make a category named after the game, so a search by `משחק: ` category prefix misses press and tifo.
+Spaced press does land in `קטגוריה:קטעי עיתונות עם שיוך לא תקין למשחק`. To find them all, scan the file text for
+`=\s*משחק:[ \t]+\d`. After fixing a file, purge its game page too: the game page's media gallery is cached and
+an edit to the file does not refresh it.
