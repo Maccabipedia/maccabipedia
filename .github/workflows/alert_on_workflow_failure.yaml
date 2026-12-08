@@ -11,9 +11,10 @@ name: Alert on workflow failure
 # The loop closes too: when a watched run ends green and the run before it was red,
 # the `recovered` job posts one ✅ line, so the channel hears the failure is over.
 #
-# Watched for recovery only, not for failure: Upload Basketball Games To MaccabiPedia
+# Watched mainly for the recovery line: Upload Basketball Games To MaccabiPedia
 # and Upload Tickets From Telegram send their own failure alert with a richer message,
-# so the failure job skips them (SELF_ALERTING below) or it would alert twice.
+# so the failure job skips their plain `failure` (it would alert twice) but still
+# alerts on a cancel/timeout/startup failure, which their own steps never see.
 #
 # Not watched at all (tests/test_workflow_failure_alerts.py fails on any workflow
 # that is in neither list): Skin version bump, Before / after screenshots —
@@ -56,13 +57,18 @@ permissions:
 
 jobs:
   alert:
-    # The fromJSON list is SELF_ALERTING: they send their own failure alert. A job-level
-    # `if` cannot read `env`, so the list is written inline (the test pins it).
+    # The names list is SELF_ALERTING. Their own alert steps are `if: failure()`, so only
+    # a plain `failure` is skipped here; a hang GitHub cancels, or a startup failure,
+    # never runs those steps and must still reach the channel. A job-level `if` cannot
+    # read `env`, so both lists are written inline (the test pins them).
     if: >-
       github.event_name == 'workflow_dispatch' || (
         github.event.workflow_run.event != 'pull_request' &&
-        !contains(fromJSON('["Upload Basketball Games To MaccabiPedia", "Upload Tickets From Telegram"]'), github.event.workflow_run.name) &&
-        contains(fromJSON('["failure", "timed_out", "cancelled", "startup_failure"]'), github.event.workflow_run.conclusion)
+        contains(fromJSON('["failure", "timed_out", "cancelled", "startup_failure"]'), github.event.workflow_run.conclusion) &&
+        !(
+          github.event.workflow_run.conclusion == 'failure' &&
+          contains(fromJSON('["Upload Basketball Games To MaccabiPedia", "Upload Tickets From Telegram"]'), github.event.workflow_run.name)
+        )
       )
     runs-on: ubuntu-latest
     steps:

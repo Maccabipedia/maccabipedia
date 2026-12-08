@@ -174,12 +174,30 @@ def send_telegram(token, chat_id, message, parse_mode="HTML"):
     return None if reply.get("ok") else str(reply)[:300]
 
 
+def red_run_before(repo, run, fetch=gh_api):
+    """The red run that `run` (green) follows, or None if what came before was not red.
+
+    A re-run keeps its run id and created_at, so for attempt 2+ the run before it is
+    its own previous attempt, not an older run. Otherwise list the workflow's runs
+    created before this one, so the window starts at `run` even when it is not the
+    newest (a manual --recovered on an old run).
+    """
+    attempt = run.get("run_attempt") or 1
+    if attempt > 1:
+        before = fetch(f"repos/{repo}/actions/runs/{run['id']}/attempts/{attempt - 1}")
+    else:
+        created_before = urllib.parse.quote(f"<{run['created_at']}")
+        recent = fetch(
+            f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs"
+            f"?status=completed&created={created_before}&per_page=30"
+        )["workflow_runs"]
+        before = previous_run(run, recent)
+    return before if before is not None and before.get("conclusion") in _RED else None
+
+
 def announce_recovery(repo, run, dry_run):
-    recent = gh_api(
-        f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs?status=completed&per_page=30"
-    )["workflow_runs"]
-    before = previous_run(run, recent)
-    if before is None or before.get("conclusion") not in _RED:
+    before = red_run_before(repo, run)
+    if before is None:
         print("previous run was not red: nothing to announce")
         return
     message = build_recovery_message(run, before)

@@ -59,11 +59,22 @@ def test_every_workflow_that_runs_outside_a_pr_is_alerted(name):
         assert "if: failure()" in text and "MACCABIPEDIA_ERRORS_TELEGRAM_TO" in text
 
 
-def test_failure_job_skips_exactly_the_self_alerting_workflows():
-    """Watched for the recovery line only: the failure job must not alert on them twice."""
-    condition = yaml.safe_load(WATCHER.read_text(encoding="utf-8"))["jobs"]["alert"]["if"]
-    skipped = re.search(r"!contains\(fromJSON\('(\[.*?\])'\)", condition).group(1)
-    assert set(json.loads(skipped)) == SELF_ALERTING
+ALERT_IF = yaml.safe_load(WATCHER.read_text(encoding="utf-8"))["jobs"]["alert"]["if"]
+
+
+def test_failure_job_skips_only_the_plain_failure_of_self_alerting_workflows():
+    """Their own alert is `if: failure()`: skip that outcome only, or a hang GitHub
+    cancels would reach nobody and the recovery line would close an unheard red."""
+    skipped = re.search(
+        r"conclusion == 'failure' &&\s*contains\(fromJSON\('(\[.*?\])'\), github\.event\.workflow_run\.name\)",
+        ALERT_IF,
+    )
+    assert skipped and set(json.loads(skipped.group(1))) == SELF_ALERTING
+
+
+def test_failure_job_and_recovery_agree_on_what_red_is():
+    red = re.search(r"fromJSON\('(\[[^\]]*\"failure\"[^\]]*\])'\), github\.event\.workflow_run\.conclusion", ALERT_IF)
+    assert set(json.loads(red.group(1))) == set(alert._RED)
 
 
 LOG = """\
@@ -192,3 +203,22 @@ def test_recovery_message_links_both_runs():
     assert "since the red run of 2026-12-07 (failure)." in message
     assert "Red run: https://github.com/o/r/actions/runs/1" in message
     assert message.endswith("Green run: https://github.com/o/r/actions/runs/3")
+
+
+def test_rerun_that_turns_green_follows_its_own_red_attempt():
+    rerun = {**GREEN, "run_attempt": 2, "workflow_id": 9}
+    red_attempt = {**GREEN, "run_attempt": 1, "conclusion": "failure"}
+    fetched = {"repos/o/r/actions/runs/3/attempts/1": red_attempt}
+    assert alert.red_run_before("o/r", rerun, fetched.__getitem__) is red_attempt
+
+
+def test_listing_starts_before_the_run_and_ignores_a_green_predecessor():
+    run = {**GREEN, "workflow_id": 9}
+    paths = []
+
+    def fetch(path):
+        paths.append(path)
+        return {"workflow_runs": [_run(1, "2026-12-08T02:00:00Z", "success")]}
+
+    assert alert.red_run_before("o/r", run, fetch) is None
+    assert "created=%3C2026-12-09T02%3A00%3A00Z" in paths[0]
