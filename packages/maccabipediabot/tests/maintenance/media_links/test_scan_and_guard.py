@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+from maccabipediabot.maintenance.media_links import find_broken_media_links as fbml
+from maccabipediabot.maintenance.media_links import wiki_api
 from maccabipediabot.maintenance.media_links.find_broken_media_links import follow_moves
 from maccabipediabot.maintenance.media_links.guard import decide, file_dates, teams
 from maccabipediabot.maintenance.media_links.scan import (
@@ -172,8 +174,33 @@ def test_follow_moves_walks_the_log_to_a_live_page():
     assert follow_moves(c, log.get, alive.get) == ([], None)  # never moved: a real typo
     gone = {b: Resolution(False, None, False)}
     assert follow_moves(a, {a: [b]}.get, lambda t: {t[0]: gone[t[0]]}) == ([b], None)  # trail ends at a deleted page
-    loop = {a: [b], b: [a]}
-    assert follow_moves(a, loop.get, lambda t: {t[0]: Resolution(True, None, False)}) == ([b], b)
+    loop = {a: [b], b: [a]}  # moved back and forth: stop at the start, judge the last hop
+    assert follow_moves(a, loop.get, lambda t: {t[0]: Resolution(t[0] == b, None, False)}) == ([b], b)
+
+
+def test_with_verdict_retargets_a_page_moved_without_a_redirect(monkeypatch):
+    ticket_old = "כדורסל:16-01-1997 מכבי תל אביב נגד שרלרואה - פיבא יורוליג"
+    ticket_new = "כדורסל:16-01-1997 מכבי תל אביב נגד שרלרואה - יורוליג"
+    hop2 = "כדורסל:16-01-1997 מכבי תל אביב נגד שרלרואה - הליגה האירופית"
+    log = {ticket_old: [ticket_new]}
+    monkeypatch.setattr(wiki_api, "moved_from", lambda t: log.get(t, []))
+    monkeypatch.setattr(wiki_api, "resolve_titles", lambda ts: {t: Resolution(True, None, False) for t in ts})
+    monkeypatch.setattr(wiki_api, "games_rows", lambda t: 1)
+    finding = _find([("קובץ:כרטיס משחק כדורסל 16-01-1997.jpg",
+                      f"{{{{תיוג כרטיס משחק כדורסל|משחק={ticket_old}}}}}")],
+                    {ticket_old: Resolution(False, None, False)})[0]
+    verdict = fbml.with_verdict(finding, {})
+    assert verdict["target"] == ticket_new and verdict["auto"], verdict
+    # A chain (moved twice) goes to a person, as it would for a redirect.
+    log[ticket_new] = [hop2]
+    verdict = fbml.with_verdict(finding, {})
+    assert verdict["target"] == hop2 and not verdict["auto"] and "leads elsewhere" in verdict["reason"]
+    # Severity is recomputed with the target: a basketball press tag on the same date only loses categories.
+    press = _find([("קובץ:p.jpg", f"{{{{תיוג עיתוני כדורסל|שיוך משחק={ticket_old}}}}}")],
+                  {ticket_old: Resolution(False, None, False)})[0]
+    del log[ticket_new]
+    assert press.severity == GALLERY_BROKEN
+    assert fbml.with_verdict(press, {})["severity"] == CATEGORIES_ONLY
 
 
 def test_helpers():

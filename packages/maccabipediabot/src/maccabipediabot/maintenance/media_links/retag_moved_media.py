@@ -1,7 +1,8 @@
 """Point broken media tags at the game page they now belong to.
 
 Takes the findings file of ``find_broken_media_links`` and fixes the tags its guard
-marked fixable: a redirect left by a move of the same game, or the right title
+marked fixable: a redirect left by a move of the same game (or a move that left no
+redirect, found through the move log), or the right title
 written in a spelling Cargo cannot match. Anything else is printed for a person,
 unless named with ``--file`` after that person has looked (then the finding's target
 is used as is).

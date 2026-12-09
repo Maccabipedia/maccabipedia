@@ -46,10 +46,12 @@ def decide(finding: Finding, *, moved_to: list[str], target_rows: int) -> Decisi
         # The title is right, only its spelling is broken: rewriting it changes nothing
         # the file claims.
         return Decision(True, "same title, clean spelling")
-    # MISSING with a target: the page was renamed and its redirect deleted; the move log
-    # gave the target, and it is then judged like a redirect.
-    if finding.kind not in (REDIRECT, MISSING) or not finding.target:
+    # MISSING with a target: the page was moved without a redirect; the move log gave the
+    # target, and it is then judged like a redirect.
+    if finding.kind == MISSING and not finding.target:
         return Decision(False, "names no page and the move log leads nowhere: needs a look")
+    if finding.kind not in (REDIRECT, MISSING) or not finding.target:
+        return Decision(False, "a redirect to a section: needs a look")
     if finding.target.split(":", 1)[0] != finding.title.split(":", 1)[0]:
         return Decision(False, "redirect leaves the sport")
     if not moved_to:

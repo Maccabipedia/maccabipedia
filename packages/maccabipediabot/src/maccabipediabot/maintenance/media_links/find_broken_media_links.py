@@ -20,7 +20,14 @@ from pathlib import Path
 
 from maccabipediabot.maintenance.media_links import wiki_api
 from maccabipediabot.maintenance.media_links.guard import decide
-from maccabipediabot.maintenance.media_links.scan import MISSING, REDIRECT, Finding, classify, collect_tags
+from maccabipediabot.maintenance.media_links.scan import (
+    MISSING,
+    REDIRECT,
+    Finding,
+    classify,
+    collect_tags,
+    severity,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,15 +46,16 @@ def scan() -> list[dict]:
 MAX_MOVE_HOPS = 5
 
 
-def follow_moves(title: str, moved_from=wiki_api.moved_from,
-                 resolve=wiki_api.resolve_titles) -> tuple[list[str], str | None]:
+def follow_moves(title: str, moved_from=None, resolve=None) -> tuple[list[str], str | None]:
     """Where the move log leads from ``title``: every title on the way, and the last one
     if it exists now (None if the page was never moved or the trail ends nowhere).
 
-    A page renamed and whose redirect was later deleted looks like a typo, but the move
-    log still says where it went: on 2026-12-09 all five "missing" game pages were such
-    renames, by bot and by hand.
+    A page moved without a redirect looks like a typo, but the move log still says where
+    it went: on 2026-12-09 all six "missing" game titles were such renames, by bot and by
+    hand (structure knowledge §7b).
     """
+    moved_from = moved_from or wiki_api.moved_from
+    resolve = resolve or wiki_api.resolve_titles
     hops: list[str] = []
     current = title
     for _ in range(MAX_MOVE_HOPS):
@@ -72,8 +80,11 @@ def with_verdict(finding: Finding, cache: dict) -> dict:
             cache[("trail", finding.title)] = follow_moves(finding.title)
         hops, target = cache[("trail", finding.title)]
         if target:
-            finding = replace(finding, target=target)
-            moved_to = hops
+            prefix = finding.title.split(":", 1)[0]
+            finding = replace(finding, target=target,
+                              severity=severity(prefix, finding.template, finding.title, target))
+            # Only the first move, as for a redirect: a chain goes to a person.
+            moved_to = hops[:1]
     same_sport = finding.target and finding.target.split(":", 1)[0] == finding.title.split(":", 1)[0]
     if finding.kind in (REDIRECT, MISSING) and same_sport:
         if finding.kind == REDIRECT:
