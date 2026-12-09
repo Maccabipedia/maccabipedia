@@ -19,6 +19,7 @@ from pathlib import Path
 
 from maccabipediabot.common.wiki_login import get_site
 from maccabipediabot.common.wiki_purge import purge_pages
+from maccabipediabot.maintenance.media_links import wiki_api
 from maccabipediabot.maintenance.media_links.apply import retag_page
 
 logger = logging.getLogger(__name__)
@@ -55,6 +56,12 @@ def main() -> None:
     todo, left = select(findings, chosen=set(args.file), skip=set(args.skip))
     if args.limit is not None:
         todo = todo[:args.limit]
+    # The findings file may be a day old: a target that has since moved or vanished
+    # would point the tag at another redirect.
+    now = wiki_api.resolve_titles(sorted({f["target"] for f in todo}))
+    stale = [f for f in todo if not now[f["target"]].exists or now[f["target"]].redirect_to]
+    todo = [f for f in todo if f not in stale]
+    left += [{**f, "reason": "the target changed since the scan: rerun the check"} for f in stale]
     site = get_site()
     changed_files, games = [], set()
     for f in todo:
@@ -62,7 +69,7 @@ def main() -> None:
             changed_files.append(f["file"])
             games.add(f["target"])
     # The game page's gallery is cached: purge it, and the files, so both show the fix.
-    purge_pages(site, changed_files + sorted(games), dry_run=not args.apply)
+    purge_pages(site, changed_files + sorted(games), dry_run=not args.apply, chunk_size=10)
     print(f"{'Fixed' if args.apply else 'Would fix'} {len(changed_files)} files on {len(games)} game pages")
     if left:
         print(f"{len(left)} need a person:")

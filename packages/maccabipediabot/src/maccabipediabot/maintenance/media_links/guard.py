@@ -51,11 +51,19 @@ def decide(finding: Finding, *, moved_to: list[str], target_rows: int) -> Decisi
         return Decision(False, "redirect leaves the sport")
     if not moved_to:
         return Decision(False, "hand-made redirect, not a move")
+    if finding.target not in moved_to:
+        return Decision(False, "the move log leads elsewhere (moved again, or a chain)")
     if target_rows != 1:
         return Decision(False, f"target has {target_rows} rows in the games table")
     if teams(finding.title) is None or teams(finding.title) != teams(finding.target):
         return Decision(False, "the teams differ")
     old_date, new_date = game_date(finding.title), game_date(finding.target)
-    if old_date != new_date and new_date not in file_dates(finding.file):
-        return Decision(False, f"date moved {old_date} -> {new_date} and the file name does not say {new_date}")
+    named = file_dates(finding.file)
+    # The file name is the file's own claim about its game. A name with dates that
+    # leaves out the target's date may be about the sibling leg (the 2016 Hajduk
+    # programmes were named 25-08 but tagged 18-08).
+    if named and new_date not in named:
+        return Decision(False, f"the file name says {', '.join(sorted(named))}, not {new_date}")
+    if old_date != new_date and not named:
+        return Decision(False, f"date moved {old_date} -> {new_date} and the file name has no date")
     return Decision(True, "moved page, same teams, date agrees")

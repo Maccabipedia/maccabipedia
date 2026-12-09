@@ -39,6 +39,13 @@ jobs:
           --out media_links_findings.json
           --report broken_media_links.txt
           --baseline media-links-baseline/findings.json
+      # The fixer reads this file; the report tells people to download it from the run.
+      - name: Upload findings
+        uses: actions/upload-artifact@v6
+        with:
+          name: media_links_findings
+          path: media_links_findings.json
+          retention-days: 14
       - name: Check for a report
         id: report
         run: |

@@ -55,8 +55,12 @@ def test_spaced_basketball_press_is_tolerated_but_other_forms_are_not():
         ("קובץ:bb-press-underscore.jpg", f"{{{{תיוג עיתוני כדורסל|שיוך משחק={underscored}}}}}"),
         ("קובץ:bb-ticket.jpg", f"{{{{תיוג כרטיס משחק כדורסל|משחק={spaced}}}}}"),
     ]
-    found = {f.file for f in _find(pages, {title: Resolution(True, None, False)})}
-    assert found == {"קובץ:bb-press-underscore.jpg", "קובץ:bb-ticket.jpg"}
+    vb_title = "כדורעף:30-01-1981 מכבי תל אביב נגד הפועל סער עברון - הליגה הלאומית"
+    pages.append(("קובץ:vb-press.jpg", f"{{{{תיוג עיתוני כדורעף|שיוך משחק={vb_title.replace(':', ': ', 1)}}}}}"))
+    resolutions = {title: Resolution(True, None, False), vb_title: Resolution(True, None, False)}
+    found = {f.file for f in _find(pages, resolutions)}
+    # Volleyball press keeps the space in its lookup, so a spaced value breaks it.
+    assert found == {"קובץ:bb-press-underscore.jpg", "קובץ:bb-ticket.jpg", "קובץ:vb-press.jpg"}
 
 
 def test_redirect_to_a_section_has_no_target():
@@ -118,6 +122,19 @@ def test_guard_date_change_needs_the_file_name_to_agree():
     disagrees = "קובץ:חרות 07-03-1954 סיקור משחק ליגה הפועל בלפוריה (ב) (06.03.1954).jpg"
     assert decide(_redirect(agrees, old, new), moved_to=[new], target_rows=1).auto
     assert not decide(_redirect(disagrees, old, new), moved_to=[new], target_rows=1).auto
+
+
+def test_guard_refuses_a_file_named_for_the_sibling_leg():
+    old = "משחק:18-08-2016 מכבי תל אביב נגד חיידוק ספליט - מוקדמות הליגה האירופית"
+    new = "משחק:18-08-2016 מכבי תל אביב נגד חיידוק ספליט - הליגה האירופית"
+    programme = "קובץ:תוכניית משחק 25-08-2016.jpg"
+    decision = decide(_redirect(programme, old, new), moved_to=[new], target_rows=1)
+    assert not decision.auto and "25-08-2016" in decision.reason
+
+
+def test_guard_refuses_when_the_move_log_leads_elsewhere():
+    decision = decide(_redirect(LIBO_FILE, LIBO_OLD, LIBO_NEW), moved_to=["משחק:אחר"], target_rows=1)
+    assert not decision.auto and "leads elsewhere" in decision.reason
 
 
 def test_guard_refuses_missing_and_passes_malformed():

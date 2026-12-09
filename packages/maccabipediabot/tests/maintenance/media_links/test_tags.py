@@ -1,6 +1,5 @@
 from maccabipediabot.maintenance.media_links.tags import (
     find_game_tags,
-    first_template_name,
     game_date,
     normalise_title,
     retag,
@@ -16,8 +15,23 @@ PRESS = (
 
 def test_finds_press_tag():
     tags = find_game_tags(PRESS)
-    assert [(t.param, t.title, t.malformed) for t in tags] == [("שיוך משחק", OLD, False)]
-    assert first_template_name(PRESS) == "תיוג עיתונים"
+    assert [(t.param, t.title, t.malformed, t.template) for t in tags] == [("שיוך משחק", OLD, False, "תיוג עיתונים")]
+
+
+def test_each_tag_gets_its_own_template():
+    text = (f"{{{{מידע\n|תיאור=כרזה}}}}\n{{{{תיוג כרזת כדורגל|משחק={OLD}}}}}\n"
+            f"{{{{תיוג מדיה ממשחק|משחק={NEW}}}}}")
+    assert [t.template for t in find_game_tags(text)] == ["תיוג כרזת כדורגל", "תיוג מדיה ממשחק"]
+
+
+def test_value_on_the_next_line_is_found():
+    text = f"{{{{תיוג עיתונים\n|שיוך משחק=\n{OLD}\n}}}}"
+    assert [t.title for t in find_game_tags(text)] == [OLD]
+
+
+def test_retag_of_an_already_right_value_is_not_a_change():
+    text = f"{{{{תיוג עיתונים|שיוך משחק={NEW}}}}}"
+    assert retag(text, NEW, NEW) == (text, 0)
 
 
 def test_finds_every_sport_prefix():

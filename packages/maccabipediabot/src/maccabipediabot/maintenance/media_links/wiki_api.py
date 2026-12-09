@@ -114,7 +114,9 @@ def moved_from(old_title: str) -> list[str]:
 def games_rows(title: str) -> int:
     """How many rows the sport's games table holds for this page title."""
     prefix = title.split(":", 1)[0]
-    table = GAMES_TABLES[prefix]
+    table = GAMES_TABLES.get(prefix)
+    if table is None:
+        return 0  # not a game page (a season, opponent or competition page)
     escaped = title.replace("\\", "\\\\").replace('"', '\\"')
     data = api_get({"action": "cargoquery", "tables": table, "fields": "_pageName=page",
                     "where": f'_pageName="{escaped}"', "limit": "5"})

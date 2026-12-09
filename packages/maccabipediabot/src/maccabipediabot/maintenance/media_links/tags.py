@@ -21,7 +21,7 @@ _PREFIX = "|".join(GAME_PREFIXES)
 # the colon, or behind direction marks. The value ends at the next | } or newline,
 # except inside [[...]], where it runs to the closing ]].
 _TAG_RE = re.compile(
-    r"\|(?P<param>[^=|{}\n]*?)=[ \t]*(?P<value>"
+    r"\|(?P<param>[^=|{}\n]*?)=\s*(?P<value>"
     rf"\[\[[{_DIRECTION_MARKS}\s]*(?:{_PREFIX})[\s_]*:[^\]\n]*\]\]"
     rf"|[{_DIRECTION_MARKS}]*(?:{_PREFIX})[\s_]*:[\s_]*\d[^|}}\n]*"
     r")"
@@ -35,6 +35,7 @@ class GameTag:
     param: str
     raw: str  # the value exactly as written
     title: str  # the value normalised to the title it is meant to name
+    template: str = ""  # the template the parameter belongs to
 
     @property
     def prefix(self) -> str:
@@ -67,16 +68,18 @@ def normalise_title(raw: str) -> str:
 
 def find_game_tags(text: str) -> list[GameTag]:
     """Every template parameter in ``text`` whose value names a game page."""
+    openings = [(m.start(), m.group(1).strip()) for m in _TEMPLATE_RE.finditer(text)]
     tags = []
     for match in _TAG_RE.finditer(text):
         raw = match.group("value").rstrip()
-        tags.append(GameTag(param=match.group("param").strip(), raw=raw, title=normalise_title(raw)))
+        # The parameter belongs to the last template opened before it.
+        template = next((name for start, name in reversed(openings) if start < match.start()), "")
+        tags.append(GameTag(param=match.group("param").strip(), raw=raw, title=normalise_title(raw),
+                            template=template))
     return tags
 
 
-def first_template_name(text: str) -> str:
-    match = re.search(r"\{\{\s*([^|}\n]+)", text)
-    return match.group(1).strip() if match else ""
+_TEMPLATE_RE = re.compile(r"\{\{\s*([^|}\n]+)")
 
 
 def game_date(title: str) -> str | None:
@@ -104,11 +107,13 @@ def retag(text: str, old_title: str, new_title: str, *, keep_links: bool = False
         raw = match.group("value").rstrip()
         if normalise_title(raw) != old_title:
             return match.group(0)
-        count += 1
         value = new_title
         link = _LINK_RE.match(raw)
         if keep_links and link:
             value = "[[" + new_title + raw[2 + len(link.group(1)):]
+        if value == raw:
+            return match.group(0)  # already right: not a change
+        count += 1
         start = match.start("value") - match.start(0)
         return match.group(0)[:start] + value + match.group(0)[start + len(raw):]
 

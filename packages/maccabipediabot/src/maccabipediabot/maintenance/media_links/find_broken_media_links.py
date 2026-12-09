@@ -25,7 +25,8 @@ from maccabipediabot.maintenance.media_links.scan import REDIRECT, Finding, clas
 
 logger = logging.getLogger(__name__)
 
-FIX_COMMAND = "uv run python -m maccabipediabot.maintenance.media_links.retag_moved_media --findings <json>"
+FIX_COMMAND = ("download media_links_findings.json from this run's artifacts, then: uv run python -m "
+               "maccabipediabot.maintenance.media_links.retag_moved_media --findings media_links_findings.json")
 SUNDAY = 6
 
 
@@ -43,7 +44,8 @@ def scan() -> list[dict]:
 def with_verdict(finding: Finding, cache: dict) -> dict:
     """The finding plus the guard's verdict. ``cache`` memoises wiki lookups within a run."""
     moved_to, rows = [], 0
-    if finding.kind == REDIRECT and finding.target:
+    same_sport = finding.target and finding.target.split(":", 1)[0] == finding.title.split(":", 1)[0]
+    if finding.kind == REDIRECT and same_sport:
         if finding.title not in cache:
             cache[finding.title] = wiki_api.moved_from(finding.title)
         if finding.target not in cache:

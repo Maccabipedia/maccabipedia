@@ -6,7 +6,7 @@ with canned answers.
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
-from maccabipediabot.maintenance.media_links.tags import GameTag, find_game_tags, first_template_name, game_date
+from maccabipediabot.maintenance.media_links.tags import GameTag, find_game_tags, game_date
 from maccabipediabot.maintenance.media_links.wiki_api import Resolution
 
 REDIRECT = "redirect"  # the tag names a redirect (usually a page that was moved)
@@ -23,9 +23,9 @@ CATEGORIES_ONLY = "categories only"
 
 def severity(prefix: str, template: str, tag_title: str, target: str | None) -> str:
     if prefix == "משחק":
-        # Football posters are shown by file name; press, photos, programmes, scarves
-        # and tifo by an exact-title lookup.
-        return CATEGORIES_ONLY if "כרזת" in template else GALLERY_BROKEN
+        # Football posters are shown by file name, and the tifo block lives on the game
+        # page itself; press, photos, programmes and scarves by an exact-title lookup.
+        return CATEGORIES_ONLY if "כרזת" in template or "תפאורה" in template else GALLERY_BROKEN
     # Basketball tickets and basketball/volleyball posters are shown by Cargo
     # gamePage=<page>. Press and media galleries read the date in the tag, so they
     # break only when the date is wrong too. Volleyball tickets go by file name.
@@ -39,11 +39,12 @@ def severity(prefix: str, template: str, tag_title: str, target: str | None) -> 
 
 
 def tolerated(template: str, tag: GameTag) -> bool:
-    """A malformed value the template copes with: basketball and volleyball press
-    (``תיוג עיתוני כדורסל`` / ``כדורעף``) strip the prefix and the space after it, so
-    ``כדורסל: 01-04-1955 ...`` works (143 such 1955-56 basketball files, checked
-    2026-12-08). Any other malformation still breaks them."""
-    return template.startswith("תיוג עיתוני ") and tag.raw == tag.title.replace(":", ": ", 1)
+    """A malformed value the template copes with: basketball press (``תיוג עיתוני
+    כדורסל``) strips the prefix and the space after it with #replaceset, so
+    ``כדורסל: 01-04-1955 ...`` works (143 such 1955-56 files, checked 2026-12-08).
+    Volleyball press uses #replace, which leaves the space, so it does NOT cope
+    (checked 2026-12-09). Any other malformation breaks both."""
+    return template == "תיוג עיתוני כדורסל" and tag.raw == tag.title.replace(":", ": ", 1)
 
 
 @dataclass(frozen=True)
@@ -63,12 +64,7 @@ class Finding:
 
 def collect_tags(pages: Iterable[tuple[str, str]]) -> list[tuple[str, str, GameTag]]:
     """(file, template, tag) for every game tag in the given (title, wikitext) pages."""
-    rows = []
-    for title, text in pages:
-        template = first_template_name(text)
-        for tag in find_game_tags(text):
-            rows.append((title, template, tag))
-    return rows
+    return [(title, tag.template, tag) for title, text in pages for tag in find_game_tags(text)]
 
 
 def classify(rows: list[tuple[str, str, GameTag]], resolutions: dict[str, Resolution]) -> list[Finding]:

@@ -8,7 +8,8 @@ files are next re-parsed. This does the whole rename
 
 1. Move with the redirect kept (YouTube descriptions and outside links use the old URL,
    and the uploaders' exists() check skips a redirect instead of recreating the page).
-2. Null-edit the new page: Cargo keeps the old ``_pageName`` until the page is saved.
+2. Null-edit the new page (Cargo keeps the old ``_pageName`` until the page is saved),
+   and wait until Cargo has the new title before touching any file.
 3. Retag every file whose game tag names the old title (found by reading every File
    page once per run, the only complete source; link tables miss some).
 4. Update series links on sibling game pages (football ``משחק1=[[title|label]]``,
@@ -44,6 +45,11 @@ logger = logging.getLogger(__name__)
 
 RETAG_SUMMARY = "שיוך המשחק לכותרת החדשה של עמוד המשחק"
 ALWAYS_PURGE = ("עמוד ראשי", "פורטל שחקנים")
+# Football pages live in the main namespace; basketball and volleyball pages, and
+# their seasons, opponents and players, in their own namespaces.
+CONTENT_NS = [0, 3001, 3003]
+PURGE_CHUNK = 10
+CARGO_TRIES, CARGO_PAUSE_SECONDS = 4, 5
 
 
 @dataclass(frozen=True)
@@ -122,8 +128,19 @@ def _move(site: pw.Site, move: Move, status: str, dry_run: bool) -> None:
 def _siblings(site: pw.Site, move: Move) -> list[str]:
     """Game pages that link the old title: series links are written as links."""
     old = pw.Page(site, move.old)
-    return [p.title() for p in old.backlinks(follow_redirects=False, filter_redirects=False, namespaces=[0])
+    return [p.title() for p in old.backlinks(follow_redirects=False, filter_redirects=False, namespaces=CONTENT_NS)
             if p.title().split(":", 1)[0] in GAME_PREFIXES and p.title() != move.new]
+
+
+def _wait_for_cargo(move: Move) -> None:
+    """Retag only once Cargo knows the new title: a file saved before that parses with a
+    miss, and nothing re-parses it later on this host."""
+    for _ in range(CARGO_TRIES):
+        if wiki_api.games_rows(move.new) == 1:
+            return
+        time.sleep(CARGO_PAUSE_SECONDS)
+    raise RuntimeError(f"Cargo has no single row at {move.new} after the move and null edit; stopping before "
+                       "any retag. Null-edit the page by hand, then rerun (the row is rerun-safe).")
 
 
 def run(site: pw.Site, moves: list[Move], *, dry_run: bool, allow_date_change: bool) -> None:
@@ -132,8 +149,11 @@ def run(site: pw.Site, moves: list[Move], *, dry_run: bool, allow_date_change: b
         logger.info("Nothing to do")
         return
     index = build_tag_index()
+    to_purge = set(ALWAYS_PURGE)
     for move, status in planned:
         _move(site, move, status, dry_run)
+        if not dry_run:
+            _wait_for_cargo(move)
         edited = []
         for file in index.get(move.old, []):
             if retag_page(site, file, move.old, move.new, summary=RETAG_SUMMARY, dry_run=dry_run):
@@ -145,11 +165,14 @@ def run(site: pw.Site, moves: list[Move], *, dry_run: bool, allow_date_change: b
                 edited.append(sibling)
         if date_changes(move):
             logger.warning("Date changed: rename the tickets/posters of %s by hand", game_date(move.old))
-        linked = [] if dry_run else [p.title() for p in pw.Page(site, move.new).linkedPages(namespaces=[0])]
+        linked = [] if dry_run else [p.title() for p in pw.Page(site, move.new).linkedPages(namespaces=CONTENT_NS)]
         # Siblings are purged even when nothing was edited: their prev/next links come from Cargo.
-        purge_pages(site, [move.new, *edited, *siblings, *linked, *ALWAYS_PURGE], dry_run=dry_run)
+        to_purge.update([move.new, *edited, *siblings, *linked])
         if not dry_run:
             _verify(move)
+    # Once for the whole batch (season and player pages are shared by many moves), in
+    # small chunks: a purge with forcelinkupdate of 50 heavy pages hits the API timeout.
+    purge_pages(site, to_purge, dry_run=dry_run, chunk_size=PURGE_CHUNK)
 
 
 def _verify(move: Move) -> None:
