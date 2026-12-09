@@ -1,0 +1,115 @@
+"""Find the game a media file is tagged with, and rewrite that tag.
+
+A file names its game in a template parameter: ``שיוך משחק=`` for press,
+``משחק=`` for posters, photos, programmes and scarves, ``שם עמוד המשחק=`` for tifo.
+Game pages and their galleries look the file up by an exact title in Cargo, so the
+value must be the game page's current title, written exactly. A value that names a
+redirect, or is written with a stray space, underscore, ``[[...]]``, an HTML entity
+or an invisible direction mark, drops the file off the game page without any error.
+"""
+import html
+import re
+from dataclasses import dataclass
+
+GAME_PREFIXES = ("משחק", "כדורסל", "כדורעף")
+
+# Invisible direction marks that editors paste in from Hebrew text.
+_DIRECTION_MARKS = "‎‏‪‫‬‭‮"
+_PREFIX = "|".join(GAME_PREFIXES)
+# A parameter whose value is a game title, in any of the forms editors have written:
+# bare, wrapped in [[...]] (with or without a label), with spaces or underscores after
+# the colon, or behind direction marks. The value ends at the next | } or newline,
+# except inside [[...]], where it runs to the closing ]].
+_TAG_RE = re.compile(
+    r"\|(?P<param>[^=|{}\n]*?)=[ \t]*(?P<value>"
+    rf"\[\[[{_DIRECTION_MARKS}\s]*(?:{_PREFIX})[\s_]*:[^\]\n]*\]\]"
+    rf"|[{_DIRECTION_MARKS}]*(?:{_PREFIX})[\s_]*:[\s_]*\d[^|}}\n]*"
+    r")"
+)
+_LINK_RE = re.compile(r"^\[\[([^|\]]*)(?:\|[^\]]*)?\]\]$")
+_DATE_RE = re.compile(r":(\d{2})-(\d{2})-(\d{4}) ")
+
+
+@dataclass(frozen=True)
+class GameTag:
+    param: str
+    raw: str  # the value exactly as written
+    title: str  # the value normalised to the title it is meant to name
+
+    @property
+    def prefix(self) -> str:
+        return self.title.split(":", 1)[0]
+
+    @property
+    def malformed(self) -> bool:
+        """True when the value is not written the way Cargo can match it, even if
+        the normalised title is a real page."""
+        return self.raw != self.title
+
+
+def normalise_title(raw: str) -> str:
+    """The page title a raw tag value is meant to name.
+
+    Drops [[...]] and a label, direction marks, HTML entities, underscores, and the
+    whitespace around the prefix colon; collapses runs of spaces.
+    """
+    value = raw.strip()
+    link = _LINK_RE.match(value)
+    if link:
+        value = link.group(1)
+    value = html.unescape(value)
+    value = value.translate({ord(c): None for c in _DIRECTION_MARKS})
+    value = value.replace("_", " ")
+    value = re.sub(r"\s+", " ", value).strip()
+    prefix, sep, rest = value.partition(":")
+    return f"{prefix.strip()}{sep}{rest.strip()}"
+
+
+def find_game_tags(text: str) -> list[GameTag]:
+    """Every template parameter in ``text`` whose value names a game page."""
+    tags = []
+    for match in _TAG_RE.finditer(text):
+        raw = match.group("value").rstrip()
+        tags.append(GameTag(param=match.group("param").strip(), raw=raw, title=normalise_title(raw)))
+    return tags
+
+
+def first_template_name(text: str) -> str:
+    match = re.search(r"\{\{\s*([^|}\n]+)", text)
+    return match.group(1).strip() if match else ""
+
+
+def game_date(title: str) -> str | None:
+    """``DD-MM-YYYY`` from a game title, or None if the title has no date."""
+    match = _DATE_RE.search(title)
+    return "-".join(match.groups()) if match else None
+
+
+def retag(text: str, old_title: str, new_title: str, *, keep_links: bool = False) -> tuple[str, int]:
+    """Point every game tag in ``text`` that names ``old_title`` at ``new_title``.
+
+    Only the parameter value changes, and only when it names ``old_title`` after
+    normalisation, so free text that mentions the old title is never touched. A
+    malformed value (spaced, underscored, ...) is rewritten in the clean form.
+
+    ``keep_links`` is for series links on game pages (football ``משחק1=[[title|label]]``),
+    where the [[...]] and its label are wanted: only the title inside changes. Media
+    tags need a bare title, so by default a [[...]] value becomes bare.
+    Returns the new text and how many tags changed.
+    """
+    count = 0
+
+    def replace(match: re.Match) -> str:
+        nonlocal count
+        raw = match.group("value").rstrip()
+        if normalise_title(raw) != old_title:
+            return match.group(0)
+        count += 1
+        value = new_title
+        link = _LINK_RE.match(raw)
+        if keep_links and link:
+            value = "[[" + new_title + raw[2 + len(link.group(1)):]
+        start = match.start("value") - match.start(0)
+        return match.group(0)[:start] + value + match.group(0)[start + len(raw):]
+
+    return _TAG_RE.sub(replace, text), count

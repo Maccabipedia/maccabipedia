@@ -32,7 +32,7 @@ Pick the row. It decides what "tested locally", "gradual" and "look at it" mean 
 | **Skin** (`skins/Maccabipedia/`) | the three test categories in `deploy-skin` | — (that skill) | `Special:Version` + the pages it styles |
 | **`LocalSettings.shared.php`** | `deploy-localsettings` | — (that skill) | `validate-site-ok.sh` |
 | **`maccabistats`** | `uv run pytest`; prove a new stat against a number you already know is right | version bump + changelog (`CLAUDE.md`) | — |
-| **Data fix on prod pages** | prove the current value is wrong from a source (scan, record) before touching it | 1 page → the rest | the page |
+| **Data fix on prod pages** | prove the current value is wrong from a source (scan, record) before touching it. Renaming a game page? Use `move_game_page.py`, never a bare `page.move()` (structure knowledge §7b) | 1 page → the rest | the page, and its media gallery after a rename |
 | **Docs, knowledge files, CI, dev tooling** (no wiki effect) | run the tool for real, and make each refusal it has fire once | — | — |
 
 If the change spans rows, every row applies. Unsure which row? The stricter one.

@@ -26,6 +26,7 @@ on:
   workflow_run:
     workflows:
       - Find Basketball Errors
+      - Find Broken Media Links
       - Find Broken Videos
       - Find Illegal Player Events
       - Find MaccabiPedia Errors
