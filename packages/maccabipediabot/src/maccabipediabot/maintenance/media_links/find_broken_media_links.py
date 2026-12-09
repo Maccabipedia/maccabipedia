@@ -3,7 +3,8 @@
 Reads every File page, resolves every game title its tags name, and lists the tags
 that point at a redirect, at no page, or at the right page in a spelling Cargo cannot
 match. Each finding carries the guard's verdict: can ``retag_moved_media`` fix
-it alone, or does it need a person.
+it alone, or does it need a person. For a title that names no page, the move log is
+read first: a page moved without a redirect looks like a typo but is a rename.
 
     uv run python -m maccabipediabot.maintenance.media_links.find_broken_media_links --out findings.json
 
@@ -14,13 +15,15 @@ import argparse
 import json
 import logging
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 from maccabipediabot.maintenance.media_links import wiki_api
 from maccabipediabot.maintenance.media_links.guard import decide
-from maccabipediabot.maintenance.media_links.scan import REDIRECT, Finding, classify, collect_tags
+from maccabipediabot.maintenance.media_links.scan import MISSING, REDIRECT, Finding, classify, collect_tags
 
 logger = logging.getLogger(__name__)
+
 
 def scan() -> list[dict]:
     """Every broken tag on the wiki, with the guard's verdict, as JSON-ready dicts."""
@@ -33,16 +36,53 @@ def scan() -> list[dict]:
     return [with_verdict(f, cache) for f in findings]
 
 
+MAX_MOVE_HOPS = 5
+
+
+def follow_moves(title: str, moved_from=wiki_api.moved_from,
+                 resolve=wiki_api.resolve_titles) -> tuple[list[str], str | None]:
+    """Where the move log leads from ``title``: every title on the way, and the last one
+    if it exists now (None if the page was never moved or the trail ends nowhere).
+
+    A page renamed and whose redirect was later deleted looks like a typo, but the move
+    log still says where it went: on 2026-12-09 all five "missing" game pages were such
+    renames, by bot and by hand.
+    """
+    hops: list[str] = []
+    current = title
+    for _ in range(MAX_MOVE_HOPS):
+        moves = moved_from(current)  # newest first
+        if not moves or moves[0] == title or moves[0] in hops:
+            break
+        current = moves[0]
+        hops.append(current)
+    if not hops:
+        return [], None
+    now = resolve([hops[-1]])[hops[-1]]
+    if not now.exists:
+        return hops, None
+    return hops, now.redirect_to or hops[-1]
+
+
 def with_verdict(finding: Finding, cache: dict) -> dict:
     """The finding plus the guard's verdict. ``cache`` memoises wiki lookups within a run."""
     moved_to, rows = [], 0
+    if finding.kind == MISSING:
+        if ("trail", finding.title) not in cache:
+            cache[("trail", finding.title)] = follow_moves(finding.title)
+        hops, target = cache[("trail", finding.title)]
+        if target:
+            finding = replace(finding, target=target)
+            moved_to = hops
     same_sport = finding.target and finding.target.split(":", 1)[0] == finding.title.split(":", 1)[0]
-    if finding.kind == REDIRECT and same_sport:
-        if finding.title not in cache:
-            cache[finding.title] = wiki_api.moved_from(finding.title)
-        if finding.target not in cache:
-            cache[finding.target] = wiki_api.games_rows(finding.target)
-        moved_to, rows = cache[finding.title], cache[finding.target]
+    if finding.kind in (REDIRECT, MISSING) and same_sport:
+        if finding.kind == REDIRECT:
+            if ("moves", finding.title) not in cache:
+                cache[("moves", finding.title)] = wiki_api.moved_from(finding.title)
+            moved_to = cache[("moves", finding.title)]
+        if ("rows", finding.target) not in cache:
+            cache[("rows", finding.target)] = wiki_api.games_rows(finding.target)
+        rows = cache[("rows", finding.target)]
     elif finding.target:
         rows = 1
     decision = decide(finding, moved_to=moved_to, target_rows=rows)

@@ -11,7 +11,7 @@ file claims.
 import re
 from dataclasses import dataclass
 
-from maccabipediabot.maintenance.media_links.scan import MALFORMED, REDIRECT, Finding
+from maccabipediabot.maintenance.media_links.scan import MALFORMED, MISSING, REDIRECT, Finding
 from maccabipediabot.maintenance.media_links.tags import game_date
 
 _TEAMS_RE = re.compile(r"^[^:]+:\d{2}-\d{2}-\d{4} (?P<home>.+?) נגד (?P<away>.+?) ?- ?.+$")
@@ -46,8 +46,10 @@ def decide(finding: Finding, *, moved_to: list[str], target_rows: int) -> Decisi
         # The title is right, only its spelling is broken: rewriting it changes nothing
         # the file claims.
         return Decision(True, "same title, clean spelling")
-    if finding.kind != REDIRECT or not finding.target:
-        return Decision(False, "names no page, or a redirect to a section: needs a look")
+    # MISSING with a target: the page was renamed and its redirect deleted; the move log
+    # gave the target, and it is then judged like a redirect.
+    if finding.kind not in (REDIRECT, MISSING) or not finding.target:
+        return Decision(False, "names no page and the move log leads nowhere: needs a look")
     if finding.target.split(":", 1)[0] != finding.title.split(":", 1)[0]:
         return Decision(False, "redirect leaves the sport")
     if not moved_to:
