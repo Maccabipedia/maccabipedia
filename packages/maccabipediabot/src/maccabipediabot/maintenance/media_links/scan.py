@@ -10,7 +10,7 @@ from maccabipediabot.maintenance.media_links.tags import GameTag, find_game_tags
 from maccabipediabot.maintenance.media_links.wiki_api import Resolution
 
 REDIRECT = "redirect"  # the tag names a redirect (usually a page that was moved)
-MISSING = "missing"  # the tag names no page at all (usually a typo)
+MISSING = "missing"  # the tag names no page at all (a typo, or a page moved without a redirect)
 MALFORMED = "malformed"  # the title is right but written so Cargo cannot match it
 
 # Where a broken tag removes the file from the game page itself. Elsewhere the game
