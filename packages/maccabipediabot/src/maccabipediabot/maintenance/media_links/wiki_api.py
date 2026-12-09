@@ -1,7 +1,7 @@
 """Read-only calls to the wiki API, for the media-link scan.
 
 Plain ``requests`` GETs through the shared session (WAF-safe headers, retries on
-508 and the edge's transient errors), so the daily check needs no bot login.
+508 and the edge's transient errors), so the check needs no bot login.
 """
 import logging
 import os

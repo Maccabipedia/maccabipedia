@@ -1,8 +1,5 @@
-from datetime import date
-
 import pytest
 
-from maccabipediabot.maintenance.media_links.find_broken_media_links import render_report, should_report
 from maccabipediabot.maintenance.media_links.move_game_page import Move, date_changes, parse_moves
 from maccabipediabot.maintenance.media_links.retag_moved_media import select
 
@@ -45,24 +42,3 @@ def test_select_honours_guard_skip_and_chosen():
     todo, left = select(findings, chosen={"קובץ:c.jpg", "קובץ:d.jpg"}, skip={"קובץ:e.jpg"})
     assert [f["file"] for f in todo] == ["קובץ:a.jpg", "קובץ:c.jpg"]
     assert [f["file"] for f in left] == ["קובץ:b.jpg", "קובץ:d.jpg"]  # d has no target to point at
-
-
-def test_should_report():
-    a, b = _finding("קובץ:a.jpg", True), _finding("קובץ:b.jpg", False)
-    monday, sunday = date(2026, 12, 7), date(2026, 12, 13)
-    assert should_report([a], None, monday)
-    assert not should_report([], None, monday)
-    assert should_report([a, b], [a], monday)  # changed
-    assert not should_report([a], [a], monday)  # unchanged
-    assert should_report([a], [a], sunday)  # weekly reminder
-    assert not should_report([], [], sunday)
-
-
-def test_render_report_marks_new_rows():
-    a, b = _finding("קובץ:a.jpg", True), _finding("קובץ:b.jpg", False, reason="the teams differ")
-    report = render_report([a, b], [a])
-    assert "Media tags that miss their game page: 2 (1 new since the last run)" in report
-    assert "Fixable by the bot: 1" in report
-    assert "1 x the teams differ" in report
-    assert "[new] קובץ:b.jpg" in report
-    assert "[new] קובץ:a.jpg" not in report
