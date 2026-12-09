@@ -24,6 +24,11 @@ def test_each_tag_gets_its_own_template():
     assert [t.template for t in find_game_tags(text)] == ["תיוג כרזת כדורגל", "תיוג מדיה ממשחק"]
 
 
+def test_tag_after_a_closed_inner_template_belongs_to_the_outer_one():
+    text = f"{{{{תיוג עיתוני כדורסל|הערה={{{{שם}}}}|שיוך משחק={OLD}}}}}"
+    assert [t.template for t in find_game_tags(text)] == ["תיוג עיתוני כדורסל"]
+
+
 def test_value_on_the_next_line_is_found():
     text = f"{{{{תיוג עיתונים\n|שיוך משחק=\n{OLD}\n}}}}"
     assert [t.title for t in find_game_tags(text)] == [OLD]

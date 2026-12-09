@@ -6,8 +6,8 @@ press, photos and posters drop off the gallery, often only weeks later when the
 files are next re-parsed. This does the whole rename
 (.claude/maccabipedia_structure_knowledge.md §7b), in this order:
 
-1. Move with the redirect kept (YouTube descriptions and outside links use the old URL,
-   and the uploaders' exists() check skips a redirect instead of recreating the page).
+1. Move with the redirect kept (YouTube descriptions and outside links use the old URL).
+   Redirects that pointed at the old title become double redirects; fix them by hand.
 2. Null-edit the new page (Cargo keeps the old ``_pageName`` until the page is saved),
    and wait until Cargo has the new title before touching any file.
 3. Retag every file whose game tag names the old title (found by reading every File
@@ -99,7 +99,7 @@ TO_MOVE, ALREADY_MOVED = "to move", "already moved"
 def _status(move: Move, allow_date_change: bool) -> str | None:
     """TO_MOVE, ALREADY_MOVED (a rerun after a crash), or None when the row is refused."""
     if date_changes(move) and not allow_date_change:
-        logger.error("Skipped: %s changes the date. Tickets and posters are found by the date in their FILE "
+        logger.error("Skipped: %s changes the date. Tickets, posters and scarves are found by the date in their FILE "
                      "NAME, so they need renaming by hand; rerun with --allow-date-change once planned.", move.old)
         return None
     found = wiki_api.resolve_titles([move.old, move.new])
@@ -143,36 +143,42 @@ def _wait_for_cargo(move: Move) -> None:
                        "any retag. Null-edit the page by hand, then rerun (the row is rerun-safe).")
 
 
-def run(site: pw.Site, moves: list[Move], *, dry_run: bool, allow_date_change: bool) -> None:
+def _run_moves(site: pw.Site, moves: list[Move], to_purge: set[str], *, dry_run: bool,
+               allow_date_change: bool) -> None:
+    """Do the moves, adding every page that needs a purge to ``to_purge`` as soon as it changes."""
     planned = [(move, status) for move in moves if (status := _status(move, allow_date_change))]
     if not planned:
         logger.info("Nothing to do")
         return
     index = build_tag_index()
-    to_purge = set(ALWAYS_PURGE)
     for move, status in planned:
         _move(site, move, status, dry_run)
+        to_purge.add(move.new)
         if not dry_run:
             _wait_for_cargo(move)
-        edited = []
         for file in index.get(move.old, []):
             if retag_page(site, file, move.old, move.new, summary=RETAG_SUMMARY, dry_run=dry_run):
-                edited.append(file)
-        siblings = _siblings(site, move)
-        for sibling in siblings:
-            if retag_page(site, sibling, move.old, move.new, summary=RETAG_SUMMARY, dry_run=dry_run,
-                          keep_links=True):
-                edited.append(sibling)
+                to_purge.add(file)
+        # Siblings link to this game, so they are purged even when nothing in them was edited.
+        for sibling in _siblings(site, move):
+            to_purge.add(sibling)
+            retag_page(site, sibling, move.old, move.new, summary=RETAG_SUMMARY, dry_run=dry_run, keep_links=True)
         if date_changes(move):
-            logger.warning("Date changed: rename the tickets/posters of %s by hand", game_date(move.old))
-        linked = [] if dry_run else [p.title() for p in pw.Page(site, move.new).linkedPages(namespaces=CONTENT_NS)]
-        # Siblings are purged even when nothing was edited: their prev/next links come from Cargo.
-        to_purge.update([move.new, *edited, *siblings, *linked])
+            logger.warning("Date changed: rename the files named by %s (football tickets and posters, "
+                           "volleyball tickets and scarves) by hand", game_date(move.old))
         if not dry_run:
+            to_purge.update(p.title() for p in pw.Page(site, move.new).linkedPages(namespaces=CONTENT_NS))
             _verify(move)
-    # Once for the whole batch (season and player pages are shared by many moves), in
-    # small chunks: a purge with forcelinkupdate of 50 heavy pages hits the API timeout.
-    purge_pages(site, to_purge, dry_run=dry_run, chunk_size=PURGE_CHUNK)
+
+
+def run(site: pw.Site, moves: list[Move], *, dry_run: bool, allow_date_change: bool) -> None:
+    to_purge = set(ALWAYS_PURGE)
+    try:
+        _run_moves(site, moves, to_purge, dry_run=dry_run, allow_date_change=allow_date_change)
+    finally:
+        # Also after an error mid-batch: pages already edited must not stay stale.
+        if to_purge != set(ALWAYS_PURGE):
+            purge_pages(site, to_purge, dry_run=dry_run, chunk_size=PURGE_CHUNK)
 
 
 def _verify(move: Move) -> None:

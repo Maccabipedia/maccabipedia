@@ -68,18 +68,27 @@ def normalise_title(raw: str) -> str:
 
 def find_game_tags(text: str) -> list[GameTag]:
     """Every template parameter in ``text`` whose value names a game page."""
-    openings = [(m.start(), m.group(1).strip()) for m in _TEMPLATE_RE.finditer(text)]
     tags = []
     for match in _TAG_RE.finditer(text):
         raw = match.group("value").rstrip()
-        # The parameter belongs to the last template opened before it.
-        template = next((name for start, name in reversed(openings) if start < match.start()), "")
         tags.append(GameTag(param=match.group("param").strip(), raw=raw, title=normalise_title(raw),
-                            template=template))
+                            template=_open_template_at(text, match.start())))
     return tags
 
 
-_TEMPLATE_RE = re.compile(r"\{\{\s*([^|}\n]+)")
+def _open_template_at(text: str, position: int) -> str:
+    """The innermost template still open at ``position`` ("" if none)."""
+    stack: list[str] = []
+    for token in _BRACES_RE.finditer(text, 0, position):
+        if token.group(0) == "}}":
+            if stack:
+                stack.pop()
+        else:
+            stack.append((token.group("name") or "").strip())
+    return stack[-1] if stack else ""
+
+
+_BRACES_RE = re.compile(r"\{\{\s*(?P<name>[^|}\n]*)|\}\}")
 
 
 def game_date(title: str) -> str | None:

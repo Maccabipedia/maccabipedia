@@ -15,8 +15,9 @@ from maccabipediabot.maintenance.media_links.scan import MALFORMED, REDIRECT, Fi
 from maccabipediabot.maintenance.media_links.tags import game_date
 
 _TEAMS_RE = re.compile(r"^[^:]+:\d{2}-\d{2}-\d{4} (?P<home>.+?) נגד (?P<away>.+?) ?- ?.+$")
-# Dates written in a file name: the press convention ends with the match date
-# "(13.03.1954)"; tickets, posters and tables carry DD-MM-YYYY.
+# Dates written in a file name. Press names carry a publication date and a date in
+# parentheses, but which slot holds the match date varies by uploader and sport, so any
+# date in the name counts. Tickets, posters and tables carry DD-MM-YYYY.
 _FILE_DATE_RE = re.compile(r"(\d{2})[.-](\d{2})[.-](\d{4})")
 
 
