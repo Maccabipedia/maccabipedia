@@ -76,7 +76,9 @@ that misses items.
 - ProQuest Global (**requires TAU access**): https://www.proquest.com/?accountid=14765
 
 **Local newspaper scans (MaccabiPedia shared Google Drive, `ארכיונים/ארכיון עיתונים/`):**
-- Yedioth Ahronoth single sports pages 1939–2021 and full issues 1940–2019 (both text-searchable), Hadashot HaSport full daily issues 1954–84 (image-only), plus Sport HaBoker 1936–46, Aspaklaria 1947–48, Sport Israel 1949–50, Maariv 1994. Layout, search script and how to date a game from them: `.claude/newspaper_archives.md`.
+- Yedioth Ahronoth single sports pages 1939–2021 and full issues 1940–2019 (both text-searchable), Hadashot HaSport full daily issues 1954–84 (image-only), plus Sport HaBoker 1936–46, Aspaklaria 1947–48, Sport Israel 1949–50, Maariv 1994. Layout, search script, bulk OCR and how to date a game from them: `.claude/newspaper_archives.md`.
+
+**Other research sources on the same Drive:** club books and biographies, the Football Association photo archive, Pendel magazine 1970s–1980, Shem HaMischak clips 1996–2005, the 12p forum dump, interview recordings with transcripts, match programmes, memorabilia (posters, kits, tifos), early league tables 1920–40, picks from public archives, and our own fanzine and writing drafts. What each one is, its years, format, text layer and how to search it: `.claude/drive_research_sources.md`.
 
 **Memorabilia (tickets, programmes) and recorded games:**
 - Internet Archive items (not the Wayback Machine): https://archive.org/ — collection `historicalbasketballguides` holds scans of about 34 Maccabi basketball programmes (1988–2004) and tickets. Movie collections (`opensource_movies`, `folksoundomy`, `sportstelevision`) hold full TV recordings of Maccabi football and basketball games from 2012 to 2026, often bundled several games to an item. Search API: `archive.org/advancedsearch.php?q=collection:<c> AND (maccabi OR ...)`. Files per item: `archive.org/metadata/<id>`.

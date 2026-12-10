@@ -64,7 +64,8 @@ local Drive sync, so ask the Drive owner to add a shortcut to it under My Drive 
    zoom with `convert <png> -crop WxH+X+Y -resize 200% <crop.png>`.
 3. **Hadashot HaSport is visual-only.** pdftotext returns nothing (not "no hits" —
    nothing), so every page must be rendered. Check the front page first, then page 3.
-   Tesseract OCR on these scans is slow and unreliable; visual reading is faster.
+   For one known date, reading by eye is faster. To search across weeks or months, OCR
+   the issues in bulk (next section).
 4. **Sport HaBoker (1936–46) is image-only too, but OCR works for finding a term across
    years.** A weekly paper is too much to read by eye when you don't know the date. Render
    each page (`pdftoppm -r 200 -gray`), run `tesseract <png> - -l heb`, and regex-match
@@ -77,6 +78,34 @@ local Drive sync, so ask the Drive owner to add a shortcut to it under My Drive 
 5. **Yedioth's 1990s text layer replaces some spaces with junk characters** (`בת ים`
    extracts as `בת‪Î‬ים`), so a search for the literal phrase misses. Match the two
    words with a gap instead: `בת.{0,8}ים`.
+
+## Bulk OCR of Hadashot HaSport, to search across months
+
+Use this when you know roughly *what* happened but not the date: a youth title, a
+friendly, a player's first game. Reading issue by issue across a season is slow, and an
+eye that tires misses a short item. The 1960/61 Maccabi Shimon children's treble was
+missed that way and then found by OCR: Hadashot HaSport, 26.6.1961, page 4.
+
+1. **Render each page at 150 dpi grey:** `pdftoppm -r 150 -gray -png <issue.pdf> <out-prefix>`.
+   150 is enough for tesseract on these scans, and the files stay small.
+2. **OCR each page:** `OMP_THREAD_LIMIT=1 tesseract <page.png> <page> -l heb` writes
+   `<page>.txt`. Keep the thread limit: one thread per process, and many processes side by
+   side (one per month or year), is far faster than one multi-threaded run.
+3. **Run it in the background** with a script that loops over the issues, and keep its
+   output in the scratchpad. One 4-page issue took under a minute on one core; budget up
+   to ~3 minutes an issue on a busy machine, so a season is hours. The scratchpad is
+   cleared after the session, so OCR only the months you need. Grep the `.txt` files
+   again for every new term in the same session; do not OCR the same months twice.
+   `ארכיון חדשות הספורט/1961_text_extracted/` (January 1961) is an old run made without
+   `-l heb`, and its text is Latin junk. A grep there finds nothing even when the item is
+   on the page, so re-OCR those issues instead of trusting it.
+4. **Grep the text, allowing for OCR noise.** Names come out with one letter wrong:
+   on the 26.6.1961 page, tesseract read מכבי ת"א -- שמעון as `בבי ת'א -- שסעון`, so a
+   plain `grep שמעון` misses the very item you want. Search with a gap for the doubtful
+   letter (`ש.עון`), and search the words around the event as well (`ילדים`, `משולש`, `מגן`).
+5. **Confirm every hit by eye on the page image.** OCR finds the page. The names, the
+   score and the date must come from the image, because they are exactly what the OCR
+   gets wrong.
 
 ## Reading the papers to date a game
 
