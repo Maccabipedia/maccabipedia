@@ -62,7 +62,10 @@ ALWAYS_PURGE = ("עמוד ראשי", "פורטל שחקנים")
 # Football pages live in the main namespace; basketball and volleyball pages, and
 # their seasons, opponents and players, in their own namespaces.
 CONTENT_NS = [0, 3001, 3003]
-PURGE_CHUNK = 10
+PURGE_RETRIES, PURGE_PAUSE_SECONDS = 2, 1
+# Query pages that list every game: a purge times out on the host every time, and they
+# link a game only through their query, so a stale link table there misleads no reader.
+NEVER_PURGE = frozenset({"QueryGames", "T"})
 CARGO_TRIES, CARGO_PAUSE_SECONDS = 4, 5
 REDIRECT_RE = re.compile(r"^\s*#(?:REDIRECT|הפניה)\s*\[\[([^\]|#]+)", re.IGNORECASE)
 
@@ -158,8 +161,11 @@ def _move(site: pw.Site, move: Move, status: str, dry_run: bool) -> None:
 
 def _aliases(site: pw.Site, move: Move) -> set[str]:
     """Titles that redirect to the old one (spaced ``משחק: X`` and spelling redirects).
-    Media can be tagged with them and pages can link them, so they are old names too."""
-    return {p.title() for p in pw.Page(site, move.old).redirects()} - {move.new}
+    Media can be tagged with them and pages can link them, so they are old names too.
+    Redirects to the new title count as well: on a rerun after a crash, a redirect this
+    script already retargeted points at the new title, and pages linking it may be left."""
+    pages = [pw.Page(site, move.old), pw.Page(site, move.new)]
+    return {r.title() for page in pages if page.exists() for r in page.redirects()} - {move.new}
 
 
 def _linkers(site: pw.Site, names: set[str]) -> set[str]:
@@ -224,7 +230,8 @@ def _fix_linkers(site: pw.Site, move: Move, names: set[str], to_purge: set[str],
         # Every linker lists this game (series links, or a Cargo list on a season, date,
         # referee or category page), so each is purged, edited or not; until then its
         # link table still names the old title.
-        to_purge.add(title)
+        if title not in NEVER_PURGE:
+            to_purge.add(title)
         if not rewrite_references(text, names, move.new, keep_links=True)[1]:
             continue
         keep_links = not title.startswith("קובץ:")  # a media tag must be a bare title
@@ -288,10 +295,31 @@ def run(site: pw.Site, moves: list[Move], *, dry_run: bool, allow_date_change: b
             # Files first: the game page's gallery reads the files' Cargo rows, which a
             # file's purge re-stores, so the game page must be parsed after them.
             files = {t for t in to_purge if t.startswith("קובץ:")}
-            for title in sorted(files) + sorted(to_purge - files):
-                logger.info("Purge: %s", title)
-            purge_pages(site, files, dry_run=dry_run, chunk_size=PURGE_CHUNK)
-            purge_pages(site, to_purge - files, dry_run=dry_run, chunk_size=PURGE_CHUNK)
+            _purge_each(site, sorted(files) + sorted(to_purge - files), dry_run=dry_run)
+
+
+def _purge_each(site: pw.Site, titles: list[str], *, dry_run: bool) -> None:
+    """Purge one page per request, in order. A purge with forcelinkupdate re-renders the
+    page, and ten heavy ones in one request (a season, the club page reached through a
+    redirect) passed the host's 45 s timeout, after which pywikibot retried for 25 minutes.
+    One page per request, few retries, and a page that still fails is listed, not fatal."""
+    failed = []
+    retries, pw.config.max_retries = pw.config.max_retries, PURGE_RETRIES
+    try:
+        for title in titles:
+            logger.info("Purge: %s", title)
+            try:
+                purge_pages(site, [title], dry_run=dry_run, chunk_size=1)
+            except (pw.exceptions.ServerError, pw.exceptions.TimeoutError) as error:
+                logger.warning("Purge failed, left for a rerun: %s (%s)", title, error)
+                failed.append(title)
+            if not dry_run:
+                time.sleep(PURGE_PAUSE_SECONDS)
+    finally:
+        pw.config.max_retries = retries
+    if failed:
+        logger.warning("%d page(s) not purged; rerun the same TSV (rerun-safe) or purge them by hand: %s",
+                       len(failed), " | ".join(failed))
 
 
 def _verify(move: Move) -> None:
