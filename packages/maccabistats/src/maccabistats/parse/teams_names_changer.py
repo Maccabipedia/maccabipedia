@@ -116,6 +116,13 @@ _teams_names = [
 
     # Replace teams names by year range:
 
+    # Kiryat Shmona's club since the 2000 merger (Hapoel + Maccabi) is registered with the IFA as Hapoel but is
+    # called Ironi by itself and by the press; Hapoel before 2000. The source site switches between the two.
+    TeamNameChanger("הפועל קרית שמונה").add_better_name("הפועל קרית שמונה", 1900, 1999).add_better_name(
+        "עירוני קריית שמונה", from_year=2000),
+    TeamNameChanger("הפועל קריית שמונה").add_better_name("הפועל קרית שמונה", 1900, 1999).add_better_name(
+        "עירוני קריית שמונה", from_year=2000),
+
     TeamNameChanger("מכבי רמת עמידר").add_better_name("מכבי רמת עמידר", 1957, 2005).add_better_name("הכח עמידר רמת גן",
                                                                                                     from_year=2005),
     TeamNameChanger("מכבי קרית גת").add_better_name("מכבי קריית גת", 1900, 2013).add_better_name("מכבי עירוני קריית גת",
