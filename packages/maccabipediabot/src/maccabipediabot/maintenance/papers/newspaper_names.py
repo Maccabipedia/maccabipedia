@@ -114,11 +114,10 @@ NO_GAME_CLASSIFICATION = "אחר"  # every other value names a game: a report, a
 class NoGameClip:
     """A clip with no game page to link: a youth team's title, a club piece.
 
-    Name: ``<paper> <DD-MM-YYYY> אחר [<sport> ]<description>.jpg``. The page does not use
-    the tagging template: that template exists to tie a clip to its game, and without one
-    it files the clip under its "no game" tracking categories, lists of clips to fix. A
-    plain source line, a link to the page the piece is about, and the template's browse
-    categories (typed out) say what it is.
+    Name: ``<paper> <DD-MM-YYYY> אחר [<sport> ]<description>.jpg``. The page uses the
+    tagging template with ``ללא משחק=כן`` and no שיוך משחק: the template still adds its
+    browse categories (date, year, paper, סיווג) but not its "no game link" tracking
+    categories, which are lists of clips to fix. A line links the page it is about.
     """
     paper: str
     publish_date: date
@@ -129,6 +128,9 @@ class NoGameClip:
 
     def __post_init__(self) -> None:
         _check_paper(self.paper)
+        if self.sport not in NO_GAME_SPORTS:
+            raise NewspaperClipError(f"the {self.sport.value} tagging template has no {NO_GAME_PARAM!r} "
+                                     f"parameter yet; add it there first (as in תבנית:תיוג עיתונים)")
         if self.classification != NO_GAME_CLASSIFICATION:
             raise NewspaperClipError(f"a clip with no game is סיווג {NO_GAME_CLASSIFICATION!r}; "
                                      f"{self.classification!r} describes a game")
@@ -145,30 +147,19 @@ class NoGameClip:
 
     @property
     def page_text(self) -> str:
-        day = self.publish_date
-        day_month = f"{day.day} ב{HEBREW_MONTHS[day.month - 1]}"
-        text = f"מתוך ''{self.paper}'', ה-[[{day_month}]] [[{day.year}]].\n\nנושא: [[{self.about_page}]]\n"
-        return text + "\n".join(f"[[קטגוריה:{c}]]" for c in self.categories)
-
-    @property
-    def categories(self) -> list[str]:
-        """The browse categories the sport's tagging template would add for this paper, date and
-        סיווג (the date page's press gallery reads `<prefix> מה-<date>`), without its tracking ones."""
-        prefix = PRESS_CATEGORY_PREFIXES[self.sport]
-        day = self.publish_date
-        day_month = f"{day.day} ב{HEBREW_MONTHS[day.month - 1]}"
-        return [PRESS_ROOT_CATEGORIES[self.sport], f"{prefix} מה-{day_month} {day.year}",
-                f"{prefix} מה-{day_month}", f"{prefix} מ-{day.year}", f'{prefix} מ-"{self.paper}"',
-                f"{prefix}/שונות"]
+        return (f"{{{{{TEMPLATES[self.sport]}\n"
+                f"|שם עיתון={self.paper}\n"
+                f"|תאריך פרסום={self.publish_date:%d-%m-%Y}\n"
+                f"|סיווג={self.classification}\n"
+                f"|{NO_GAME_PARAM}=כן\n"
+                f"}}}}\n"
+                f"נושא: [[{self.about_page}]]")
 
 
-HEBREW_MONTHS = ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
-                 "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר")
-# As the tagging templates write them; סיווג אחר maps to /שונות in all three.
-PRESS_CATEGORY_PREFIXES = {Sport.FOOTBALL: "קטעי עיתונות", Sport.BASKETBALL: "עיתונות כדורסל",
-                           Sport.VOLLEYBALL: "עיתונות כדורעף"}
-PRESS_ROOT_CATEGORIES = {Sport.FOOTBALL: "עיתונות כדורגל", Sport.BASKETBALL: "עיתונות כדורסל",
-                         Sport.VOLLEYBALL: "עיתונות כדורעף"}
+# The tagging template's opt-in for a clip with no game: its browse categories stay, its two
+# "no game link" tracking categories are skipped. Only the football template has it so far.
+NO_GAME_PARAM = "ללא משחק"
+NO_GAME_SPORTS = (Sport.FOOTBALL,)
 
 
 def _check_paper(paper: str) -> None:

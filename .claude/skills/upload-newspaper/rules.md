@@ -232,12 +232,13 @@ same params.
   that no senior game is near) goes up with `--no-game-because "<why>" --about "<page it
   is about>" --description "<what it is>" --classification אחר`, and no `--opponent` or
   `--game-date`. Name: `חדשות הספורט 26-06-1961 אחר קבוצת הילדים מכבי שמעון זוכה
-  בתואר המשולש.jpg`. The file page does **not** use the tagging template: that template
-  exists to tie a clip to its game, and without `שיוך משחק` it files the clip under the
-  "no game" tracking categories, which are lists of clips to fix (the maintainer's call,
-  2026-12-10). The page is a plain source line, `נושא: [[<about>]]`, and the browse
-  categories the template would add, typed out: sport, date, day, year, paper and
-  `/שונות` (the date page's press gallery reads `<prefix> מה-<date>`). It has no cap and
+  בתואר המשולש.jpg`. The page is the tagging template with `|ללא משחק=כן` and no
+  `שיוך משחק`, then `נושא: [[<about>]]`. The template still adds every browse category
+  (date, year, paper, `/שונות`; the date page's press gallery reads them), and `ללא
+  משחק=כן` skips only its two "no game link" tracking categories, which are lists of
+  clips to fix. No category is typed by hand (the maintainer's call, 2026-12-10). Only
+  `תבנית:תיוג עיתונים` (football) has the parameter so far; the tool refuses the mode
+  in basketball and volleyball until their templates get it. It has no cap and
   no game-date checks; every crop check still runs. Never tie such a piece to an
   unrelated senior game. Which bullet applies: a piece about the senior team's games (a
   cup cancelled, a ruling) has a nearest game, so it is the bullet above; a piece about a
@@ -336,9 +337,7 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
 - **Categories:** don't type any. The template adds date, paper and classification, and its
   per-game sub-template adds season, competition, opponent and win/loss from the
   `Volleyball_Games` row. 44 of the main uploader's files also carry a hand-typed
-  `[[קטגוריה:עיתונות כדורעף עונת …]]`, which only repeats what the template adds.
-  (A no-game file has no template, so the tool types its browse categories itself.)
-- **Source folder:** the pre-sorted volleyball press clips on the Drive are in
+  `[[קטגוריה:עיתונות כדורעף עונת …]]`, which only repeats what the template adds.- **Source folder:** the pre-sorted volleyball press clips on the Drive are in
   `.claude/newspaper_archives.md` ("Volleyball press clips, sorted by game"). A game folder
   can miss a piece (the Yedioth 7.4.1991 report was in the archive, not the folder), so still
   search the archive for the game's dates.

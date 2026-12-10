@@ -163,23 +163,19 @@ def no_game(**changes):
 
 def test_no_game_clip_is_named_by_paper_date_and_description():
     assert no_game().file_name == "חדשות הספורט 26-06-1961 אחר קבוצת הילדים מכבי שמעון זוכה בתואר המשולש.jpg"
-    assert no_game(sport=Sport.BASKETBALL).file_name.startswith("חדשות הספורט 26-06-1961 אחר כדורסל ")
 
 
-def test_no_game_page_skips_the_game_template_and_links_its_subject():
+def test_no_game_page_uses_the_template_opt_out_and_links_its_subject():
     assert no_game().page_text == (
-        "מתוך ''חדשות הספורט'', ה-[[26 ביוני]] [[1961]].\n\n"
-        'נושא: [[מכבי "שמעון"]]\n'
-        "[[קטגוריה:עיתונות כדורגל]]\n[[קטגוריה:קטעי עיתונות מה-26 ביוני 1961]]\n"
-        "[[קטגוריה:קטעי עיתונות מה-26 ביוני]]\n[[קטגוריה:קטעי עיתונות מ-1961]]\n"
-        '[[קטגוריה:קטעי עיתונות מ-"חדשות הספורט"]]\n[[קטגוריה:קטעי עיתונות/שונות]]')
-    assert "{{" not in no_game(sport=Sport.BASKETBALL).page_text
+        "{{תיוג עיתונים\n|שם עיתון=חדשות הספורט\n|תאריך פרסום=26-06-1961\n|סיווג=אחר\n|ללא משחק=כן\n}}\n"
+        'נושא: [[מכבי "שמעון"]]')
+    assert "שיוך משחק" not in no_game().page_text and "[[קטגוריה:" not in no_game().page_text
 
 
-def test_no_game_categories_follow_the_sport_and_skip_tracking_ones():
-    basketball = no_game(sport=Sport.BASKETBALL).categories
-    assert basketball[0] == "עיתונות כדורסל" and "עיתונות כדורסל מה-26 ביוני 1961" in basketball
-    assert not any("שיוך" in c for c in basketball + no_game().categories)
+@pytest.mark.parametrize("sport", [Sport.BASKETBALL, Sport.VOLLEYBALL])
+def test_no_game_clip_waits_for_the_other_templates(sport):
+    with pytest.raises(NewspaperClipError, match="has no 'ללא משחק' parameter yet"):
+        no_game(sport=sport)
 
 
 @pytest.mark.parametrize("changes, message", [
