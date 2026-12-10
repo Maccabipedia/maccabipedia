@@ -46,8 +46,11 @@ _SPORTS = {s.value: s for s in Sport}
 _session = build_maccabipedia_session()
 
 
-def taken_hint(clip: NewspaperClip) -> str:
+def taken_hint(clip: NewspaperClip | NoGameClip) -> str:
     """What to do when the clip's name is taken: a table is one per game, so only --replace."""
+    if isinstance(clip, NoGameClip):
+        return ("give another piece its own --description; a new version of a no-game file is "
+                "not supported (--replace needs a game), so ask the maintainer")
     hint = "--replace it for a better version"
     return hint if clip.is_table else f"{hint}, or give another piece its own --description"
 
@@ -78,7 +81,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--classification", required=True, help="סיווג, e.g. 'סיקור משחק'")
     p.add_argument("--opponent", help="as in the game page title, without quote marks")
     p.add_argument("--game-date", type=_date, help="DD-MM-YYYY")
-    p.add_argument("--no-game-because", default="",
+    p.add_argument("--no-game-because",
                    help="the piece belongs to no game page (a youth team, a club piece): say why. "
                         "Needs --about and --description, and --classification אחר")
     p.add_argument("--about", help="with --no-game-because: the wiki page the piece is about")
@@ -113,7 +116,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         p.error("--orig needs --spec")
     if args.image and not args.no_edge_check_because:
         p.error("--image skips the edge check; say why with --no-edge-check-because")
+    if args.no_game_because is not None and not args.no_game_because.strip():
+        p.error("--no-game-because needs a reason")
     if args.no_game_because:
+        if args.sport != Sport.FOOTBALL.value:
+            p.error("--no-game-because is for football only: the basketball and volleyball 'no game' "
+                    "tracking categories are kept empty (rules.md)")
         game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
                                               ("--game-page", args.game_page), ("--replace", args.replace),
                                               ("--rename", args.rename), ("--rename-only", args.rename_only))
@@ -148,13 +156,17 @@ def find_game(sport: Sport, game_date: date, override: str | None) -> str:
     return title
 
 
-def check_page_exists(title: str, what: str) -> None:
-    """A link the file page writes must name a real page, never a redirect."""
+def check_page_exists(title: str, what: str, article: bool = False) -> None:
+    """A link the file page writes must name a real page, never a redirect. An --about page
+    must be an article too: [[קטגוריה:...]] would file the clip there and [[קובץ:...]] would
+    show an image, instead of a link."""
     page = api(action="query", titles=title, redirects=0)["query"]["pages"][0]
     if page.get("missing") or page.get("invalid"):
         raise NewspaperClipError(f"{what} {title!r} does not exist")
     if "redirect" in page:
         raise NewspaperClipError(f"{what} {title!r} is a redirect; link the page it points to")
+    if article and page.get("ns") != 0:
+        raise NewspaperClipError(f"{what} {title!r} is not an article; name the page the piece is about")
 
 
 def build_image(args: argparse.Namespace) -> tuple[Image.Image, list[str], list[str], Image.Image | None]:
@@ -338,7 +350,7 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
         clip = NoGameClip(paper=args.paper, publish_date=args.publish_date, sport=sport,
                           description=args.description, about_page=args.about,
                           classification=args.classification)
-        check_page_exists(args.about, "--about page")
+        check_page_exists(args.about, "--about page", article=True)
         print(f"no game:   {args.no_game_because}\nabout:     {args.about}\nfile:      {clip.file_name}")
         print(clip.page_text)
         if file_text(clip.file_name) is not None:

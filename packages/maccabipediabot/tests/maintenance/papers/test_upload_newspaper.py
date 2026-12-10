@@ -121,6 +121,8 @@ def test_no_game_args_parse():
     NO_GAME + ["--replace", "א.jpg"],
     [a for a in NO_GAME if a not in ("--about", 'מכבי "שמעון"')],
     NO_GAME[:NO_GAME.index("--no-game-because")] + ["--about", 'מכבי "שמעון"'],  # no game, no --no-game-because
+    ["--sport", "כדורסל"] + NO_GAME[2:],  # basketball keeps its "no game" category empty
+    [" " if a == "קבוצת ילדים" else a for a in NO_GAME],  # a blank reason
 ])
 def test_no_game_args_refuse_mixing_or_missing(argv):
     with pytest.raises(SystemExit):
@@ -133,6 +135,21 @@ def test_about_page_must_exist_and_not_redirect(monkeypatch, page, message):
     monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [page]}})
     with pytest.raises(tool.NewspaperClipError, match=message):
         tool.check_page_exists('מכבי "שמעון"', "--about page")
+
+
+@pytest.mark.parametrize("ns", [6, 14])  # a file would show an image, a category would file the clip
+def test_about_page_must_be_an_article(monkeypatch, ns):
+    monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [{"ns": ns, "title": "x"}]}})
+    with pytest.raises(tool.NewspaperClipError, match="not an article"):
+        tool.check_page_exists("x", "--about page", article=True)
+    tool.check_page_exists("x", "game page")  # games are not held to it
+
+
+def test_taken_no_game_name_does_not_suggest_replace():
+    from maccabipediabot.maintenance.papers.newspaper_names import NoGameClip
+    clip = NoGameClip(paper="חדשות הספורט", publish_date=date(1961, 6, 26), sport=Sport.FOOTBALL,
+                      description="קבוצת הילדים", about_page='מכבי "שמעון"')
+    assert "--replace it" not in tool.taken_hint(clip)
 
 
 def test_no_game_dry_run_refuses_a_missing_about_page(monkeypatch, capsys):

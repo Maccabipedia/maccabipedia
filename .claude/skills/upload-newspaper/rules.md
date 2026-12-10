@@ -226,15 +226,19 @@ same params.
   Don't upload it with no `שיוך משחק`: the template files it under
   the tracking category `עיתוני כדורסל ללא שיוך למשחק`, which is empty and should stay
   that way. It counts toward that game's cap.
-- **A piece with no game page at all** (a youth or children's team title, a club piece
-  that no senior game is near) goes up with `--no-game-because "<why>" --about "<page it
+- **A piece with no game page at all** (football only: a youth or children's team title,
+  a club piece that no senior game is near) goes up with `--no-game-because "<why>" --about "<page it
   is about>" --description "<what it is>" --classification אחר`, and no `--opponent` or
   `--game-date`. Name: `חדשות הספורט 26-06-1961 אחר קבוצת הילדים מכבי שמעון זוכה
   בתואר המשולש.jpg`; the file page says `נושא: [[<about>]]` under the template. It has no
   cap and no game-date checks; every crop check still runs. With no `שיוך משחק`, the
   template files it under the "no game" tracking categories, and that is true of it:
   the maintainer chose that over a template change (2026-12-10). Never tie such a piece
-  to an unrelated senior game to keep those categories empty.
+  to an unrelated senior game to keep those categories empty. Which bullet applies: a
+  piece about the senior team's games (a cup cancelled, a ruling) has a nearest game, so
+  it is the bullet above; a piece about a team that has no game pages (youth, children)
+  is this one. Basketball and volleyball keep their "no game" categories empty, so the
+  tool refuses this mode there.
 - **New scan:**
   `<paper> <publication DD-MM-YYYY> <סיווג> [<sport> ]<opponent> (<game DD.MM.YYYY>).jpg`.
   - **Basketball and volleyball** say the sport (`כדורסל`, `כדורעף`):
