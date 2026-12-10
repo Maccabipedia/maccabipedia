@@ -269,9 +269,12 @@ def check_no_game_replace_target(file_name: str, data: bytes, clip: NoGameClip) 
     problems = replace_base_problems(file_name, text)
     if problems:
         return problems
-    if not re.search(rf"{NO_GAME_PARAM}\s*=\s*כן", text):
-        return [f"--replace: {file_name} is not a no-game file ({NO_GAME_PARAM}=כן); "
+    if not re.search(rf"{NO_GAME_PARAM}\s*=\s*כן", text) or re.search(r"שיוך משחק\s*=\s*[^\s|}]", text):
+        return [f"--replace: {file_name} is not a no-game file ({NO_GAME_PARAM}=כן, no שיוך משחק); "
                 f"replace a game's file with the game params instead"]
+    if file_name != clip.file_name:
+        return [f"--replace: --description builds {clip.file_name!r}, not {file_name!r}; "
+                f"give the file's own description"]
     if f"[[{clip.about_page}]]" not in text:
         return [f"--replace: {file_name} is not about [[{clip.about_page}]]"]
     return replace_same_piece_problems(file_name, text, data, clip)

@@ -170,6 +170,7 @@ def test_no_game_replace_accepts_the_same_piece(wiki):
     (None, "does not exist"),
     ("no template here", "not a newspaper file"),
     (NO_GAME_TEXT.replace("|ללא משחק=כן\n", ""), "not a no-game file"),  # a game's file: use the game params
+    (NO_GAME_TEXT.replace("|ללא משחק=כן\n", "|ללא משחק=כן\n|שיוך משחק=משחק:x\n"), "not a no-game file"),
     (NO_GAME_TEXT.replace('[[מכבי "שמעון"]]', "[[מכבי תל אביב]]"), "is not about"),
     (NO_GAME_TEXT.replace("26-06-1961", "16-03-1961"), "תאריך פרסום"),
     (NO_GAME_TEXT.replace("שם עיתון=חדשות הספורט", "שם עיתון=דבר"), "שם עיתון"),
@@ -177,6 +178,37 @@ def test_no_game_replace_accepts_the_same_piece(wiki):
 def test_no_game_replace_refuses_a_different_piece(wiki, text, reason):
     wiki(files={} if text is None else {NO_GAME_FILE: text}, sha1={NO_GAME_FILE: "old"})
     assert reason in " ".join(tool.check_no_game_replace_target(NO_GAME_FILE, DATA, NO_GAME_CLIP))
+
+
+def test_no_game_replace_refuses_a_description_that_names_another_file(wiki):
+    other = NoGameClip(paper=NO_GAME_CLIP.paper, publish_date=NO_GAME_CLIP.publish_date, sport=Sport.FOOTBALL,
+                       description="משהו אחר", about_page=NO_GAME_CLIP.about_page)
+    wiki(files={NO_GAME_FILE: NO_GAME_TEXT}, sha1={NO_GAME_FILE: "old"})
+    assert "--description builds" in " ".join(tool.check_no_game_replace_target(NO_GAME_FILE, DATA, other))
+
+
+def test_no_game_replace_apply_uploads_a_new_version_with_the_old_text(wiki, monkeypatch, tmp_path, capsys):
+    import maccabipediabot.common.wiki_login as wiki_login
+    import maccabipediabot.common.wiki_purge as wiki_purge
+    import maccabipediabot.maintenance.tickets.wiki_tickets as wiki_tickets
+    wiki(files={NO_GAME_FILE: NO_GAME_TEXT}, sha1={NO_GAME_FILE: "old"})
+    image = Image.new("RGB", (600, 500), "white")
+    image.save(tmp_path / "x.jpg")
+    monkeypatch.setattr(tool, "check_page_exists", lambda *a, **k: None)
+    monkeypatch.setattr(tool, "build_image", lambda a: (image, [], [], None))
+    monkeypatch.setattr(tool, "image_problems", lambda *a: [])
+    monkeypatch.setattr(tool, "new_file_problems", lambda *a: ["new_file_problems must not run on --replace"])
+    monkeypatch.setattr(tool, "save_previews", lambda *a: None)
+    uploads, purges = [], []
+    monkeypatch.setattr(wiki_login, "get_site", lambda: "site")
+    monkeypatch.setattr(wiki_tickets, "upload_file", lambda *a: uploads.append(a))
+    monkeypatch.setattr(wiki_purge, "purge_pages", lambda site, pages: purges.append(pages))
+    argv = NO_GAME + ["--replace", NO_GAME_FILE, "--image", str(tmp_path / "x.jpg"),
+                      "--no-edge-check-because", "test", "--apply"]
+    assert tool.main(argv) == 0, capsys.readouterr().out
+    (_, name, _, text, comment), = uploads
+    assert (name, text, comment) == (NO_GAME_FILE, NO_GAME_TEXT, "גרסה חדשה של הקטע")
+    assert purges == [['מכבי "שמעון"', f"File:{NO_GAME_FILE}"]]
 
 
 def test_no_game_replace_refuses_the_identical_image(wiki):
