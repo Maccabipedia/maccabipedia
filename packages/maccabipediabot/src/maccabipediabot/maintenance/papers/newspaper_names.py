@@ -117,7 +117,8 @@ class NoGameClip:
     Name: ``<paper> <DD-MM-YYYY> אחר [<sport> ]<description>.jpg``. The page does not use
     the tagging template: that template exists to tie a clip to its game, and without one
     it files the clip under its "no game" tracking categories, lists of clips to fix. A
-    plain source line and a link to the page the piece is about say what it is.
+    plain source line, a link to the page the piece is about, and the template's browse
+    categories (typed out) say what it is.
     """
     paper: str
     publish_date: date
@@ -125,7 +126,6 @@ class NoGameClip:
     description: str
     about_page: str
     classification: str = NO_GAME_CLASSIFICATION
-    is_table: bool = False
 
     def __post_init__(self) -> None:
         _check_paper(self.paper)
@@ -146,12 +146,29 @@ class NoGameClip:
     @property
     def page_text(self) -> str:
         day = self.publish_date
-        return (f"מתוך ''{self.paper}'', ה-[[{day.day} ב{HEBREW_MONTHS[day.month - 1]}]] [[{day.year}]].\n\n"
-                f"נושא: [[{self.about_page}]]")
+        day_month = f"{day.day} ב{HEBREW_MONTHS[day.month - 1]}"
+        text = f"מתוך ''{self.paper}'', ה-[[{day_month}]] [[{day.year}]].\n\nנושא: [[{self.about_page}]]\n"
+        return text + "\n".join(f"[[קטגוריה:{c}]]" for c in self.categories)
+
+    @property
+    def categories(self) -> list[str]:
+        """The browse categories the sport's tagging template would add for this paper, date and
+        סיווג (the date page's press gallery reads `<prefix> מה-<date>`), without its tracking ones."""
+        prefix = PRESS_CATEGORY_PREFIXES[self.sport]
+        day = self.publish_date
+        day_month = f"{day.day} ב{HEBREW_MONTHS[day.month - 1]}"
+        return [PRESS_ROOT_CATEGORIES[self.sport], f"{prefix} מה-{day_month} {day.year}",
+                f"{prefix} מה-{day_month}", f"{prefix} מ-{day.year}", f'{prefix} מ-"{self.paper}"',
+                f"{prefix}/שונות"]
 
 
 HEBREW_MONTHS = ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
                  "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר")
+# As the tagging templates write them; סיווג אחר maps to /שונות in all three.
+PRESS_CATEGORY_PREFIXES = {Sport.FOOTBALL: "קטעי עיתונות", Sport.BASKETBALL: "עיתונות כדורסל",
+                           Sport.VOLLEYBALL: "עיתונות כדורעף"}
+PRESS_ROOT_CATEGORIES = {Sport.FOOTBALL: "עיתונות כדורגל", Sport.BASKETBALL: "עיתונות כדורסל",
+                         Sport.VOLLEYBALL: "עיתונות כדורעף"}
 
 
 def _check_paper(paper: str) -> None:

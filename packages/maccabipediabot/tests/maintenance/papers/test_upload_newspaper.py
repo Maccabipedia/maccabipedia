@@ -119,6 +119,7 @@ def test_no_game_args_parse():
     NO_GAME + ["--opponent", "מכבי יפו"],
     NO_GAME + ["--game-date", "24-06-1961"],
     NO_GAME + ["--replace", "א.jpg"],
+    NO_GAME + ["--tier", "legendary"],  # no game, no cap
     [a for a in NO_GAME if a not in ("--about", 'מכבי "שמעון"')],
     NO_GAME[:NO_GAME.index("--no-game-because")] + ["--about", 'מכבי "שמעון"'],  # no game, no --no-game-because
     [" " if a == "קבוצת ילדים" else a for a in NO_GAME],  # a blank reason

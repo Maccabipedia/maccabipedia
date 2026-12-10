@@ -85,9 +85,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                    help="the piece belongs to no game page (a youth team, a club piece): say why. "
                         "Needs --about and --description, and --classification אחר")
     p.add_argument("--about", help="with --no-game-because: the wiki page the piece is about")
-    p.add_argument("--description", default="", help="a second piece from the same paper and day")
+    p.add_argument("--description", default="",
+                   help="a second piece from the same paper and day; with --no-game-because, the clip's name")
     p.add_argument("--game-page", help="needed only when the date has more than one game")
-    p.add_argument("--tier", choices=list(GAME_CAPS), default="regular",
+    p.add_argument("--tier", choices=list(GAME_CAPS),
                    help="how big the game is, which sets the newspaper cap (the maintainer decides): "
                         + ", ".join(f"{t} {c}" for t, c in GAME_CAPS.items()))
     src = p.add_mutually_exclusive_group()  # neither: info only (game, name, cap)
@@ -120,7 +121,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         p.error("--no-game-because needs a reason")
     if args.no_game_because:
         game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
-                                              ("--game-page", args.game_page), ("--replace", args.replace),
+                                              ("--game-page", args.game_page), ("--tier", args.tier),
+                                              ("--replace", args.replace),
                                               ("--rename", args.rename), ("--rename-only", args.rename_only))
                      if value]
         if game_only:
@@ -132,6 +134,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             p.error("--opponent and --game-date are required (or --no-game-because for a piece with no game)")
         if args.about:
             p.error("--about is only for --no-game-because")
+        args.tier = args.tier or "regular"
     return args
 
 

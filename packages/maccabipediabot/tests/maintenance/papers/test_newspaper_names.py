@@ -169,8 +169,17 @@ def test_no_game_clip_is_named_by_paper_date_and_description():
 def test_no_game_page_skips_the_game_template_and_links_its_subject():
     assert no_game().page_text == (
         "מתוך ''חדשות הספורט'', ה-[[26 ביוני]] [[1961]].\n\n"
-        'נושא: [[מכבי "שמעון"]]')
+        'נושא: [[מכבי "שמעון"]]\n'
+        "[[קטגוריה:עיתונות כדורגל]]\n[[קטגוריה:קטעי עיתונות מה-26 ביוני 1961]]\n"
+        "[[קטגוריה:קטעי עיתונות מה-26 ביוני]]\n[[קטגוריה:קטעי עיתונות מ-1961]]\n"
+        '[[קטגוריה:קטעי עיתונות מ-"חדשות הספורט"]]\n[[קטגוריה:קטעי עיתונות/שונות]]')
     assert "{{" not in no_game(sport=Sport.BASKETBALL).page_text
+
+
+def test_no_game_categories_follow_the_sport_and_skip_tracking_ones():
+    basketball = no_game(sport=Sport.BASKETBALL).categories
+    assert basketball[0] == "עיתונות כדורסל" and "עיתונות כדורסל מה-26 ביוני 1961" in basketball
+    assert not any("שיוך" in c for c in basketball + no_game().categories)
 
 
 @pytest.mark.parametrize("changes, message", [

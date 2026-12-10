@@ -233,7 +233,9 @@ same params.
   בתואר המשולש.jpg`. The file page does **not** use the tagging template: that template
   exists to tie a clip to its game, and without `שיוך משחק` it files the clip under the
   "no game" tracking categories, which are lists of clips to fix (the maintainer's call,
-  2026-12-10). The page is a plain source line and `נושא: [[<about>]]`. It has no cap and
+  2026-12-10). The page is a plain source line, `נושא: [[<about>]]`, and the browse
+  categories the template would add, typed out: sport, date, day, year, paper and
+  `/שונות` (the date page's press gallery reads `<prefix> מה-<date>`). It has no cap and
   no game-date checks; every crop check still runs. Never tie such a piece to an
   unrelated senior game. Which bullet applies: a piece about the senior team's games (a
   cup cancelled, a ruling) has a nearest game, so it is the bullet above; a piece about a
@@ -333,6 +335,7 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
   per-game sub-template adds season, competition, opponent and win/loss from the
   `Volleyball_Games` row. 44 of the main uploader's files also carry a hand-typed
   `[[קטגוריה:עיתונות כדורעף עונת …]]`, which only repeats what the template adds.
+  (A no-game file has no template, so the tool types its browse categories itself.)
 - **Source folder:** the pre-sorted volleyball press clips on the Drive are in
   `.claude/newspaper_archives.md` ("Volleyball press clips, sorted by game"). A game folder
   can miss a piece (the Yedioth 7.4.1991 report was in the archive, not the folder), so still

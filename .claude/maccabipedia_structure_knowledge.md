@@ -129,7 +129,7 @@ Hebrew redirect syntax: `#הפניה [[Target_Page_Name]]`
 
 **Newspapers** (`File:` pages, template `{{תיוג עיתונים}}`):
 - File naming: `{שם_עיתון}_{תאריך_המשחק}_{שם_היריבה}_{מספר}_{(תאריך_פרסום)}`
-- Football files in practice: `<עיתון> <DD-MM-YYYY publication> <סיווג> משחק <מפעל> <יריבה> (ב/ח/נ) (<DD.MM.YYYY match>).jpg`, e.g. `חרות 04-07-1954 סיקור משחק גביע מכבי נתניה (נ) (03.07.1954).jpg` (older files). New uploads go through the `upload-newspaper` skill and its tool, which builds `<עיתון> <date> <סיווג> <opponent> (<game date>).jpg` for football (no sport word, competition or venue) and the `{{תיוג עיתונים}}` text; see `.claude/skills/upload-newspaper/rules.md`.
+- Football files in practice: `<עיתון> <DD-MM-YYYY publication> <סיווג> משחק <מפעל> <יריבה> (ב/ח/נ) (<DD.MM.YYYY match>).jpg`, e.g. `חרות 04-07-1954 סיקור משחק גביע מכבי נתניה (נ) (03.07.1954).jpg` (older files). New uploads go through the `upload-newspaper` skill and its tool, which builds `<עיתון> <date> <סיווג> <opponent> (<game date>).jpg` for football (no sport word, competition or venue) and the `{{תיוג עיתונים}}` text; see `.claude/skills/upload-newspaper/rules.md`. A clip with no game page (a youth or children's team, a club piece; `--no-game-because`) is `<עיתון> <date> אחר [<sport> ]<description>.jpg` with **no** tagging template: a source line, `נושא: [[<article>]]`, and the template's browse categories typed out (date, year, paper, sport, `/שונות`), never its "no game" tracking categories.
 
 **Check the thumbnail after every upload.** The game page embeds each clipping as a
 338px thumbnail (`/images/thumb/.../338px-<name>`). Prod does not always generate it:
@@ -946,7 +946,8 @@ comment that no season page asks for, is not protected.
   rotation pages above, where the category is the use).
 - **Files linked as `[[:קובץ:X]]`** (a link, not a display) still show on UnusedImages.
 - **Unused archive files** (press scans, league-table clippings, programs, game videos): attach them to their
-  game or season page. A ticket, poster, scarf or uniform file that looks unused usually has a bad or missing
+  game or season page. Not a press file with no tagging template and a `נושא:` line: it belongs to no game
+  (a youth or children's team, a club piece) on purpose; never tie it to a game. A ticket, poster, scarf or uniform file that looks unused usually has a bad or missing
   tag (its tracking category says so): fix the tag.
 - **Redirects nobody links to inside the wiki** are still entry points from the search box, Google and old
   outside links. Delete only those left by renames in the file, template and category namespaces.
