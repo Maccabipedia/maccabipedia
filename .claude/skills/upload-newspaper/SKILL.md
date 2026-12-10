@@ -28,7 +28,8 @@ doesn't have.
 - **No game page at all?** A youth or children's team, a club piece: never tie it to an
   unrelated senior game. Use `--no-game-because "<why>" --about "<article>" --description
   "<what it is>" --classification אחר` in place of the game params; there is no cap or
-  tier (`rules.md`, "A piece with no game page at all"). The crop steps below still apply.
+  tier (`rules.md`, "A piece with no game page at all"). The crop steps below still apply,
+  and `--replace "<file>"` uploads a better version of one.
 
 - **Count** what the game already has, before you crop anything. Run the tool with the
   game params and no image. It prints the game page, the file name it would build, and

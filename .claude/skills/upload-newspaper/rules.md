@@ -71,6 +71,16 @@ same params.
     round-ups cut both ways. When the headline sits far above, ask the maintainer
     whether to take that tall clip. Oren often marks the Maccabi lines with a yellow
     highlighter.
+  - **A Maccabi mention inside an article about something else** (a columnist's notes
+    on a national-team game, split into sub-items by `● ■ ●`, one of which names a
+    Maccabi team in a sentence or two): keep the block it sits in whole, photo included,
+    and mark the Maccabi lines with the highlighter (next bullet). Don't carve the
+    sub-item out of the column by blanking everything around it. A sub-item that wraps
+    around a photo then comes out as three scraps with a large white hole in the middle
+    of the text. The maintainer rejected exactly that on 2026-12-10 (`חדשות הספורט
+    16-03-1961 אחר קבוצת הילדים מכבי שמעון אוספת כדורים במשחק הנבחרת`, replaced by the
+    highlighted block). A blank is for a whole other story with its own headline, never
+    for the rest of the article that holds the Maccabi lines.
   - **A short Maccabi item inside a round-up** (fewer than 3 sentences on Maccabi, too
     short to find at a glance in the clip): mark the Maccabi text with the highlighter,
     through the spec's `highlight` key. That is what Oren did by hand in Photoshop:
@@ -242,7 +252,10 @@ same params.
   no game-date checks; every crop check still runs. Never tie such a piece to an
   unrelated senior game. Which bullet applies: a piece about the senior team's games (a
   cup cancelled, a ruling) has a nearest game, so it is the bullet above; a piece about a
-  team that has no game pages (youth, children) is this one.
+  team that has no game pages (youth, children) is this one. A better version of such a
+  file: the same params plus `--replace "<file>"`. The tool checks that the file already
+  has `ללא משחק=כן`, links the same `--about` page and is the same paper, date and
+  `סיווג`; its page text stays.
 - **New scan:**
   `<paper> <publication DD-MM-YYYY> <סיווג> [<sport> ]<opponent> (<game DD.MM.YYYY>).jpg`.
   - **Basketball and volleyball** say the sport (`כדורסל`, `כדורעף`):
