@@ -166,10 +166,11 @@ def test_no_game_clip_is_named_by_paper_date_and_description():
     assert no_game(sport=Sport.BASKETBALL).file_name.startswith("חדשות הספורט 26-06-1961 אחר כדורסל ")
 
 
-def test_no_game_page_has_no_game_link_and_links_its_subject():
+def test_no_game_page_skips_the_game_template_and_links_its_subject():
     assert no_game().page_text == (
-        "{{תיוג עיתונים\n|שם עיתון=חדשות הספורט\n|תאריך פרסום=26-06-1961\n|סיווג=אחר\n}}\n"
+        "מתוך ''חדשות הספורט'', ה-[[26 ביוני]] [[1961]].\n\n"
         'נושא: [[מכבי "שמעון"]]')
+    assert "{{" not in no_game(sport=Sport.BASKETBALL).page_text
 
 
 @pytest.mark.parametrize("changes, message", [

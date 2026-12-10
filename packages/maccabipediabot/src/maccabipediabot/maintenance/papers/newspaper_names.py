@@ -114,9 +114,10 @@ NO_GAME_CLASSIFICATION = "אחר"  # every other value names a game: a report, a
 class NoGameClip:
     """A clip with no game page to link: a youth team's title, a club piece.
 
-    Name: ``<paper> <DD-MM-YYYY> אחר [<sport> ]<description>.jpg``. The page carries no
-    שיוך משחק (the template then files it under its "no game" tracking categories, which
-    is true of it) and links the page the piece is about instead.
+    Name: ``<paper> <DD-MM-YYYY> אחר [<sport> ]<description>.jpg``. The page does not use
+    the tagging template: that template exists to tie a clip to its game, and without one
+    it files the clip under its "no game" tracking categories, lists of clips to fix. A
+    plain source line and a link to the page the piece is about say what it is.
     """
     paper: str
     publish_date: date
@@ -144,12 +145,13 @@ class NoGameClip:
 
     @property
     def page_text(self) -> str:
-        return (f"{{{{{TEMPLATES[self.sport]}\n"
-                f"|שם עיתון={self.paper}\n"
-                f"|תאריך פרסום={self.publish_date:%d-%m-%Y}\n"
-                f"|סיווג={self.classification}\n"
-                f"}}}}\n"
+        day = self.publish_date
+        return (f"מתוך ''{self.paper}'', ה-[[{day.day} ב{HEBREW_MONTHS[day.month - 1]}]] [[{day.year}]].\n\n"
                 f"נושא: [[{self.about_page}]]")
+
+
+HEBREW_MONTHS = ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
+                 "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר")
 
 
 def _check_paper(paper: str) -> None:

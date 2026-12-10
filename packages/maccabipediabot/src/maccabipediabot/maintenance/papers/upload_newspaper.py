@@ -119,9 +119,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     if args.no_game_because is not None and not args.no_game_because.strip():
         p.error("--no-game-because needs a reason")
     if args.no_game_because:
-        if args.sport != Sport.FOOTBALL.value:
-            p.error("--no-game-because is for football only: the basketball and volleyball 'no game' "
-                    "tracking categories are kept empty (rules.md)")
         game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
                                               ("--game-page", args.game_page), ("--replace", args.replace),
                                               ("--rename", args.rename), ("--rename-only", args.rename_only))

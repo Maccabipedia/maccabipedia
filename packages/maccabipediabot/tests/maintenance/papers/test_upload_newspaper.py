@@ -121,7 +121,6 @@ def test_no_game_args_parse():
     NO_GAME + ["--replace", "א.jpg"],
     [a for a in NO_GAME if a not in ("--about", 'מכבי "שמעון"')],
     NO_GAME[:NO_GAME.index("--no-game-because")] + ["--about", 'מכבי "שמעון"'],  # no game, no --no-game-because
-    ["--sport", "כדורסל"] + NO_GAME[2:],  # basketball keeps its "no game" category empty
     [" " if a == "קבוצת ילדים" else a for a in NO_GAME],  # a blank reason
 ])
 def test_no_game_args_refuse_mixing_or_missing(argv):
