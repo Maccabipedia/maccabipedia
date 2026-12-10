@@ -6,27 +6,37 @@ press, photos and posters drop off the gallery, often only weeks later when the
 files are next re-parsed. This does the whole rename
 (.claude/maccabipedia_structure_knowledge.md §7b), in this order:
 
+"Old names" below are the old title and every title that redirects to it.
+
+0. When the row names a new opponent, write it into the page's opponent fields
+   (``שם יריבה``, ``קבוצה1``, ``קבוצה2``) first, refusing if the page's opponent is not the
+   one in the old title.
 1. Move with the redirect kept (YouTube descriptions and outside links use the old URL).
-   Redirects that pointed at the old title become double redirects; fix them by hand.
+   The new title may be a one-revision redirect to the old one (a page moved back).
 2. Null-edit the new page (Cargo keeps the old ``_pageName`` until the page is saved),
    and wait until Cargo has the new title before touching any file.
-3. Retag every file whose game tag names the old title (found by reading every File
+3. Retag every file whose game tag names an old name (found by reading every File
    page once per run, the only complete source; link tables miss some).
-4. Update series links on sibling game pages (football ``משחק1=[[title|label]]``,
-   basketball/volleyball ``משחק קודם/הבא בסדרה=title``).
-5. Purge the new page, the edited pages, and every page the game page links to (season,
-   opponent, competition, players, stadium, referee), all of which list games from Cargo.
+4. Rewrite the links in every page that links an old name: series links on sibling
+   games (football ``משחק1=[[title|label]]``, basketball/volleyball ``משחק קודם/הבא
+   בסדרה=title``), prose links on players and articles, the redirects to the old title
+   (no double redirects), and the page's own summary.
+5. Purge, files first: the edited pages, files already tagged with the new title,
+   football tickets of the date (found by file name), the opponent pages and their hub,
+   and every page the game page links to (season, competition, players, stadium,
+   referee), all of which list games from Cargo.
 6. Verify: one games-table row at the new title, none at the old one.
 
     uv run python -m maccabipediabot.maintenance.media_links.move_game_page \
         --moves moves.tsv [--limit 1] [--allow-date-change] [--apply]
 
-``moves.tsv``: old title<TAB>new title<TAB>reason, one move per line. A row already
-moved (old is a redirect to new) is not moved again but still gets steps 2-6, so a
-crashed run can be rerun. Dry run unless ``--apply``.
+``moves.tsv``: old title<TAB>new title<TAB>reason[<TAB>new opponent], one move per line.
+A row already moved (old is a redirect to new) is not moved again but still gets the
+other steps, so a crashed run can be rerun. Dry run unless ``--apply``.
 """
 import argparse
 import logging
+import re
 import time
 from collections import defaultdict
 from dataclasses import dataclass
@@ -37,9 +47,11 @@ import pywikibot as pw
 from maccabipediabot.common.wiki_login import get_site
 from maccabipediabot.common.wiki_purge import purge_pages
 from maccabipediabot.maintenance.media_links import wiki_api
-from maccabipediabot.maintenance.media_links.apply import SAVE_PAUSE_SECONDS, retag_page
+from maccabipediabot.maintenance.media_links.apply import SAVE_PAUSE_SECONDS, rewrite_page, save_checked
 from maccabipediabot.maintenance.media_links.scan import collect_tags
-from maccabipediabot.maintenance.media_links.tags import GAME_PREFIXES, game_date
+from maccabipediabot.maintenance.media_links.tags import (GAME_PREFIXES, game_date, normalise_title, opponent_of,
+                                                          replace_opponent, rewrite_references)
+from maccabipediabot.maintenance.tickets.ticket_names import HEBREW_MONTHS
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +62,7 @@ ALWAYS_PURGE = ("עמוד ראשי", "פורטל שחקנים")
 CONTENT_NS = [0, 3001, 3003]
 PURGE_CHUNK = 10
 CARGO_TRIES, CARGO_PAUSE_SECONDS = 4, 5
+REDIRECT_RE = re.compile(r"^\s*#(?:REDIRECT|הפניה)\s*\[\[([^\]|#]+)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -57,18 +70,21 @@ class Move:
     old: str
     new: str
     reason: str
+    opponent: str | None = None  # the new opponent name, when the rename is about the opponent
 
 
 def parse_moves(text: str) -> list[Move]:
-    """Rows of old<TAB>new<TAB>reason. Refuses a malformed row rather than guessing."""
+    """Rows of old<TAB>new<TAB>reason[<TAB>opponent]. Refuses a malformed row rather than guessing."""
     moves = []
     for number, line in enumerate(text.splitlines(), 1):
         if not line.strip():
             continue
         parts = [p.strip() for p in line.split("\t")]
-        if len(parts) != 3 or not all(parts):
-            raise ValueError(f"Line {number}: want old<TAB>new<TAB>reason, got {line!r}")
+        if len(parts) not in (3, 4) or not all(parts):
+            raise ValueError(f"Line {number}: want old<TAB>new<TAB>reason[<TAB>opponent], got {line!r}")
         move = Move(*parts)
+        if move.opponent and move.opponent not in move.new:
+            raise ValueError(f"Line {number}: the new title does not name the opponent {move.opponent!r}")
         for title in (move.old, move.new):
             prefix = title.split(":", 1)[0]
             if prefix not in GAME_PREFIXES or not game_date(title) or title.startswith(f"{prefix}: "):
@@ -109,10 +125,23 @@ def _status(move: Move, allow_date_change: bool) -> str | None:
     if not old.exists or old.redirect_to:
         logger.error("Skipped: %s does not exist or redirects elsewhere (%s)", move.old, old.redirect_to)
         return None
-    if new.exists:
-        logger.error("Skipped: %s already exists", move.new)
+    if new.exists and not (new.redirect_to == move.old and _is_bare_redirect_to(move.new, move.old)):
+        logger.error("Skipped: %s already exists (MediaWiki moves only over a one-revision redirect to the old "
+                     "title)", move.new)
         return None
     return TO_MOVE
+
+
+def _is_bare_redirect_to(title: str, target: str) -> bool:
+    """True when ``title`` redirects straight to ``target`` and has one revision: a page
+    moved back to its earlier title. MediaWiki moves over such a redirect without a delete."""
+    data = wiki_api.api_get({"action": "query", "titles": title, "prop": "revisions", "rvprop": "content|ids",
+                             "rvslots": "main", "rvlimit": "2"})
+    revisions = data["query"]["pages"][0].get("revisions", [])
+    if len(revisions) != 1:
+        return False
+    redirect = REDIRECT_RE.match(revisions[0]["slots"]["main"]["content"])
+    return bool(redirect) and normalise_title(redirect.group(1)) == target
 
 
 def _move(site: pw.Site, move: Move, status: str, dry_run: bool) -> None:
@@ -125,11 +154,78 @@ def _move(site: pw.Site, move: Move, status: str, dry_run: bool) -> None:
     pw.Page(site, move.new).touch()
 
 
-def _siblings(site: pw.Site, move: Move) -> list[str]:
-    """Game pages that link the old title: series links are written as links."""
-    old = pw.Page(site, move.old)
-    return [p.title() for p in old.backlinks(follow_redirects=False, filter_redirects=False, namespaces=CONTENT_NS)
-            if p.title().split(":", 1)[0] in GAME_PREFIXES and p.title() != move.new]
+def _aliases(site: pw.Site, move: Move) -> set[str]:
+    """Titles that redirect to the old one (spaced ``משחק: X`` and spelling redirects).
+    Media can be tagged with them and pages can link them, so they are old names too."""
+    return {p.title() for p in pw.Page(site, move.old).redirects()} - {move.new}
+
+
+def _linkers(site: pw.Site, names: set[str]) -> set[str]:
+    """Every page, in any namespace, that links one of ``names``: series links on other
+    games, players' and articles' prose, the redirects themselves, the page's own summary."""
+    return {p.title() for name in names
+            for p in pw.Page(site, name).backlinks(follow_redirects=False, filter_redirects=None)}
+
+
+def _ticket_files(site: pw.Site, move: Move) -> list[str]:
+    """Football tickets: their template finds the game in Cargo by the date in the FILE
+    NAME (``כרטיס משחק 9 בפברואר 2025.jpg``), so they carry no tag, only need a purge."""
+    if move.new.split(":", 1)[0] != "משחק":
+        return []
+    day, month, year = game_date(move.new).split("-")
+    prefixes = {f"כרטיס משחק {int(day)} ב{HEBREW_MONTHS[int(month) - 1]} {year}",
+                f"כרטיס משחק {day} ב{HEBREW_MONTHS[int(month) - 1]} {year}"}
+    return [p.title() for prefix in sorted(prefixes) for p in site.allpages(prefix=prefix, namespace=6)]
+
+
+def _set_opponent(site: pw.Site, move: Move, title: str, dry_run: bool) -> set[str]:
+    """Write the new opponent into the page's opponent fields, before the move, so the
+    move's null edit stores the new title and the new opponent together. Returns the
+    opponent names involved (their pages list the game and need a purge)."""
+    if move.opponent is None:
+        return set()
+    text = pw.Page(site, title).text
+    current = opponent_of(text)
+    if current is None:
+        raise RuntimeError(f"{title} has no |שם יריבה= line; stopping before the move")
+    if current == move.opponent:
+        return {current}
+    if current not in move.old:
+        raise RuntimeError(f"{title}: |שם יריבה={current} is not the opponent named in the old title; stopping")
+    new_text, count = replace_opponent(text, current, move.opponent)
+    logger.info("%s: %d opponent field(s) %s -> %s", title, count, current, move.opponent)
+    save_checked(site, title, text, new_text, summary=move.reason, dry_run=dry_run)
+    return {current, move.opponent}
+
+
+def _with_hubs(site: pw.Site, opponents: set[str]) -> set[str]:
+    """The opponent pages and the hub pages they name (``שם יריבה מרכזת=``)."""
+    pages = set(opponents)
+    for text in wiki_api.page_texts(sorted(opponents)).values():
+        hub = re.search(r"\|\s*שם יריבה מרכזת\s*=\s*([^|}\n]+)", text)
+        if hub:
+            pages.add(hub.group(1).strip())
+    return pages
+
+
+def _fix_linkers(site: pw.Site, move: Move, names: set[str], to_purge: set[str], *, page_now: str,
+                 dry_run: bool) -> None:
+    """Rewrite the links in every page that links an old name. Most linkers only show the
+    game through a Cargo query (seasons, categories) and have nothing to rewrite; their
+    texts are read in batches and only pages that name an old title are edited.
+    ``page_now`` is where the game page is now: MediaWiki keeps no link-table row for a
+    page's link to itself (a summary naming its own game), so it is added by hand."""
+    linkers = sorted(_linkers(site, names) | {page_now})
+    for title, text in wiki_api.page_texts(linkers).items():
+        if title == move.new and REDIRECT_RE.match(text):
+            continue  # the redirect the move goes over (seen before the move): never point it at itself
+        if title.split(":", 1)[0] in GAME_PREFIXES:
+            to_purge.add(title)  # another game whose series links list this one
+        if not rewrite_references(text, names, move.new, keep_links=True)[1]:
+            continue
+        keep_links = not title.startswith("קובץ:")  # a media tag must be a bare title
+        if rewrite_page(site, title, names, move.new, summary=RETAG_SUMMARY, dry_run=dry_run, keep_links=keep_links):
+            to_purge.add(title)
 
 
 def _wait_for_cargo(move: Move) -> None:
@@ -152,17 +248,23 @@ def _run_moves(site: pw.Site, moves: list[Move], to_purge: set[str], *, dry_run:
         return
     index = build_tag_index()
     for move, status in planned:
+        names = {move.old} | _aliases(site, move)
+        opponents = _set_opponent(site, move, move.old if status == TO_MOVE else move.new, dry_run)
         _move(site, move, status, dry_run)
         to_purge.add(move.new)
         if not dry_run:
             _wait_for_cargo(move)
-        for file in index.get(move.old, []):
-            if retag_page(site, file, move.old, move.new, summary=RETAG_SUMMARY, dry_run=dry_run):
+        files = {file for name in names for file in index.get(name, [])}
+        for file in sorted(files):
+            if rewrite_page(site, file, names, move.new, summary=RETAG_SUMMARY, dry_run=dry_run, keep_links=False):
                 to_purge.add(file)
-        # Siblings link to this game, so they are purged even when nothing in them was edited.
-        for sibling in _siblings(site, move):
-            to_purge.add(sibling)
-            retag_page(site, sibling, move.old, move.new, summary=RETAG_SUMMARY, dry_run=dry_run, keep_links=True)
+        # Already tagged with the new title (it was a redirect until now): their game
+        # lookup missed until this move, and only a re-parse finds it.
+        to_purge.update(index.get(move.new, []))
+        to_purge.update(_ticket_files(site, move))
+        page_now = move.old if dry_run and status == TO_MOVE else move.new
+        _fix_linkers(site, move, names, to_purge, page_now=page_now, dry_run=dry_run)
+        to_purge.update(_with_hubs(site, opponents))
         if date_changes(move):
             logger.warning("Date changed: rename the files named by %s (football tickets and posters, "
                            "volleyball tickets and scarves) by hand", game_date(move.old))
@@ -178,7 +280,13 @@ def run(site: pw.Site, moves: list[Move], *, dry_run: bool, allow_date_change: b
     finally:
         # Also after an error mid-batch: pages already edited must not stay stale.
         if to_purge != set(ALWAYS_PURGE):
-            purge_pages(site, to_purge, dry_run=dry_run, chunk_size=PURGE_CHUNK)
+            # Files first: the game page's gallery reads the files' Cargo rows, which a
+            # file's purge re-stores, so the game page must be parsed after them.
+            files = {t for t in to_purge if t.startswith("קובץ:")}
+            for title in sorted(files) + sorted(to_purge - files):
+                logger.info("Purge: %s", title)
+            purge_pages(site, files, dry_run=dry_run, chunk_size=PURGE_CHUNK)
+            purge_pages(site, to_purge - files, dry_run=dry_run, chunk_size=PURGE_CHUNK)
 
 
 def _verify(move: Move) -> None:

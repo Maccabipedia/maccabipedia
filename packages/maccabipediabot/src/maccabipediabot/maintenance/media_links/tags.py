@@ -127,3 +127,65 @@ def retag(text: str, old_title: str, new_title: str, *, keep_links: bool = False
         return match.group(0)[:start] + value + match.group(0)[start + len(raw):]
 
     return _TAG_RE.sub(replace, text), count
+
+
+# A wiki link, with or without a label: [[target]] or [[target|label]].
+_WIKILINK_RE = re.compile(r"\[\[(?P<target>[^|\]\n]+)(?P<rest>(?:\|[^\]\n]*)?\]\])")
+
+
+def relink(text: str, old_titles: set[str], new_title: str) -> tuple[str, int]:
+    """Point every [[link]] whose target is one of ``old_titles`` at ``new_title``,
+    keeping its label. Covers prose links, series links and ``#הפניה [[...]]``.
+    A label-less link gets no label, so it then shows the new title.
+    Returns the new text and how many links changed."""
+    count = 0
+
+    def replace(match: re.Match) -> str:
+        nonlocal count
+        target = match.group("target")
+        if target.strip() == new_title or normalise_title(target) not in old_titles:
+            return match.group(0)
+        count += 1
+        return f"[[{new_title}{match.group('rest')}"
+
+    return _WIKILINK_RE.sub(replace, text), count
+
+
+def rewrite_references(text: str, old_titles: set[str], new_title: str, *, keep_links: bool) -> tuple[str, int]:
+    """Point every game tag and every [[link]] naming one of ``old_titles`` at ``new_title``
+    (see ``retag`` for ``keep_links``). Returns the new text and how many places changed."""
+    total = 0
+    for old in sorted(old_titles):
+        text, count = retag(text, old, new_title, keep_links=keep_links)
+        total += count
+    text, count = relink(text, old_titles, new_title)
+    return text, total + count
+
+
+# The game catalogue fields that hold the opponent's name.
+OPPONENT_PARAMS = ("שם יריבה", "קבוצה1", "קבוצה2")
+_PARAM_LINE_RE = re.compile(r"^(?P<head>\|\s*(?P<param>[^=|\n]+?)\s*=)(?P<value>[^\n]*)$", re.MULTILINE)
+
+
+def opponent_of(text: str) -> str | None:
+    """The ``|שם יריבה=`` value of a game page, or None if it has none."""
+    for match in _PARAM_LINE_RE.finditer(text):
+        if match.group("param") == OPPONENT_PARAMS[0]:
+            return match.group("value").strip() or None
+    return None
+
+
+def replace_opponent(text: str, old: str, new: str) -> tuple[str, int]:
+    """Set every opponent field (``שם יריבה``, ``קבוצה1``, ``קבוצה2``) whose value is exactly
+    ``old`` to ``new``. A field naming something else (Maccabi, a stadium) is left alone.
+    Returns the new text and how many fields changed."""
+    count = 0
+
+    def replace(match: re.Match) -> str:
+        nonlocal count
+        if match.group("param") not in OPPONENT_PARAMS or match.group("value").strip() != old:
+            return match.group(0)
+        count += 1
+        return f"{match.group('head')}{new}"
+
+    return _PARAM_LINE_RE.sub(replace, text), count
