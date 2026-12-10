@@ -250,11 +250,14 @@ def _run_moves(site: pw.Site, moves: list[Move], to_purge: set[str], *, dry_run:
     for move, status in planned:
         names = {move.old} | _aliases(site, move)
         opponents = _set_opponent(site, move, move.old if status == TO_MOVE else move.new, dry_run)
+        # Queued now, so a crash later in the row still purges the old opponent's page
+        # (a rerun no longer knows the old name: the field already holds the new one).
+        to_purge.update(_with_hubs(site, opponents))
         _move(site, move, status, dry_run)
         to_purge.add(move.new)
         if not dry_run:
             _wait_for_cargo(move)
-        files = {file for name in names for file in index.get(name, [])}
+        files = {file for name in {normalise_title(n) for n in names} for file in index.get(name, [])}
         for file in sorted(files):
             if rewrite_page(site, file, names, move.new, summary=RETAG_SUMMARY, dry_run=dry_run, keep_links=False):
                 to_purge.add(file)
@@ -264,7 +267,6 @@ def _run_moves(site: pw.Site, moves: list[Move], to_purge: set[str], *, dry_run:
         to_purge.update(_ticket_files(site, move))
         page_now = move.old if dry_run and status == TO_MOVE else move.new
         _fix_linkers(site, move, names, to_purge, page_now=page_now, dry_run=dry_run)
-        to_purge.update(_with_hubs(site, opponents))
         if date_changes(move):
             logger.warning("Date changed: rename the files named by %s (football tickets and posters, "
                            "volleyball tickets and scarves) by hand", game_date(move.old))

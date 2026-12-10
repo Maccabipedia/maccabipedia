@@ -34,6 +34,21 @@ def test_relink_follows_aliases_and_fixes_redirect_pages():
     assert text == f"ראו [[{NEW}|כאן]] ו[[{NEW}]]"
 
 
+@pytest.mark.parametrize("before, after", [
+    (f"[[:{OLD}]]", f"[[:{NEW}]]"),
+    (f"[[{OLD}#שערים|השערים]]", f"[[{NEW}#שערים|השערים]]"),
+    (f"#הפניה [[{OLD}#שערים]]", f"#הפניה [[{NEW}#שערים]]"),
+    (f"[[קובץ:א.jpg|ממוזער|ראו [[{OLD}|המשחק]]]]", f"[[קובץ:א.jpg|ממוזער|ראו [[{NEW}|המשחק]]]]"),
+])
+def test_relink_keeps_colon_anchor_and_finds_links_in_captions(before, after):
+    assert relink(before, {OLD}, NEW) == (after, 1)
+
+
+def test_unnormalised_alias_still_matches():
+    spaced_spelling = "משחק: 09-02-2025 הפועל קריית שמונה נגד מכבי תל אביב - ליגת העל"
+    assert relink(f"[[{SPELLING}]]", {spaced_spelling}, NEW) == (f"[[{NEW}]]", 1)
+
+
 def test_relink_leaves_the_new_title_alone():
     assert relink(f"[[{NEW}]]", {OLD}, NEW) == (f"[[{NEW}]]", 0)
 
