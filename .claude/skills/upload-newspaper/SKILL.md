@@ -1,6 +1,6 @@
 ---
 name: upload-newspaper
-description: Use whenever a newspaper scan goes up on MaccabiPedia, in any sport. That covers a new clip for a game, a new version of an uploaded file (a better crop), or several pieces for one game. You crop the Maccabi article by eye, never a whole page. The upload_newspaper tool builds the name and page text from strict params and refuses a cut edge, a broken cap or a bad date. Nothing goes up before the maintainer has seen the before/after.
+description: Use whenever a newspaper scan goes up on MaccabiPedia, in any sport. That covers a new clip for a game, a new version of an uploaded file (a better crop), several pieces for one game, or a piece with no game page (a youth team's title, a club piece). You crop the Maccabi article by eye, never a whole page. The upload_newspaper tool builds the name and page text from strict params and refuses a cut edge, a broken cap or a bad date. Nothing goes up before the maintainer has seen the before/after.
 ---
 
 # Upload a newspaper clip
@@ -24,6 +24,11 @@ Write the list down, including the pieces you won't upload and the ones the arch
 doesn't have.
 
 ## 2. Pick what goes up
+
+- **No game page at all?** A youth or children's team, a club piece: never tie it to an
+  unrelated senior game. Use `--no-game-because "<why>" --about "<article>" --description
+  "<what it is>" --classification אחר` in place of the game params; there is no cap or
+  tier (`rules.md`, "A piece with no game page at all"). The crop steps below still apply.
 
 - **Count** what the game already has, before you crop anything. Run the tool with the
   game params and no image. It prints the game page, the file name it would build, and

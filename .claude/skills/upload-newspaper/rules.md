@@ -149,7 +149,9 @@ same params.
   - **off_rule:** a blank edge in plain gutter can hide whole lines of the article
     without cutting a letter. Zoom in, then name that edge in `--blanks-read`.
   - Every waived check (`--accept-edge`, `--blanks-read`, `--whole-page-because`) is
-    written into the upload summary and drawn in orange on the before/after. Waive only
+    printed in the run (`waived:`) and drawn in orange on the before/after; the upload
+    summary stays a short line for wiki readers (`העלאת עיתון: <סיווג>`), the maintainer's
+    call on 2026-12-10. Waive only
     a real rule, frame line or seam. A blank whose edge sits on an ad's black frame
     leaves the frame as a bar, so run the blank past it. A waiver also hides a real
     cut: an edge waived as "on the frame" sat 30 px above it and cut the last line
@@ -226,6 +228,21 @@ same params.
   Don't upload it with no `שיוך משחק`: the template files it under
   the tracking category `עיתוני כדורסל ללא שיוך למשחק`, which is empty and should stay
   that way. It counts toward that game's cap.
+- **A piece with no game page at all** (a youth or children's team title, a club piece
+  that no senior game is near) goes up with `--no-game-because "<why>" --about "<page it
+  is about>" --description "<what it is>" --classification אחר`, and no `--opponent` or
+  `--game-date`. Name: `חדשות הספורט 26-06-1961 אחר קבוצת הילדים מכבי שמעון זוכה
+  בתואר המשולש.jpg`. The page is the tagging template with `|ללא משחק=כן` and no
+  `שיוך משחק`, then `נושא: [[<about>]]`. The template still adds every browse category
+  (date, year, paper, `/שונות`; the date page's press gallery reads them), and `ללא
+  משחק=כן` skips only its two "no game link" tracking categories, which are lists of
+  clips to fix. No category is typed by hand (the maintainer's call, 2026-12-10). Only
+  `תבנית:תיוג עיתונים` (football) has the parameter so far; the tool refuses the mode
+  in basketball and volleyball until their templates get it. It has no cap and
+  no game-date checks; every crop check still runs. Never tie such a piece to an
+  unrelated senior game. Which bullet applies: a piece about the senior team's games (a
+  cup cancelled, a ruling) has a nearest game, so it is the bullet above; a piece about a
+  team that has no game pages (youth, children) is this one.
 - **New scan:**
   `<paper> <publication DD-MM-YYYY> <סיווג> [<sport> ]<opponent> (<game DD.MM.YYYY>).jpg`.
   - **Basketball and volleyball** say the sport (`כדורסל`, `כדורעף`):
@@ -320,8 +337,7 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
 - **Categories:** don't type any. The template adds date, paper and classification, and its
   per-game sub-template adds season, competition, opponent and win/loss from the
   `Volleyball_Games` row. 44 of the main uploader's files also carry a hand-typed
-  `[[קטגוריה:עיתונות כדורעף עונת …]]`, which only repeats what the template adds.
-- **Source folder:** the pre-sorted volleyball press clips on the Drive are in
+  `[[קטגוריה:עיתונות כדורעף עונת …]]`, which only repeats what the template adds.- **Source folder:** the pre-sorted volleyball press clips on the Drive are in
   `.claude/newspaper_archives.md` ("Volleyball press clips, sorted by game"). A game folder
   can miss a piece (the Yedioth 7.4.1991 report was in the archive, not the folder), so still
   search the archive for the game's dates.

@@ -103,3 +103,56 @@ def test_new_upload_refuses_taken_deleted_or_duplicate(wiki):
     problems = " ".join(tool.upload_problems(args(), CLIP, CLIP.file_name, GAME, [],
                                              Image.new("RGB", (800, 600)), DATA))
     assert "already exists" in problems and "deleted" in problems and "same image" in problems
+
+
+NO_GAME = ["--sport", "כדורגל", "--paper", "חדשות הספורט", "--publish-date", "26-06-1961",
+           "--classification", "אחר", "--no-game-because", "קבוצת ילדים", "--about", 'מכבי "שמעון"',
+           "--description", "קבוצת הילדים מכבי שמעון זוכה בתואר המשולש"]
+
+
+def test_no_game_args_parse():
+    parsed = tool.parse_args(NO_GAME)
+    assert parsed.about == 'מכבי "שמעון"' and parsed.opponent is None and parsed.game_date is None
+
+
+@pytest.mark.parametrize("argv", [
+    NO_GAME + ["--opponent", "מכבי יפו"],
+    NO_GAME + ["--game-date", "24-06-1961"],
+    NO_GAME + ["--replace", "א.jpg"],
+    NO_GAME + ["--tier", "legendary"],  # no game, no cap
+    [a for a in NO_GAME if a not in ("--about", 'מכבי "שמעון"')],
+    NO_GAME[:NO_GAME.index("--no-game-because")] + ["--about", 'מכבי "שמעון"'],  # no game, no --no-game-because
+    [" " if a == "קבוצת ילדים" else a for a in NO_GAME],  # a blank reason
+])
+def test_no_game_args_refuse_mixing_or_missing(argv):
+    with pytest.raises(SystemExit):
+        tool.parse_args(argv)
+
+
+@pytest.mark.parametrize("page, message", [({"missing": True}, "does not exist"),
+                                           ({"redirect": True, "title": "x"}, "is a redirect")])
+def test_about_page_must_exist_and_not_redirect(monkeypatch, page, message):
+    monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [page]}})
+    with pytest.raises(tool.NewspaperClipError, match=message):
+        tool.check_page_exists('מכבי "שמעון"', "--about page")
+
+
+@pytest.mark.parametrize("ns", [6, 14])  # a file would show an image, a category would file the clip
+def test_about_page_must_be_an_article(monkeypatch, ns):
+    monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [{"ns": ns, "title": "x"}]}})
+    with pytest.raises(tool.NewspaperClipError, match="not an article"):
+        tool.check_page_exists("x", "--about page", article=True)
+    tool.check_page_exists("x", "game page")  # games are not held to it
+
+
+def test_taken_no_game_name_does_not_suggest_replace():
+    from maccabipediabot.maintenance.papers.newspaper_names import NoGameClip
+    clip = NoGameClip(paper="חדשות הספורט", publish_date=date(1961, 6, 26), sport=Sport.FOOTBALL,
+                      description="קבוצת הילדים", about_page='מכבי "שמעון"')
+    assert "--replace it" not in tool.taken_hint(clip)
+
+
+def test_no_game_dry_run_refuses_a_missing_about_page(monkeypatch, capsys):
+    monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [{"missing": True}]}})
+    assert tool.main(NO_GAME) == 2
+    assert "--about page" in capsys.readouterr().out

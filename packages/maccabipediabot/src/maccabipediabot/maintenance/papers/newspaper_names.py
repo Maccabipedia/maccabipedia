@@ -107,10 +107,88 @@ class NewspaperClip:
                 f"}}}}")
 
 
-def validate(clip: NewspaperClip) -> None:
-    if clip.paper not in KNOWN_PAPERS:
-        raise NewspaperClipError(f"unknown paper {clip.paper!r}; known: {', '.join(KNOWN_PAPERS)} "
+NO_GAME_CLASSIFICATION = "אחר"  # every other value names a game: a report, a preview, a table
+
+
+@dataclass(frozen=True)
+class NoGameClip:
+    """A clip with no game page to link: a youth team's title, a club piece.
+
+    Name: ``<paper> <DD-MM-YYYY> אחר [<sport> ]<description>.jpg``. The page uses the
+    tagging template with ``ללא משחק=כן`` and no שיוך משחק: the template still adds its
+    browse categories (date, year, paper, סיווג) but not its "no game link" tracking
+    categories, which are lists of clips to fix. A line links the page it is about.
+    """
+    paper: str
+    publish_date: date
+    sport: Sport
+    description: str
+    about_page: str
+    classification: str = NO_GAME_CLASSIFICATION
+
+    def __post_init__(self) -> None:
+        _check_paper(self.paper)
+        if self.sport not in NO_GAME_SPORTS:
+            raise NewspaperClipError(f"the {self.sport.value} tagging template has no {NO_GAME_PARAM!r} "
+                                     f"parameter yet; add it there first (as in תבנית:תיוג עיתונים)")
+        if self.classification != NO_GAME_CLASSIFICATION:
+            raise NewspaperClipError(f"a clip with no game is סיווג {NO_GAME_CLASSIFICATION!r}; "
+                                     f"{self.classification!r} describes a game")
+        _check_description(self.description, required=True)
+        if not self.about_page.strip() or any(c in self.about_page for c in "[]{}|"):
+            raise NewspaperClipError(f"--about {self.about_page!r}: give the plain title of the page "
+                                     f"the piece is about")
+        _check_name_length(self.file_name)
+
+    @property
+    def file_name(self) -> str:
+        sport = "" if self.sport is Sport.FOOTBALL else f"{self.sport.value} "
+        return f"{self.paper} {self.publish_date:%d-%m-%Y} {self.classification} {sport}{self.description}.jpg"
+
+    @property
+    def page_text(self) -> str:
+        return (f"{{{{{TEMPLATES[self.sport]}\n"
+                f"|שם עיתון={self.paper}\n"
+                f"|תאריך פרסום={self.publish_date:%d-%m-%Y}\n"
+                f"|סיווג={self.classification}\n"
+                f"|{NO_GAME_PARAM}=כן\n"
+                f"}}}}\n"
+                f"נושא: [[{self.about_page}]]")
+
+
+# The tagging template's opt-in for a clip with no game: its browse categories stay, its two
+# "no game link" tracking categories are skipped. Only the football template has it so far.
+NO_GAME_PARAM = "ללא משחק"
+NO_GAME_SPORTS = (Sport.FOOTBALL,)
+
+
+def _check_paper(paper: str) -> None:
+    if paper not in KNOWN_PAPERS:
+        raise NewspaperClipError(f"unknown paper {paper!r}; known: {', '.join(KNOWN_PAPERS)} "
                                  f"(a genuinely new paper is added to KNOWN_PAPERS on purpose)")
+
+
+def _check_description(description: str, required: bool = False) -> None:
+    if not description and not required:
+        return
+    if not description:
+        raise NewspaperClipError("a clip with no game is named by its --description: say in Hebrew what it is")
+    _check_text("description", description)
+    if re.fullmatch(r"\(?\d+\)?|עיתון\s*\d+|עמוד\s*\d+", description.strip()):
+        raise NewspaperClipError(f"description {description!r} is a number; say what the "
+                                 f"piece is in Hebrew (e.g. 'תגובות המאמן')")
+    if not _HEBREW.search(description):
+        raise NewspaperClipError("description must be Hebrew words saying what the piece is")
+
+
+def _check_name_length(file_name: str) -> None:
+    if len(file_name.encode("utf-8")) > MAX_FILE_NAME_BYTES:
+        raise NewspaperClipError(f"file name is {len(file_name.encode('utf-8'))} bytes; the wiki "
+                                 f"takes {MAX_FILE_NAME_BYTES}. Shorten the description")
+
+
+def validate(clip: NewspaperClip) -> None:
+    _check_paper(clip.paper)
     if clip.classification not in CLASSIFICATIONS:
         raise NewspaperClipError(f"סיווג {clip.classification!r} is not a template value; "
                                  f"use one of: {', '.join(CLASSIFICATIONS)}")
@@ -120,18 +198,10 @@ def validate(clip: NewspaperClip) -> None:
     if clip.is_table and clip.description:
         raise NewspaperClipError("a game has one league table, named by its date; drop --description")
     _check_text("opponent", clip.opponent)
-    if clip.description:
-        _check_text("description", clip.description)
-        if re.fullmatch(r"\(?\d+\)?|עיתון\s*\d+|עמוד\s*\d+", clip.description.strip()):
-            raise NewspaperClipError(f"description {clip.description!r} is a number; say what the "
-                                     f"piece is in Hebrew (e.g. 'תגובות המאמן')")
-        if not _HEBREW.search(clip.description):
-            raise NewspaperClipError("description must be Hebrew words saying what the piece is")
+    _check_description(clip.description)
     _check_dates(clip)
     _check_game_page(clip)
-    if len(clip.file_name.encode("utf-8")) > MAX_FILE_NAME_BYTES:
-        raise NewspaperClipError(f"file name is {len(clip.file_name.encode('utf-8'))} bytes; the wiki "
-                                 f"takes {MAX_FILE_NAME_BYTES}. Shorten the description")
+    _check_name_length(clip.file_name)
 
 
 def _check_text(field: str, value: str) -> None:

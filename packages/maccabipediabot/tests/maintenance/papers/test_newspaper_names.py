@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    NewspaperClip, NewspaperClipError, check_cap, counted_for_cap, game_opponents, game_page_title,
+    NewspaperClip, NewspaperClipError, NoGameClip, check_cap, counted_for_cap, game_opponents, game_page_title,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
@@ -151,3 +151,41 @@ def test_cap_counts_existing_files_by_tier(tier, cap):
     check_cap([f"קובץ:{n}.jpg" for n in range(cap - 1)], 1, tier)
     with pytest.raises(NewspaperClipError, match=f"up to {cap}"):
         check_cap([f"קובץ:{n}.jpg" for n in range(cap)], 1, tier)
+
+
+SHIMON = dict(paper="חדשות הספורט", publish_date=date(1961, 6, 26), sport=Sport.FOOTBALL,
+              description="קבוצת הילדים מכבי שמעון זוכה בתואר המשולש", about_page='מכבי "שמעון"')
+
+
+def no_game(**changes):
+    return NoGameClip(**{**SHIMON, **changes})
+
+
+def test_no_game_clip_is_named_by_paper_date_and_description():
+    assert no_game().file_name == "חדשות הספורט 26-06-1961 אחר קבוצת הילדים מכבי שמעון זוכה בתואר המשולש.jpg"
+
+
+def test_no_game_page_uses_the_template_opt_out_and_links_its_subject():
+    assert no_game().page_text == (
+        "{{תיוג עיתונים\n|שם עיתון=חדשות הספורט\n|תאריך פרסום=26-06-1961\n|סיווג=אחר\n|ללא משחק=כן\n}}\n"
+        'נושא: [[מכבי "שמעון"]]')
+    assert "שיוך משחק" not in no_game().page_text and "[[קטגוריה:" not in no_game().page_text
+
+
+@pytest.mark.parametrize("sport", [Sport.BASKETBALL, Sport.VOLLEYBALL])
+def test_no_game_clip_waits_for_the_other_templates(sport):
+    with pytest.raises(NewspaperClipError, match="has no 'ללא משחק' parameter yet"):
+        no_game(sport=sport)
+
+
+@pytest.mark.parametrize("changes, message", [
+    (dict(classification="סיקור משחק"), "describes a game"),
+    (dict(description=""), "named by its --description"),
+    (dict(description="2"), "is a number"),
+    (dict(description='מכבי "שמעון"'), "can't hold"),
+    (dict(about_page='[[מכבי "שמעון"]]'), "plain title"),
+    (dict(paper="ידיעות אחרונת"), "unknown paper"),
+])
+def test_no_game_clip_refuses_bad_params(changes, message):
+    with pytest.raises(NewspaperClipError, match=message):
+        no_game(**changes)

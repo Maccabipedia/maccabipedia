@@ -74,6 +74,12 @@ So the complete set is **every category a template adds**: grep template source 
   outside the tracking tree (for example `קטגוריה:שימושי לטבלאות קארגו`, `קטגוריה:מדריכי עריכה`), the page is
   not unused on its own. Decide about the category first. The exception is the automatic
   `קטגוריה:Pages using DynamicPageList3 parser function`, which the extension adds by itself.
+- **A football press file can rightly sit outside both "no game link" lists with no game.** Since
+  2026-12-10 `{{תיוג עיתונים|...|ללא משחק=כן}}` skips `קטעי עיתונות ללא שיוך למשחק` and `... עם שיוך לא
+  תקין למשחק` for a clip that belongs to no game (a children's team title); it keeps every browse category
+  and has no per-game category. That is not a broken file. The reverse is the trap: never add
+  `ללא משחק=כן` in bulk to the old files with an empty `שיוך משחק` to empty those lists. Each one is a
+  clip whose game was never linked until someone reads it and finds that it has none.
 
 ## Listing the tree
 
