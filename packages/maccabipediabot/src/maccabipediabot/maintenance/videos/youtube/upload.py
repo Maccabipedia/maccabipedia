@@ -22,7 +22,17 @@ def upload_and_add_to_playlist(video_path: Path, title: str, playlist_title: str
     youtube = youtube_client()
     playlist_id = ensure_playlist(youtube, playlist_title)
     video_id = upload_video(youtube, video_path, title, description)
-    add_video_to_playlist(youtube, playlist_id, video_id)
+    video_url = f"https://www.youtube.com/watch?v={video_id}"
+    logger.info("Uploaded %s, adding it to %r", video_url, playlist_title)
+    try:
+        add_video_to_playlist(youtube, playlist_id, video_id)
+    except Exception:
+        # The video is already public; raising here would make a re-run upload a second
+        # copy. Return it so the caller still finishes, and say what is left to do by hand.
+        logger.exception(
+            "Uploaded %s but could not add it to playlist %r (quota?). Add it by hand; "
+            "do NOT upload again.", video_url, playlist_title,
+        )
     return video_id
 
 

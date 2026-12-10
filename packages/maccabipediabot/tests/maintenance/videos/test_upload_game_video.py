@@ -1,9 +1,12 @@
+from pathlib import Path
+
 import pytest
 
 from maccabipediabot.maintenance.videos.upload_game_video import (
     GameMetadata,
     VIDEO_TYPE_TO_WIKI_FIELD,
     wiki_field_for,
+    drive_destination,
     parse_game_metadata,
     wiki_page_url,
 )
@@ -90,3 +93,28 @@ def test_wiki_field_for_second_slot_appends_2():
 def test_wiki_field_for_rejects_a_third_slot():
     with pytest.raises(ValueError, match="slot"):
         wiki_field_for(HIGHLIGHTS, 3)
+
+
+def _1970_final() -> GameMetadata:
+    return GameMetadata(season="1969-70", competition="גביע המדינה", stage="גמר",
+                        opponent="מכבי נתניה", maccabi_score=2, opponent_score=1)
+
+
+def test_drive_destination_refuses_a_drive_dir_outside_the_video_tree(tmp_path):
+    with pytest.raises(ValueError, match="not inside"):
+        drive_destination(
+            video_path=tmp_path / "v.mp4",
+            wiki_page_title="משחק:07-10-1970 מכבי תל אביב נגד מכבי נתניה - גביע המדינה",
+            metadata=_1970_final(), video_type=FULL_MATCH, drive_root=tmp_path / "drive",
+            drive_dir=Path("relative/folder"),
+        )
+
+
+def test_drive_destination_builds_the_conventional_path(tmp_path):
+    dest = drive_destination(
+        video_path=tmp_path / "v.mp4",
+        wiki_page_title="משחק:07-10-1970 מכבי תל אביב נגד מכבי נתניה - גביע המדינה",
+        metadata=_1970_final(), video_type=FULL_MATCH, drive_root=tmp_path, drive_dir=None,
+    )
+    assert dest.name == "עונת 1969-70 גביע המדינה גמר מכבי תל אביב 1-2 מכבי נתניה משחק מלא.mp4"
+    assert dest.parent.name == "משחק מלא"

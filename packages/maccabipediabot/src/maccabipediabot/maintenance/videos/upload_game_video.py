@@ -162,6 +162,8 @@ def drive_destination(
     """Where the backup goes; None when the file already lives in the Drive video tree."""
     if is_inside_video_backup(video_path, drive_root):
         return None
+    if drive_dir and not is_inside_video_backup(drive_dir, drive_root):
+        raise ValueError(f"--drive-dir {drive_dir} is not inside the Drive video tree under {drive_root}")
     folder = drive_dir or drive_root / backup_folder(
         season=metadata.season,
         competition=metadata.competition,

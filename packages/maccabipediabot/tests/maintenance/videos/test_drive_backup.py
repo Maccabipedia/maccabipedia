@@ -8,6 +8,7 @@ from maccabipediabot.maintenance.videos.drive_backup import (
     copy_to_drive,
     is_inside_video_backup,
     maccabi_is_home,
+    stage_folders,
 )
 from maccabipediabot.maintenance.videos.youtube.title import FULL_MATCH, HIGHLIGHTS
 
@@ -40,10 +41,10 @@ def test_home_win_matches_the_file_already_in_the_archive():
 
 def test_away_game_puts_the_home_team_and_its_score_first():
     name = backup_file_name(
-        season="2008-09", competition="גביע המדינה", stage="סיבוב ט", opponent="הפועל תל אביב",
+        season="2008-09", competition="גביע המדינה", stage="סיבוב ט'", opponent="הפועל תל אביב",
         maccabi_score=0, opponent_score=2, maccabi_home=False, video_type=HIGHLIGHTS, suffix=".MP4",
     )
-    assert name == "עונת 2008-09 גביע המדינה סיבוב ט הפועל תל אביב 0-2 מכבי תל אביב תקציר.mp4"
+    assert name == "עונת 2008-09 גביע המדינה סיבוב ט' הפועל תל אביב 0-2 מכבי תל אביב תקציר.mp4"
 
 
 def test_quote_in_a_team_name_becomes_two_apostrophes():
@@ -55,12 +56,58 @@ def test_quote_in_a_team_name_becomes_two_apostrophes():
     assert '"' not in name
 
 
-def test_slash_in_a_name_is_refused():
+def test_slash_in_a_stage_becomes_a_dash():
+    name = backup_file_name(
+        season="2014-15", competition="גביע הטוטו", stage="משחק דירוג 5/6", opponent="בני יהודה",
+        maccabi_score=1, opponent_score=0, maccabi_home=True, video_type=HIGHLIGHTS, suffix=".mp4",
+    )
+    assert "משחק דירוג 5-6" in name
+
+
+def test_other_forbidden_characters_are_refused():
     with pytest.raises(ValueError, match="cannot have"):
         backup_file_name(
-            season="1987-88", competition="ליגה לאומית", stage="מחזור 1/2", opponent="בני יהודה",
+            season="1987-88", competition="ליגה לאומית", stage="מחזור 1?", opponent="בני יהודה",
             maccabi_score=1, opponent_score=0, maccabi_home=True, video_type=HIGHLIGHTS, suffix=".mp4",
         )
+
+
+@pytest.mark.parametrize(("wiki_stage", "folders"), [
+    ("מחזור 20", ("מחזור 20",)),
+    ("גמר", ("גמר",)),
+    ("סיבוב ח'", ("סיבוב ח",)),
+    ("שלב הבתים - מחזור 3", ("מחזור 3",)),
+    ("רבע גמר - משחק 1", ("רבע גמר", "משחק 1")),
+    ("משחק דירוג 5/6", ("משחק דירוג 5-6",)),
+])
+def test_stage_folders_match_the_archive(wiki_stage, folders):
+    assert stage_folders(wiki_stage) == folders
+
+
+def test_cup_round_folder_drops_the_geresh():
+    folder = backup_folder(season="2008-09", competition="גביע המדינה", stage="סיבוב ט'", video_type=HIGHLIGHTS)
+    assert folder == SEASONS / "עונת 2008-09" / "גביע המדינה" / "סיבוב ט" / "תקציר"
+
+
+def test_two_legged_tie_gets_a_leg_subfolder():
+    folder = backup_folder(season="2021-22", competition="גביע המדינה", stage="רבע גמר - משחק 1", video_type=FULL_MATCH)
+    assert folder == SEASONS / "עונת 2021-22" / "גביע המדינה" / "רבע גמר" / "משחק 1" / "משחק מלא"
+
+
+def test_copy_to_drive_removes_the_partial_file_when_the_copy_fails(tmp_path, monkeypatch):
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"video bytes")
+    dest = tmp_path / "drive" / "game.mp4"
+
+    def broken_copy(source, target):
+        Path(target).write_bytes(b"half")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("maccabipediabot.maintenance.videos.drive_backup.shutil.copyfile", broken_copy)
+    with pytest.raises(KeyboardInterrupt):
+        copy_to_drive(src, dest)
+    assert not dest.exists()
+    assert not dest.with_name("game.mp4.partial").exists()
 
 
 def test_league_folder_keeps_its_old_name():

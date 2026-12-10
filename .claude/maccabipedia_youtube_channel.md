@@ -6,30 +6,13 @@ This doc captures the conventions that aren't obvious from the code: title forma
 
 ## Upload-video workflow
 
-One tool does both a new upload and a restore: `upload_game_video`. It backs the file up to the Drive, uploads it, adds it to the season playlist, and sets the video field on the game page.
+One tool does both a new upload and a restore: `uv run python -m maccabipediabot.maintenance.videos.upload_game_video`. In this order, it backs the file up to the Drive, uploads it, adds it to the season playlist, and sets the video field on the game page. The steps and the approvals around it are in the `upload-game-video` skill; this section is the reference.
 
-1. **Auth**, once (the OAuth app is published, so the token does not expire weekly):
-   ```
-   uv run python -m maccabipediabot.maintenance.videos.youtube.auth
-   ```
-   Open the printed URL, sign in with the Gmail that **manages the MaccabiPedia brand**, then pick **MaccabiPedia** on the next screen. Any other account is rejected by the token verifier, including a MaccabiPedia Gmail that is not the brand manager.
-
-2. **Dry-run first**: prints the Drive path, title, playlist and wiki field without copying, uploading or editing:
-   ```
-   uv run python -m maccabipediabot.maintenance.videos.upload_game_video \
-     --file "<video>.mp4" \
-     --wiki-page "משחק:DD-MM-YYYY …" \
-     --video-type full-match|highlights \
-     --drive-root "$MACCABIPEDIA_GOOGLE_DRIVE_ROOT" \
-     --dry-run
-   ```
-   `--drive-root` is the local mount of the shared Drive (the folder holding `מכביפדיה_ראשי`); it defaults to `$MACCABIPEDIA_GOOGLE_DRIVE_ROOT`.
-
-3. **Real run**: drop `--dry-run`. Order: Drive backup → YouTube upload → playlist → wiki field.
+`--drive-root` is the local mount of the shared Drive (the folder holding `מכביפדיה_ראשי`); it defaults to `$MACCABIPEDIA_GOOGLE_DRIVE_ROOT`. `--dry-run` prints the Drive path, title, playlist and wiki field and changes nothing.
 
 Options:
 - `--slot 2` fills `משחק מלא2` / `תקציר וידאו2` when the first field already holds another video. The tool refuses a filled field and never overwrites a link.
-- `--drive-dir <folder>` backs up into that folder instead of the conventional one. It is needed for competitions with no folder rule (European games, friendlies); the file name still follows the convention.
+- `--drive-dir <folder>` backs up into that folder instead of the conventional one; it must be an absolute path inside the Drive video tree. It is needed for competitions with no folder rule (European games); the file name still follows the convention. A game with an empty `שלב במפעל` (most friendlies) is refused, because the title needs the stage.
 - A file that already lives in the Drive video tree (a restore) is not copied again.
 
 All game metadata (season, competition, stage, opponent, scores) is read from the wiki page; the home side comes from the page title. The local file is kept after the backup. Scope: football only.

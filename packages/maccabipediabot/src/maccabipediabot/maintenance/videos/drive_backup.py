@@ -49,11 +49,31 @@ def maccabi_is_home(page_title: str) -> bool:
 
 
 def _safe(part: str) -> str:
-    """Windows names cannot hold `"`; the archive writes it as `''` (e.g. `ת''א`)."""
-    part = part.replace('"', "''")
+    """Windows names cannot hold `"`; the archive writes it as `''` (e.g. `ת''א`).
+
+    A `/` (`משחק דירוג 5/6`) becomes `-`; any other forbidden character is refused.
+    """
+    part = part.replace('"', "''").replace("/", "-")
     if _FORBIDDEN_IN_NAME.search(part):
         raise ValueError(f"{part!r} holds a character a Drive file name cannot have")
     return part
+
+
+_TOTO_GROUP_PREFIX = "שלב הבתים - "
+_LEG = re.compile(r"^(?P<round>.+?) - (?P<leg>משחק \d+)$")
+
+
+def stage_folders(stage: str) -> tuple[str, ...]:
+    """The wiki's stage as the archive's folders.
+
+    - A cup round keeps no geresh: wiki `סיבוב ח'` is folder `סיבוב ח`.
+    - The Toto Cup group stage drops its prefix: `שלב הבתים - מחזור 3` is `מחזור 3`.
+    - A two-legged tie gets a leg subfolder: `רבע גמר - משחק 1` is `רבע גמר/משחק 1`.
+    """
+    stage = stage.removeprefix(_TOTO_GROUP_PREFIX)
+    leg = _LEG.match(stage)
+    parts = (leg["round"], leg["leg"]) if leg else (stage,)
+    return tuple(_safe(part.rstrip("'׳")) for part in parts)
 
 
 def backup_folder(*, season: str, competition: str, stage: str, video_type: VideoType) -> Path:
@@ -64,7 +84,9 @@ def backup_folder(*, season: str, competition: str, stage: str, video_type: Vide
             f"No Drive folder rule for competition {competition!r}. "
             f"Pass --drive-dir with the folder to back it up to."
         )
-    return FOOTBALL_SEASONS_DIR / f"עונת {season}" / folder / _safe(stage) / TYPE_FOLDERS[video_type]
+    return FOOTBALL_SEASONS_DIR.joinpath(
+        f"עונת {season}", folder, *stage_folders(stage), TYPE_FOLDERS[video_type]
+    )
 
 
 def backup_file_name(
@@ -108,9 +130,13 @@ def copy_to_drive(src: Path, dest: Path) -> bool:
         raise FileExistsError(f"A different file is already at {dest}; not overwriting it")
     dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_name(dest.name + ".partial")
-    shutil.copyfile(src, partial)
-    if partial.stat().st_size != src.stat().st_size:
-        partial.unlink()
-        raise OSError(f"Copy to {dest} came out the wrong size; removed it")
-    partial.rename(dest)
+    try:
+        shutil.copyfile(src, partial)
+        if partial.stat().st_size != src.stat().st_size:
+            raise OSError(f"Copy to {dest} came out the wrong size; removed it")
+        partial.rename(dest)
+    except BaseException:
+        # Ctrl-C included: a half-written file must not sit on the shared Drive.
+        partial.unlink(missing_ok=True)
+        raise
     return True
