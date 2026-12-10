@@ -67,7 +67,7 @@ def rewrite_page(site: pw.Site, title: str, old_titles: set[str], new_title: str
     save_checked(site, title, text, new_text, summary=summary, dry_run=dry_run)
     if dry_run:
         return True
-    fresh = pw.Page(site, title).get(force=True)
+    fresh = pw.Page(site, title).get(force=True, get_redirect=True)  # the page may be a redirect to the old title
     if rewrite_references(fresh, old_titles, new_title, keep_links=keep_links)[1]:
         raise RuntimeError(f"Saved {title} but it still names an old title of {new_title}; stopping")
     return True
