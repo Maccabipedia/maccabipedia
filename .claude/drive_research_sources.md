@@ -1,11 +1,32 @@
 # Research Sources on the Shared Google Drive
 
-Everything on the MaccabiPedia shared Drive that can answer a research question, apart from
-the newspaper scans, which have their own file (`.claude/newspaper_archives.md`). All paths
-are relative to the Drive folder `מכביפדיה_ראשי/`. Reach them through your local Drive sync.
+The research folders on the MaccabiPedia shared Drive: books, archives, interviews,
+programmes, memorabilia and early tables. The newspaper scans have their own file
+(`.claude/newspaper_archives.md`). All paths are relative to the Drive folder
+`מכביפדיה_ראשי/`. Reach them through your local Drive sync.
 
 Each entry below was checked by opening sample files, not by reading folder names. Before
 you trust any of it, run the tips at the top of `.claude/maccabipedia_research_sources.md`.
+
+**Not covered here yet, but worth a look:**
+- **Press clippings already picked out for Maccabi.** The folder `כתבות מסוננות של …` holds
+  one folder per season, 1906 to the 2020s, with `.txt` notes saying which date range was
+  scanned. For a game hunt, start here.
+- **The per-sport folders:**
+  - `כדורסל/`: press per game, results, team photos, posters, tickets, programmes.
+  - `כדורעף/`: `משחקים מהעיתונות` (see the newspaper doc), scans, the players sheet.
+  - `כדוריד/`: a players CSV.
+- **Also:** `תמונות/`, `הנצחה/`, `וידאו/`, and `אחר/סריקות קלסרים מהאגודה`.
+
+**Books, compiled lists and our own writing are secondary sources.** Use them for leads: a
+date, an opponent, a score. Round names and any field you are unsure of come from the press
+of the time (`.claude/adding_a_game.md` §3b). For league tables, the rule on which source
+wins is in `.claude/season_page_tables.md`.
+
+**Uploading and quoting.** Do not upload a scan from any of these folders to the wiki
+until a maintainer has confirmed its rights, except where a row below says it is free. Never
+quote a forum username or post on the wiki, in a PR or in a summary: those are private
+people.
 
 ## Searching it: what works on which format
 
@@ -36,7 +57,7 @@ text layer is listed below.
 | `מועדון האלופים - אלבום הניצחון` | football season review, 1966–68 | jpg | no |
 | `חוברת מכבי תל אביב אלוף אסיה 1969` (+ a `.rar` of the same) | the 1969 Asian club title, football | jpg | no |
 | `הדאבל - סיפור הזכייה 1976 77` | the 1976/77 football double | jpg | no |
-| `תכניה לקראת עונת 1988-89` | club pre-season magazine, football | jpg | no |
+| `תכניה לקראת עונת 1988-89` | club pre-season magazine, all departments (football and basketball) | jpg | no |
 | `אירופה של מכבי תל אביב` | the 1977 European basketball title | jpg | no |
 | `החולצה מספר תשע - שייע גלזר`, `הקפטן של הכדורגל הישראלי - אלי פוקס` | biographies of two football players | jpg | no |
 | `חיי סביב הכדור - ג'רי בית הלוי` | football player and coach memoir | PDF (phone scan) | no |
