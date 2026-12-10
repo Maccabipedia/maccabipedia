@@ -158,8 +158,11 @@ def _move(site: pw.Site, move: Move, status: str, dry_run: bool) -> None:
 
 def _aliases(site: pw.Site, move: Move) -> set[str]:
     """Titles that redirect to the old one (spaced ``משחק: X`` and spelling redirects).
-    Media can be tagged with them and pages can link them, so they are old names too."""
-    return {p.title() for p in pw.Page(site, move.old).redirects()} - {move.new}
+    Media can be tagged with them and pages can link them, so they are old names too.
+    Redirects to the new title count as well: on a rerun after a crash, a redirect this
+    script already retargeted points at the new title, and pages linking it may be left."""
+    pages = [pw.Page(site, move.old), pw.Page(site, move.new)]
+    return {r.title() for page in pages if page.exists() for r in page.redirects()} - {move.new}
 
 
 def _linkers(site: pw.Site, names: set[str]) -> set[str]:

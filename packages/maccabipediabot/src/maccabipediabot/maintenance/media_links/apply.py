@@ -34,7 +34,7 @@ def retag_page(site: pw.Site, title: str, old_title: str, new_title: str, *, sum
     page.text = new_text
     page.save(summary=summary, minor=True, bot=True)
     time.sleep(SAVE_PAUSE_SECONDS)
-    fresh = pw.Page(site, title).get(force=True)
+    fresh = pw.Page(site, title).get(force=True, get_redirect=True)
     # What must be gone: tags still naming the old title, or (when only the spelling
     # was fixed) still written the broken way.
     left = [t for t in find_game_tags(fresh) if t.title == old_title and (old_title != new_title or t.malformed)]
