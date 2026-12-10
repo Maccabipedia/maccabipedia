@@ -8,10 +8,35 @@ programmes, memorabilia and early tables. The newspaper scans have their own fil
 Each entry below was checked by opening sample files, not by reading folder names. Before
 you trust any of it, run the tips at the top of `.claude/maccabipedia_research_sources.md`.
 
+**Press clippings already picked out for Maccabi (`כתבות מסוננות של …/`).** For a football
+game hunt, start here. The folder holds only some seasons, 1906 to the 2020s, so
+`ls` it first, and a season that is missing was simply never worked on.
+- **How it is laid out:**
+  - Games: `<season>/<competition>/<stage - opponent (ב/ח/נ) - DD.MM.YYYY>/`. Friendlies
+    leave out the stage: `משחקי ידידות/<opponent (ב/ח/נ)> - DD.MM.YYYY/`; a tour sits one level deeper (`משחקי ידידות/המסע לטורקיה/`).
+  - `כתבות מסביב/` holds articles that belong to no single game.
+- **Inside a game folder:**
+  - One subfolder per article, `<paper> DD.MM.YYYY/`, holding the clip as `.png` pages
+    plus `כתבה.pdf`.
+  - Most article folders also have a `קישור.txt` with a JPress link. The links point to
+    HaBoker, Haaretz, Al HaMishmar, Davar, Herut and Maariv.
+  - **`חדש.txt` is not a source.** It is a drafted wiki page, mostly
+    `{{קטלוג משחקים}}` or `{{עונה}}` wikitext, that someone wrote from the clips.
+- **Notes at the top:** the `.txt` files there record which newspaper date ranges were
+  already scanned.
+- **List a whole season folder before you say a game is missing.** Use plain `ls` per
+  competition, never `find | head`, which cuts the list short. Match by opponent, not by
+  date: the folder date is the day the game was played, and that can differ from the date
+  in your lead.
+  - Example: a lead said 19.10.1951 for the American All-Stars friendly. Its folder is
+    `1951-52/משחקי ידידות/אולסטאר ארהב (ב) - 20.10.1951/`, because Davar of 21.10 says
+    the game was played the day before.
+  - A game with no folder was never clipped. That proves nothing: search the papers
+    themselves.
+- **Look-back articles sit with the game they recall.** `1936/.../המסע לאמריקה/כתבות מסביב/`
+  holds 1956 pieces looking back on the 1936 tour. The date on a clip is not the game date.
+
 **Not covered here yet, but worth a look:**
-- **Press clippings already picked out for Maccabi.** The folder `כתבות מסוננות של …` holds
-  one folder per season, 1906 to the 2020s, with `.txt` notes saying which date range was
-  scanned. For a game hunt, start here.
 - **The per-sport folders:**
   - `כדורסל/`: press per game, results, team photos, posters, tickets, programmes.
   - `כדורעף/`: `משחקים מהעיתונות` (see the newspaper doc), scans, the players sheet.
@@ -34,6 +59,16 @@ people.
   name each file by date, game or subject. Then read the images by eye. When you need to
   search a whole folder for a term, OCR it the way the newspaper doc does (`tesseract
   <img> - -l heb`, `OMP_THREAD_LIMIT=1`), and read every hit on the image itself.
+  - **OCR works well on the printed books:** a folder of a few dozen pages takes minutes,
+    with one process per book side by side, and result lists come out almost clean.
+  - **Some book scans are two-page spreads.** On those the OCR cuts the columns in half,
+    so a hit there means: open the image and read it.
+- **File names spell things more than one way.**
+  - `"` is dropped (`ארהב 1936`, never `ארה"ב`).
+  - `'` is sometimes kept and sometimes dropped (`צ'לסי 2015.jpg` in one folder, `צלסי חוץ 15-16` in another).
+  - So grep with the mark optional: `ארה"?ב`, `צ'?לסי`.
+- **Grepping captions for a year:** grep only the text after the `do<NNNNNN>` id. Otherwise
+  `51` also matches ids like `do000751`.
 - **PDFs:** run `pdftotext -l 5 <pdf> -` before anything else. Empty output means an
   image-only scan. Text that comes out as Latin junk (`Yrlti'glrt Ul]`) means the OCR ran
   without Hebrew, so treat that file as image-only too.
@@ -50,10 +85,10 @@ text layer is listed below.
 
 | Book (folder or file) | Covers | Form | Text |
 |---|---|---|---|
-| `50 שנה אלופים` | the club's first 50 years, 1906 to the 1950s, football first | jpg pages | no |
+| `50 שנה אלופים` | the club's first 50 years, 1906 to the 1950s, football first. Pages 10–12 (chapter `בהופעות על-פני כדור העולם`) list the 1936 US and 1939 Australia tour results with scorers; the 1936 games in France on the way to the US are missing | jpg pages | no (OCR works) |
 | `אלבום היובל למכבי יפו תל-אביב` | jubilee album, printed 1957 | jpg | no |
 | `מאה שנים ראשונות` | club centenary book, 1906–2006, football | jpg | no |
-| `מכבי תל אביב - אלופים!` (with the author's name) | club history, football | jpg (`מקור`/`ערוך`) | no |
+| `מכבי תל אביב - אלופים!` (with the author's name) | club history, football; carries the same tour-results lists as `50 שנה אלופים` | jpg (`מקור`/`ערוך`) | no |
 | `מועדון האלופים - אלבום הניצחון` | football season review, 1966–68 | jpg | no |
 | `חוברת מכבי תל אביב אלוף אסיה 1969` (+ a `.rar` of the same) | the 1969 Asian club title, football | jpg | no |
 | `הדאבל - סיפור הזכייה 1976 77` | the 1976/77 football double | jpg | no |
@@ -77,7 +112,7 @@ gap: `מ.{0,3}דט`.
 | Folder | What it is | Years / sports | Form | Text | How to search |
 |---|---|---|---|---|---|
 | `ארכיון_ההתאחדות/תמונות` | the Israel Football Association photo archive: every club and the national team, not only Maccabi | all eras, football | `do<NNNNNN>.jpg`, no caption, no metadata | no | by eye only; nothing in the file says who is in a photo |
-| `ארכיון_ההתאחדות/תמונות מסוננות` | the Maccabi photos picked out of it, plus three themed subfolders (a cup final against Maccabi Haifa, Maccabi players in the 1975/76 youth national team, a former coach's collection) | 1920s–1990s, football | `do<NNNNNN> <Hebrew caption>.jpg` | caption in the file name | `ls \| grep` the caption; start here |
+| `ארכיון_ההתאחדות/תמונות מסוננות` | the Maccabi photos picked out of it (a full set from the 1936 US tour, grep `ארהב 1936`), plus three themed subfolders (a cup final against Maccabi Haifa, Maccabi players in the 1975/76 youth national team, a former coach's collection) | 1920s–1990s, football | `do<NNNNNN> <Hebrew caption>.jpg` | caption in the file name | `ls \| grep` the caption; start here |
 | `ארכיון_ההתאחדות/פוסטרים` | national-team match posters | 1990s–2000s, football | jpg | no | by eye |
 | `מגזין פנדל/` | Pendel, the youth sports magazine, issue by issue (`<NNN>.pdf` = issue number, in folders of 20; issue 210 is dated 1.11.1980, issue 100 is from 1976) | 1970s–1980, football + basketball | PDF, whole issue | junk (OCR without Hebrew) | render pages and read or OCR them; the issue number dates it roughly. Many issue numbers are missing |
 | `פורומים/השחקן ה-12/` | full dump of the 12p fan forum, 2004 onward: two SQLite DBs + raw HTML `.7z` | 2004 to the dump date (in the README), all sports | SQLite | yes | `sqlite3` queries; schema and examples in the `README.md` next to the DB |
@@ -90,7 +125,7 @@ gap: `מ.{0,3}דט`.
 |---|---|---|---|---|---|
 | `ראיונות/` | recorded interviews with former players and players' families, each with a typed transcript | 1960s–2000s memories, football | `.aac` audio + `.gdoc` transcript (the local file is only a link) | transcript yes | read the transcript through the Drive connector. Its key marks the interviewer's questions in bold and editor notes underlined. A player's memory is a lead, not proof |
 | `תוכניות/<season>/<sport>/<competition>/<opponent (ב/ח) date>/` | match-day programmes, scanned page by page, with `מקור`/`ערוך` | 1995/96–2015/16 and 2022/23; mostly basketball (Euroleague), football 2010–14, volleyball 2009–12 and 2022/23 | jpg | no | browse by season and game folder. A personal subfolder holds a few older programmes (a 1978 game, Bnei Yehuda 2008–11, Chelsea away 2015) |
-| `אוספים/` | memorabilia photographed or scanned: `כרזות משחק` (match posters, football 1927–2006 with the date in the file name, basketball unnamed), `מדים` (kits per season and sport, cut-outs named `מדים_עונת_<season>_...`), `צעיפים` (scarves), `דגלוני משחק` (pennants), `מטבעות`, `קלפים ומדבקות`, `תוכניות` (Derby County 1966, Hajduk Split 2016, more), `תפאורות` and `ארגונים` (tifos and fan-group photos: Ultras, 12p, Fanatics, Sub11, mid-2000s on) | 1927–today, all sports | jpg/png, some raw `.cr2` and `.psd` | no | file names carry date, season or opponent for posters, kits and tifos; the fan-group folders are numbered photos, so browse by eye |
+| `אוספים/` | memorabilia photographed or scanned: `כרזות משחק` (match posters, football 1927–2006, named `כרזת משחק DD ב<month> YYYY.jpg`, so grep the year (a few names have typos, so `ls` the folder when a year finds nothing); basketball unnamed), `מדים` (kits per season and sport, cut-outs named `מדים_עונת_<season>_...`), `צעיפים` (scarves), `דגלוני משחק` (pennants), `מטבעות`, `קלפים ומדבקות`, `תוכניות` (Derby County 1966, Hajduk Split 2016, more), `תפאורות` and `ארגונים` (tifos and fan-group photos: Ultras, 12p, Fanatics, Sub11, mid-2000s on) | 1927–today, all sports | jpg/png, some raw `.cr2` and `.psd` | no | file names carry date, season or opponent for posters, kits and tifos; the fan-group folders are numbered photos, so browse by eye |
 | `היסטורי/טבלאות ליגה ישנות/` | early league tables and results: 1930–31, 1932/33–1940 (PDF), and `רשימת משחקים 2.xlsx`, a game-by-game list of Eretz Israel football 1920–1929 (date, competition, home, away, ground, referee, score, notes, source; one sheet per season, plus the 1929 Wandering Cup) | 1920–1940, football | PDF + xlsx | yes | `pdftotext`, or open the xlsx (`uv run --with openpyxl`) |
 | `היסטורי/קבוצות נוער מרכזיות במכבי תל.gdoc` | notes on the club's main youth teams | football | gdoc | yes | Drive connector |
 | `פנזין/` | MaccabiPedia's own printed fanzine "לספר אני הגעתי": each issue's final PDF at the top, drafts, edited texts, images and an English version in `גיליון N/` | 2022 on, all sports | PDF (no text) + gdoc texts | gdoc yes | the gdoc texts in each issue's folders hold the articles and interview transcripts. The press clips in `גיליון 1/תמונות` are copies of papers from the archive |
