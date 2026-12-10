@@ -1,6 +1,6 @@
 ---
 name: upload-game-video
-description: Use whenever a football game video file goes up on the MaccabiPedia YouTube channel and onto its game page, either a new find (an archive copy, a recording someone sent) or a re-host of a deleted video from the Drive backup, including the Drive backup of that file. Football only; basketball videos are linked from club and EuroLeague channels (.claude/basketball_videos.md). Nothing is uploaded before the maintainer has approved the dry run.
+description: Use whenever a game video file (football, basketball or volleyball) goes up on the MaccabiPedia YouTube channel and onto its game page, either a new find (an archive copy, a recording someone sent) or a re-host of a deleted video from the Drive backup, including the Drive backup of that file. Not for linking a video that already lives on another channel (club or EuroLeague channels, .claude/basketball_videos.md). Nothing is uploaded before the maintainer has approved the dry run.
 ---
 
 # Upload a game video
@@ -38,8 +38,8 @@ nothing. What it refuses, and what to do:
 | Refusal | Do |
 |---|---|
 | field already set | another video of that type is linked: `--slot 2`, or ask the maintainer whether the old one is broken |
-| no Drive folder rule | European games: find the existing folder in the archive and pass its absolute path as `--drive-dir` (it must be inside the Drive video tree) |
-| required field `שלב במפעל` is empty | most friendlies and some old league games have no stage; the title needs one, so the tool cannot take them yet. Report it to the maintainer |
+| no Drive folder rule | football only (European games): find the existing folder in the archive and pass its absolute path as `--drive-dir` (it must be inside the Drive video tree) |
+| required field `שלב במפעל` is empty | most football friendlies and some old league games have no stage; the title needs one, so the tool cannot take them yet. Report it to the maintainer |
 | `--drive-root` is required / no `מכביפדיה_ראשי` folder under the Drive root | pass the local mount of the shared Drive, the folder that holds `מכביפדיה_ראשי` |
 | cannot read the teams / neither side is Maccabi | the page title is off. Stop and report it to the maintainer; moving a game page is a separate change |
 

@@ -10,6 +10,7 @@ from maccabipediabot.maintenance.videos.drive_backup import (
     maccabi_is_home,
     stage_folders,
 )
+from maccabipediabot.maintenance.videos.sport_templates import BASKETBALL, FOOTBALL, VOLLEYBALL
 from maccabipediabot.maintenance.videos.youtube.title import FULL_MATCH, HIGHLIGHTS
 
 SEASONS = Path("מכביפדיה_ראשי", "וידאו", "כדורגל", "עונות")
@@ -85,12 +86,12 @@ def test_stage_folders_match_the_archive(wiki_stage, folders):
 
 
 def test_cup_round_folder_drops_the_geresh():
-    folder = backup_folder(season="2008-09", competition="גביע המדינה", stage="סיבוב ט'", video_type=HIGHLIGHTS)
+    folder = backup_folder(sport=FOOTBALL, season="2008-09", competition="גביע המדינה", stage="סיבוב ט'", video_type=HIGHLIGHTS)
     assert folder == SEASONS / "עונת 2008-09" / "גביע המדינה" / "סיבוב ט" / "תקציר"
 
 
 def test_two_legged_tie_gets_a_leg_subfolder():
-    folder = backup_folder(season="2021-22", competition="גביע המדינה", stage="רבע גמר - משחק 1", video_type=FULL_MATCH)
+    folder = backup_folder(sport=FOOTBALL, season="2021-22", competition="גביע המדינה", stage="רבע גמר - משחק 1", video_type=FULL_MATCH)
     assert folder == SEASONS / "עונת 2021-22" / "גביע המדינה" / "רבע גמר" / "משחק 1" / "משחק מלא"
 
 
@@ -111,18 +112,18 @@ def test_copy_to_drive_removes_the_partial_file_when_the_copy_fails(tmp_path, mo
 
 
 def test_league_folder_keeps_its_old_name():
-    folder = backup_folder(season="2003-04", competition="ליגת העל", stage="מחזור 20", video_type=FULL_MATCH)
+    folder = backup_folder(sport=FOOTBALL, season="2003-04", competition="ליגת העל", stage="מחזור 20", video_type=FULL_MATCH)
     assert folder == SEASONS / "עונת 2003-04" / "ליגה לאומית" / "מחזור 20" / "משחק מלא"
 
 
 def test_cup_folder():
-    folder = backup_folder(season="1969-70", competition="גביע המדינה", stage="גמר", video_type=HIGHLIGHTS)
+    folder = backup_folder(sport=FOOTBALL, season="1969-70", competition="גביע המדינה", stage="גמר", video_type=HIGHLIGHTS)
     assert folder == SEASONS / "עונת 1969-70" / "גביע המדינה" / "גמר" / "תקציר"
 
 
 def test_european_competition_has_no_folder_rule():
     with pytest.raises(ValueError, match="--drive-dir"):
-        backup_folder(season="2018-19", competition="הליגה האירופית", stage="סיבוב שלישי", video_type=FULL_MATCH)
+        backup_folder(sport=FOOTBALL, season="2018-19", competition="הליגה האירופית", stage="סיבוב שלישי", video_type=FULL_MATCH)
 
 
 def test_is_inside_video_backup(tmp_path):
@@ -157,3 +158,22 @@ def test_copy_to_drive_refuses_to_overwrite_a_different_file(tmp_path):
     with pytest.raises(FileExistsError):
         copy_to_drive(src, dest)
     assert dest.read_bytes() == b"other bytes"
+
+
+def test_basketball_mirrors_the_football_tree_with_the_wiki_competition():
+    folder = backup_folder(sport=BASKETBALL, season="2000-01", competition="סופרוליג",
+                           stage="שלב ראשון - מחזור 12", video_type=FULL_MATCH)
+    assert folder == Path("מכביפדיה_ראשי", "וידאו", "כדורסל", "עונות", "עונת 2000-01", "סופרוליג",
+                          "שלב ראשון - מחזור 12", "משחק מלא")
+
+
+def test_volleyball_folder():
+    folder = backup_folder(sport=VOLLEYBALL, season="2010-11", competition="ליגת העל",
+                           stage="מחזור 17", video_type=HIGHLIGHTS)
+    assert folder == Path("מכביפדיה_ראשי", "וידאו", "כדורעף", "עונות", "עונת 2010-11", "ליגת העל",
+                          "מחזור 17", "תקציר")
+
+
+def test_maccabi_is_home_reads_basketball_and_volleyball_titles():
+    assert maccabi_is_home("כדורסל:01-02-2001 מכבי תל אביב נגד אוסטנדה - סופרוליג")
+    assert not maccabi_is_home("כדורעף:01-02-2011 הפועל מטה אשר נגד מכבי תל אביב - ליגת העל")

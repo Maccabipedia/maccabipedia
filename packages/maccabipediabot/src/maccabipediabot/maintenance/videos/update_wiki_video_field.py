@@ -1,7 +1,7 @@
-"""Set a video-link parameter on a football or basketball game page.
+"""Set a video-link parameter on a football, basketball or volleyball game page.
 
 Which template and which parameters are valid comes from SPORT_TEMPLATES, so the same
-writer serves both sports. A parameter that already holds a link is never overwritten:
+writer serves every sport. A parameter that already holds a link is never overwritten:
 the caller has to notice and decide.
 """
 import argparse

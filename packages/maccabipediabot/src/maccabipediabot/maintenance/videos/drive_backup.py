@@ -1,10 +1,14 @@
-"""Where a football game video is backed up on the MaccabiPedia Google Drive, and the copy.
+"""Where a game video is backed up on the MaccabiPedia Google Drive, and the copy.
 
-The layout and the file name follow what the archive already holds
+Football follows what the archive already holds
 (`.claude/maccabipedia_youtube_channel.md`, "Google Drive Video Backup Structure"):
 
     מכביפדיה_ראשי/וידאו/כדורגל/עונות/עונת 1993-94/גביע המדינה/גמר/משחק מלא/
         עונת 1993-94 גביע המדינה גמר מכבי תל אביב 0-2 הפועל תל אביב משחק מלא.mp4
+
+Basketball and volleyball mirror it under `וידאו/כדורסל/עונות/` and `וידאו/כדורעף/עונות/`,
+with the wiki's competition name as the folder. Their older files, outside that tree,
+stay where they are.
 
 The home team comes first, as in the game page title. The score digits are written
 away-first (`0-2` for a 2-0 home win), the same reversal the YouTube titles use.
@@ -14,17 +18,18 @@ import re
 import shutil
 from pathlib import Path
 
+from maccabipediabot.maintenance.videos.sport_templates import FOOTBALL, SportTemplate
 from maccabipediabot.maintenance.videos.youtube.title import FULL_MATCH, HIGHLIGHTS, VideoType
 
 DRIVE_ROOT_ENV = "MACCABIPEDIA_GOOGLE_DRIVE_ROOT"
 VIDEO_DIR = Path("מכביפדיה_ראשי", "וידאו")
-FOOTBALL_SEASONS_DIR = VIDEO_DIR / "כדורגל" / "עונות"
 MACCABI = "מכבי תל אביב"
 
-# Wiki competition name -> its folder. The league folder kept its old name after the
-# top division became ליגת העל in 1999. European competitions use English folders with a
-# different depth, so they are not mapped: the operator places those by hand.
-COMPETITION_FOLDERS = {
+# Football: wiki competition name -> its folder. The league folder kept its old name
+# after the top division became ליגת העל in 1999. European competitions use English
+# folders with a different depth, so they are not mapped: the operator places those by
+# hand. The other sports have no older tree to match and use the wiki name as is.
+FOOTBALL_COMPETITION_FOLDERS = {
     "ליגת העל": "ליגה לאומית",
     "ליגה לאומית": "ליגה לאומית",
     "גביע המדינה": "גביע המדינה",
@@ -32,7 +37,7 @@ COMPETITION_FOLDERS = {
 }
 TYPE_FOLDERS: dict[VideoType, str] = {FULL_MATCH: "משחק מלא", HIGHLIGHTS: "תקציר"}
 
-_TITLE_TEAMS = re.compile(r"^משחק:\d{2}-\d{2}-\d{4} (?P<home>.+?) נגד (?P<away>.+?) - .+$")
+_TITLE_TEAMS = re.compile(r"^[^:]+:\d{2}-\d{2}-\d{4} (?P<home>.+?) נגד (?P<away>.+?) - .+$")
 _FORBIDDEN_IN_NAME = re.compile(r'[\\/:*?<>|]')
 
 
@@ -76,15 +81,24 @@ def stage_folders(stage: str) -> tuple[str, ...]:
     return tuple(_safe(part.rstrip("'׳")) for part in parts)
 
 
-def backup_folder(*, season: str, competition: str, stage: str, video_type: VideoType) -> Path:
+def seasons_dir(sport: SportTemplate) -> Path:
+    return VIDEO_DIR / sport.hebrew_name / "עונות"
+
+
+def backup_folder(
+    *, sport: SportTemplate, season: str, competition: str, stage: str, video_type: VideoType,
+) -> Path:
     """The backup folder under the Drive root. `season` is in dash form (`1969-70`)."""
-    folder = COMPETITION_FOLDERS.get(competition)
-    if folder is None:
-        raise ValueError(
-            f"No Drive folder rule for competition {competition!r}. "
-            f"Pass --drive-dir with the folder to back it up to."
-        )
-    return FOOTBALL_SEASONS_DIR.joinpath(
+    if sport is FOOTBALL:
+        folder = FOOTBALL_COMPETITION_FOLDERS.get(competition)
+        if folder is None:
+            raise ValueError(
+                f"No Drive folder rule for competition {competition!r}. "
+                f"Pass --drive-dir with the folder to back it up to."
+            )
+    else:
+        folder = _safe(competition)
+    return seasons_dir(sport).joinpath(
         f"עונת {season}", folder, *stage_folders(stage), TYPE_FOLDERS[video_type]
     )
 

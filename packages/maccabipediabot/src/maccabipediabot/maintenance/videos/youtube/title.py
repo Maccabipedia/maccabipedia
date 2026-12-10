@@ -16,6 +16,10 @@ Example:
         video_type=HIGHLIGHTS,
     )
     → 'עונת 2008-09 גביע המדינה סיבוב ט מכבי תל אביב - הפועל תל אביב (2-0) תקציר'
+
+Basketball and volleyball add the sport after the season (`עונת 2000-01 כדורסל …`) and
+get their own season playlists (`מכביפדיה כדורסל | עונת 2000/01`). Football keeps the
+original form, with no sport word, so its existing titles and playlists stay as they are.
 """
 from typing import Literal
 
@@ -35,15 +39,19 @@ def format_video_title(
     opponent: str,
     opponent_score: int,
     video_type: VideoType,
+    sport_label: str = "",
 ) -> str:
+    """`sport_label` is empty for football, `כדורסל` / `כדורעף` for the other sports."""
     score_in_storage = f"({opponent_score}-{maccabi_score})"
+    sport = f"{sport_label} " if sport_label else ""
     return (
-        f"עונת {season} {competition} {round_name} "
+        f"עונת {season} {sport}{competition} {round_name} "
         f"{MACCABI_TEAM} - {opponent} {score_in_storage} {video_type}"
     )
 
 
-def season_playlist_title(season: str) -> str:
-    """`2008-09` → `מכביפדיה | עונת 2008/09`."""
+def season_playlist_title(season: str, sport_label: str = "") -> str:
+    """`2008-09` → `מכביפדיה | עונת 2008/09`; with `כדורסל` → `מכביפדיה כדורסל | עונת 2008/09`."""
     start, end = season.split("-")
-    return f"מכביפדיה | עונת {start}/{end}"
+    sport = f" {sport_label}" if sport_label else ""
+    return f"מכביפדיה{sport} | עונת {start}/{end}"

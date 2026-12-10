@@ -1,4 +1,4 @@
-"""Put one football game video on MaccabiPedia, end to end:
+"""Put one game video (football, basketball or volleyball) on MaccabiPedia, end to end:
 
   1. Back the file up to the MaccabiPedia Google Drive, under the archive's folder and
      file-name convention (`drive_backup.py`). Skipped when the file already lives in the
@@ -19,8 +19,8 @@ If upload succeeds but the wiki step fails, the video URL is logged loudly with 
 recovery command. There is no rollback: YouTube uploads cost 1,600 quota units and the
 daily cap is 10,000, so re-uploading on every retry would burn through fast.
 
-Scope: football only. Basketball/volleyball use different wiki templates and Cargo
-tables; a ball-sports variant can reuse the youtube/ helpers if needed.
+Every sport: the page prefix (`משחק:`, `כדורסל:`, `כדורעף:`) picks the template, the
+video fields, the title and playlist form and the Drive tree (`sport_templates.py`).
 """
 import argparse
 import logging
@@ -43,10 +43,13 @@ from maccabipediabot.maintenance.videos.drive_backup import (
     is_inside_video_backup,
     maccabi_is_home,
 )
-from maccabipediabot.maintenance.videos.sport_templates import FOOTBALL
+from maccabipediabot.maintenance.videos.sport_templates import (
+    FOOTBALL,
+    SPORT_TEMPLATES,
+    SportTemplate,
+    sport_for_page,
+)
 from maccabipediabot.maintenance.videos.update_wiki_video_field import set_video_field
-
-TEMPLATE_NAME = FOOTBALL.template_name
 from maccabipediabot.maintenance.videos.youtube.title import (
     FULL_MATCH,
     HIGHLIGHTS,
@@ -58,20 +61,28 @@ from maccabipediabot.maintenance.videos.youtube.upload import upload_and_add_to_
 
 logger = logging.getLogger(__name__)
 
-VIDEO_TYPE_TO_WIKI_FIELD: dict[VideoType, str] = {
-    FULL_MATCH: "משחק מלא",
-    HIGHLIGHTS: "תקציר וידאו",
-}
-
 SLOTS = (1, 2)
 
 
-def wiki_field_for(video_type: VideoType, slot: int) -> str:
-    """`משחק מלא` / `תקציר וידאו`, with a `2` appended for the second slot."""
+def sport_of(wiki_page_title: str) -> SportTemplate:
+    """The sport of a game page, from its prefix."""
+    sport = sport_for_page(wiki_page_title)
+    if sport is None:
+        raise ValueError(f"{wiki_page_title!r} is not a game page of any sport")
+    return SPORT_TEMPLATES[sport]
+
+
+def wiki_field_for(sport: SportTemplate, video_type: VideoType, slot: int) -> str:
+    """The video parameter for this type and slot, e.g. `משחק מלא` or `תקציר וידאו2`."""
     if slot not in SLOTS:
         raise ValueError(f"slot must be one of {SLOTS}, got {slot}")
-    base = VIDEO_TYPE_TO_WIKI_FIELD[video_type]
-    return base if slot == 1 else f"{base}{slot}"
+    params = sport.full_game_params if video_type == FULL_MATCH else sport.highlights_params
+    return params[slot - 1]
+
+
+def sport_label(sport: SportTemplate) -> str:
+    """The word added to titles and playlists: none for football, which keeps its old form."""
+    return "" if sport is FOOTBALL else sport.hebrew_name
 
 
 CLI_VIDEO_TYPE_TO_INTERNAL: dict[str, VideoType] = {
@@ -95,17 +106,22 @@ def wiki_page_url(wiki_page_title: str) -> str:
     return "https://www.maccabipedia.co.il/" + urllib.parse.quote(wiki_page_title.replace(" ", "_"), safe=":")
 
 
-def _game_template(wikitext: str, page_title_hint: str) -> mw.nodes.Template:
+def _game_template(wikitext: str, template_name: str, page_title_hint: str) -> mw.nodes.Template:
     parsed = mw.parse(wikitext)
-    templates = parsed.filter_templates(matches=lambda tmpl: tmpl.name.strip() == TEMPLATE_NAME)
+    templates = parsed.filter_templates(matches=lambda tmpl: tmpl.name.strip() == template_name)
     if not templates:
-        raise LookupError(f"Template '{TEMPLATE_NAME}' not found on {page_title_hint}")
+        raise LookupError(f"Template '{template_name}' not found on {page_title_hint}")
     return templates[0]
 
 
-def parse_game_metadata(wikitext: str, page_title_hint: str = "") -> GameMetadata:
-    """Pure function: extract `GameMetadata` from the page's wikitext."""
-    tmpl = _game_template(wikitext, page_title_hint)
+def parse_game_metadata(
+    wikitext: str, page_title_hint: str = "", template_name: str = FOOTBALL.template_name,
+) -> GameMetadata:
+    """Pure function: extract `GameMetadata` from the page's wikitext.
+
+    The three sports' game templates share these field names.
+    """
+    tmpl = _game_template(wikitext, template_name, page_title_hint)
 
     def required(field: str) -> str:
         if not tmpl.has(field):
@@ -125,14 +141,16 @@ def parse_game_metadata(wikitext: str, page_title_hint: str = "") -> GameMetadat
     )
 
 
-def fetch_game_metadata(site: pw.Site, page_title: str) -> GameMetadata:
+def fetch_game_metadata(site: pw.Site, page_title: str, sport: SportTemplate) -> GameMetadata:
     page = pw.Page(site, page_title)
     if not page.exists():
         raise LookupError(f"Wiki page not found: {page_title}")
-    return parse_game_metadata(page.text, page_title)
+    return parse_game_metadata(page.text, page_title, sport.template_name)
 
 
-def _check_wiki_field_empty(site: pw.Site, wiki_page_title: str, field: str) -> None:
+def _check_wiki_field_empty(
+    site: pw.Site, wiki_page_title: str, sport: SportTemplate, field: str,
+) -> None:
     """Abort if the target wiki field already has a value — we don't want to clobber it.
 
     Race note: a concurrent edit between this check and `set_video_field`'s save can still
@@ -141,7 +159,7 @@ def _check_wiki_field_empty(site: pw.Site, wiki_page_title: str, field: str) -> 
     page = pw.Page(site, wiki_page_title)
     if not page.exists():
         raise LookupError(f"Wiki page not found: {wiki_page_title}")
-    tmpl = _game_template(page.text, wiki_page_title)
+    tmpl = _game_template(page.text, sport.template_name, wiki_page_title)
     existing = str(tmpl.get(field).value).strip() if tmpl.has(field) else ""
     if existing:
         raise ValueError(
@@ -154,6 +172,7 @@ def drive_destination(
     *,
     video_path: Path,
     wiki_page_title: str,
+    sport: SportTemplate,
     metadata: GameMetadata,
     video_type: VideoType,
     drive_root: Path,
@@ -165,6 +184,7 @@ def drive_destination(
     if drive_dir and not is_inside_video_backup(drive_dir, drive_root):
         raise ValueError(f"--drive-dir {drive_dir} is not inside the Drive video tree under {drive_root}")
     folder = drive_dir or drive_root / backup_folder(
+        sport=sport,
         season=metadata.season,
         competition=metadata.competition,
         stage=metadata.stage,
@@ -208,15 +228,17 @@ def upload_game_video(
             f"Pass --drive-root or set {DRIVE_ROOT_ENV}."
         )
 
-    wiki_field = wiki_field_for(video_type, slot)
+    sport = sport_of(wiki_page_title)
+    wiki_field = wiki_field_for(sport, video_type, slot)
     site = get_site()
-    _check_wiki_field_empty(site, wiki_page_title, wiki_field)
+    _check_wiki_field_empty(site, wiki_page_title, sport, wiki_field)
 
-    metadata = fetch_game_metadata(site, wiki_page_title)
+    metadata = fetch_game_metadata(site, wiki_page_title, sport)
     logger.info("Fetched metadata from wiki: %s", metadata)
     backup_path = drive_destination(
         video_path=video_path,
         wiki_page_title=wiki_page_title,
+        sport=sport,
         metadata=metadata,
         video_type=video_type,
         drive_root=drive_root,
@@ -231,9 +253,10 @@ def upload_game_video(
         opponent=metadata.opponent,
         opponent_score=metadata.opponent_score,
         video_type=video_type,
+        sport_label=sport_label(sport),
     )
     description = wiki_page_url(wiki_page_title)
-    playlist_title = season_playlist_title(metadata.season)
+    playlist_title = season_playlist_title(metadata.season, sport_label(sport))
 
     drive_line = str(backup_path) if backup_path else "skip, the file is already in the Drive video tree"
     if dry_run:
@@ -258,7 +281,7 @@ def upload_game_video(
     logger.info("Uploaded %s — now updating wiki field %r on %s", video_url, wiki_field, wiki_page_title)
 
     try:
-        set_video_field(site, wiki_page_title, wiki_field, video_url)
+        set_video_field(site, wiki_page_title, wiki_field, video_url, sport=sport.sport)
     except Exception:
         # Build a copy-pasteable recovery command — %r wraps Hebrew strings in single
         # quotes that the shell re-interprets, breaking the paste. shlex.quote emits

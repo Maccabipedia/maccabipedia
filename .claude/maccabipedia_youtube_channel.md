@@ -15,13 +15,14 @@ Options:
 - `--drive-dir <folder>` backs up into that folder instead of the conventional one; it must be an absolute path inside the Drive video tree. It is needed for competitions with no folder rule (European games); the file name still follows the convention. A game with an empty `שלב במפעל` (most friendlies) is refused, because the title needs the stage.
 - A file that already lives in the Drive video tree (a restore) is not copied again.
 
-All game metadata (season, competition, stage, opponent, scores) is read from the wiki page; the home side comes from the page title. The local file is kept after the backup. Scope: football only.
+All game metadata (season, competition, stage, opponent, scores) is read from the wiki page; the home side comes from the page title. The local file is kept after the backup. Every sport: the page prefix (`משחק:`, `כדורסל:`, `כדורעף:`) picks the template, fields, title form, playlist and Drive tree.
 
 Channel: https://www.youtube.com/@MaccabiPedia
 
 ## Video Metadata Conventions
 
 - **Titles:** `עונת [YEAR] [COMPETITION] [ROUND] מכבי תל אביב - [OPPONENT] ([OPPONENT_SCORE]-[MACCABI_SCORE]) [TYPE]`
+  - Basketball and volleyball add the sport after the season: `עונת 2000-01 כדורסל סופרוליג שלב ראשון - מחזור 12 מכבי תל אביב - אוסטנדה (79-96) משחק מלא`. Football titles have no sport word.
   - Score is in parentheses at the end, digits **stored reversed** (opponent's goals first). YouTube's BIDI renderer flips digit order inside parens in RTL context, so storing `(2-0)` displays as `(0-2)` — and Hebrew readers interpret `Maccabi - Hapoel (0-2)` as Maccabi=0, Hapoel=2, which is the intended semantics.
   - TYPE: `משחק מלא` for full match, `תקציר` for highlights
   - Example: `עונת 2008-09 גביע המדינה סיבוב ט מכבי תל אביב - הפועל תל אביב (2-0) תקציר` (Maccabi lost 0-2; displayed as `(0-2)`)
@@ -33,7 +34,7 @@ Channel: https://www.youtube.com/@MaccabiPedia
 
 ## Playlists
 
-One playlist per season: `מכביפדיה | עונת YYYY/YY` (e.g. `מכביפדיה | עונת 2001/02`).
+One playlist per season and sport. Football: `מכביפדיה | עונת YYYY/YY` (e.g. `מכביפדיה | עונת 2001/02`), unchanged. Basketball and volleyball: `מכביפדיה כדורסל | עונת YYYY/YY`, `מכביפדיה כדורעף | עונת YYYY/YY`.
 
 **Every uploaded video is added to its season playlist.** If a season playlist doesn't exist yet, create it (public) before adding the video.
 
@@ -66,14 +67,13 @@ Note: the league folder is `ליגה לאומית` in every season, also after 1
 - Score digits away-first, the same reversal as the YouTube titles: a 3-0 home win is `0-3`. The archive's `עונת 2003-04 ליגת העל מחזור 20 מכבי תל אביב 0-3 הפועל תל אביב משחק מלא.mp4` is that game.
 - A `"` in a name is written `''` (Windows file names cannot hold `"`).
 
-### Basketball (כדורסל)
+### Basketball (כדורסל) and Volleyball (כדורעף)
+New backups (what `upload_game_video` writes) mirror the football tree, with the wiki's competition and stage names as folders and the same file name:
 ```
-כדורסל/[YEAR]/[competition]/
+כדורסל/עונות/עונת [YEAR]/[COMPETITION]/[ROUND]/[תקציר|משחק מלא]/[filename]
+כדורעף/עונות/עונת [YEAR]/[COMPETITION]/[ROUND]/[תקציר|משחק מלא]/[filename]
 ```
-Only `2000-01/suproleague/` confirmed so far.
-
-### Volleyball (כדורעף)
-Files directly under `כדורעף/` named `כדורעף - [DD-MM-YYYY] [teams] - [competition]`
+Older files stay where they are: basketball has only `כדורסל/2000-01/suproleague/`; volleyball files sit directly under `כדורעף/`, named `כדורעף - [DD-MM-YYYY] [teams] - [competition]`.
 
 Formats found: `.webm`, `.mp4`, `.m4v`, `.mkv`, `.flv`
 
