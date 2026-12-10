@@ -36,7 +36,7 @@ def test_dedups_and_sorts_titles():
     assert len(site.calls) == 1
     titles, kwargs = site.calls[0]
     assert titles == ["אבי כהן", "מוטל'ה שפיגלר"]
-    assert kwargs == {"forcelinkupdate": True}
+    assert kwargs == {"forcelinkupdate": True, "redirects": True}  # a redirect's target is what needs the purge
 
 
 def test_page_objects_and_strings_dedup_by_title():

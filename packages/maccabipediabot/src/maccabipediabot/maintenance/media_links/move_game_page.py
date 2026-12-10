@@ -219,13 +219,14 @@ def _fix_linkers(site: pw.Site, move: Move, names: set[str], to_purge: set[str],
     for title, text in wiki_api.page_texts(linkers).items():
         if title == move.new and REDIRECT_RE.match(text):
             continue  # the redirect the move goes over (seen before the move): never point it at itself
-        if title.split(":", 1)[0] in GAME_PREFIXES:
-            to_purge.add(title)  # another game whose series links list this one
+        # Every linker lists this game (series links, or a Cargo list on a season, date,
+        # referee or category page), so each is purged, edited or not; until then its
+        # link table still names the old title.
+        to_purge.add(title)
         if not rewrite_references(text, names, move.new, keep_links=True)[1]:
             continue
         keep_links = not title.startswith("קובץ:")  # a media tag must be a bare title
-        if rewrite_page(site, title, names, move.new, summary=RETAG_SUMMARY, dry_run=dry_run, keep_links=keep_links):
-            to_purge.add(title)
+        rewrite_page(site, title, names, move.new, summary=RETAG_SUMMARY, dry_run=dry_run, keep_links=keep_links)
 
 
 def _wait_for_cargo(move: Move) -> None:

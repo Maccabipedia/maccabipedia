@@ -40,7 +40,9 @@ def purge_pages(
     logger.info("Purging %d pages with forcelinkupdate=true", len(titles))
     for start in range(0, len(titles), chunk_size):
         chunk = titles[start:start + chunk_size]
-        if not site.purgepages(chunk, forcelinkupdate=True):
+        # redirects=True purges a redirect's target (a season or date page linked through
+        # a short redirect like "2024/25"); without it only the redirect page is purged.
+        if not site.purgepages(chunk, forcelinkupdate=True, redirects=True):
             # purgepages returns False when a title in the chunk wasn't
             # purged/link-updated — almost always because the page doesn't
             # exist yet, which is harmless here.
