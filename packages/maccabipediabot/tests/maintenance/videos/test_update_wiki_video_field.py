@@ -127,8 +127,9 @@ def test_given_summary_wins(page):
 
 
 @pytest.mark.parametrize("sport,template_name,param_count", [
-    ("football", "קטלוג משחקים", 3),
+    ("football", "קטלוג משחקים", 4),
     ("basketball", "משחק כדורסל", 4),
+    ("volleyball", "משחק כדורעף", 4),
 ])
 def test_sport_templates_carry_each_sport_shape(sport, template_name, param_count):
     sport_template = SPORT_TEMPLATES[sport]
@@ -139,7 +140,7 @@ def test_sport_templates_carry_each_sport_shape(sport, template_name, param_coun
 @pytest.mark.parametrize("page_name,sport", [
     ("משחק:16-02-2009 מכבי תל אביב נגד הפועל", "football"),
     ("כדורסל:03-01-2025 פרטיזן בלגרד נגד מכבי תל אביב - יורוליג", "basketball"),
-    ("כדורעף:01-01-2020 משהו", None),
+    ("כדורעף:01-01-2020 משהו", "volleyball"),
     ("סתם דף", None),
 ])
 def test_sport_for_page(page_name, sport):

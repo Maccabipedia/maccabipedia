@@ -63,8 +63,10 @@ def _verify_bound_to_maccabipedia(youtube) -> None:
     items = resp.get("items", [])
     if not items:
         raise SystemExit(
-            "Authenticated Google account owns no YouTube channel. Re-run auth and pick "
-            "the MaccabiPedia brand account on the consent screen."
+            "Authenticated Google account owns no YouTube channel. Re-run auth "
+            "(uv run python -m maccabipediabot.maintenance.videos.youtube.auth), sign in "
+            "with the Gmail that manages the MaccabiPedia brand, then pick MaccabiPedia "
+            "on the next screen."
         )
     channel_id = items[0]["id"]
     if channel_id != MACCABIPEDIA_CHANNEL_ID:

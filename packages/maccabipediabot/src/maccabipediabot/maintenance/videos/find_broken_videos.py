@@ -31,6 +31,7 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
 
 _FOOTBALL_FIELDS = {
     "FullGame": "משחק מלא",
+    "FullGame2": "משחק מלא 2",
     "Highlights": "תקציר ראשי",
     "Highlights2": "תקציר משני",
 }

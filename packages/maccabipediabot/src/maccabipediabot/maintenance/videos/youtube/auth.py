@@ -14,13 +14,14 @@ TOKEN_FILE = CONFIG_DIR / "youtube_token.json"
 def run_auth_flow() -> None:
     """Run OAuth flow against MaccabiPedia's Google project and save the token.
 
-    Prints the auth URL; approve in a browser on the same machine (port 8080 must be
-    accessible from the browser). The token is refreshable for ~7 days while the OAuth
-    app stays in Testing mode.
+    Prints the auth URL; approve in a browser on the same machine. The local callback
+    listens on a free port the OS picks (a fixed port like 8080 is often taken). The OAuth
+    app is published, so the saved refresh token does not expire after a week.
 
-    Important: MaccabiPedia is a Google Brand Account. At the consent screen, select the
-    MaccabiPedia brand (not the default personal account) — otherwise the token will be
-    bound to an account with no channel and uploads will fail with "Channel not found".
+    Important: MaccabiPedia is a Google Brand Account. At the consent screen, sign in with
+    the Gmail that manages the brand, then pick MaccabiPedia on the next screen. Any other
+    account (a personal one, or a MaccabiPedia Gmail that is not the brand manager)
+    authenticates fine but owns no channel, and the upload stops at the channel check.
     """
     if not CLIENT_SECRET.is_file():
         raise SystemExit(
@@ -30,7 +31,7 @@ def run_auth_flow() -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET), SCOPES)
     creds = flow.run_local_server(
-        port=8080,
+        port=0,
         open_browser=False,
         prompt="select_account consent",
     )
