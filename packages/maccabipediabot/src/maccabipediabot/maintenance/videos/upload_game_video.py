@@ -62,6 +62,7 @@ from maccabipediabot.maintenance.videos.youtube.upload import upload_and_add_to_
 logger = logging.getLogger(__name__)
 
 SLOTS = (1, 2)
+YOUTUBE_TITLE_LIMIT = 100
 
 
 def sport_of(wiki_page_title: str) -> SportTemplate:
@@ -257,6 +258,12 @@ def upload_game_video(
     )
     description = wiki_page_url(wiki_page_title)
     playlist_title = season_playlist_title(metadata.season, sport_label(sport))
+    if len(youtube_title) > YOUTUBE_TITLE_LIMIT:
+        # Refused here, so the dry run catches it before anything is copied or uploaded.
+        raise ValueError(
+            f"YouTube title is {len(youtube_title)} characters, over YouTube's "
+            f"{YOUTUBE_TITLE_LIMIT}: {youtube_title}"
+        )
 
     drive_line = str(backup_path) if backup_path else "skip, the file is already in the Drive video tree"
     if dry_run:

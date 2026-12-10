@@ -177,3 +177,9 @@ def test_volleyball_folder():
 def test_maccabi_is_home_reads_basketball_and_volleyball_titles():
     assert maccabi_is_home("כדורסל:01-02-2001 מכבי תל אביב נגד אוסטנדה - סופרוליג")
     assert not maccabi_is_home("כדורעף:01-02-2011 הפועל מטה אשר נגד מכבי תל אביב - ליגת העל")
+
+
+def test_football_stage_rules_do_not_touch_other_sports():
+    folder = backup_folder(sport=BASKETBALL, season="2021-22", competition="יורוליג",
+                           stage="שלב הבתים - מחזור 3", video_type=HIGHLIGHTS)
+    assert folder.parent.name == "שלב הבתים - מחזור 3"

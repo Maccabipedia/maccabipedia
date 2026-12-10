@@ -28,7 +28,7 @@ field.
 
 ```
 uv run python -m maccabipediabot.maintenance.videos.upload_game_video \
-  --file "<video>" --wiki-page "משחק:…" --video-type full-match|highlights \
+  --file "<video>" --wiki-page "משחק:…|כדורסל:…|כדורעף:…" --video-type full-match|highlights \
   --drive-root "$MACCABIPEDIA_GOOGLE_DRIVE_ROOT" --dry-run
 ```
 
@@ -42,6 +42,7 @@ nothing. What it refuses, and what to do:
 | required field `שלב במפעל` is empty | most football friendlies and some old league games have no stage; the title needs one, so the tool cannot take them yet. Report it to the maintainer |
 | `--drive-root` is required / no `מכביפדיה_ראשי` folder under the Drive root | pass the local mount of the shared Drive, the folder that holds `מכביפדיה_ראשי` |
 | cannot read the teams / neither side is Maccabi | the page title is off. Stop and report it to the maintainer; moving a game page is a separate change |
+| YouTube title over 100 characters | YouTube refuses it. Tell the maintainer; a shorter stage or competition name on the page is their call |
 
 ## 3. Get the maintainer's OK
 
@@ -66,7 +67,7 @@ order is Drive backup → YouTube → playlist → wiki field; the local file is
 
 ## 5. Look at it
 
-- The game page shows the video (Cargo `Games_Videos` has the URL).
+- The game page shows the video. Cargo has the URL: `Games_Videos` for football, `Basketball_Games` / `Volleyball_Games` (`FullGameVideo`, `HighlightsVideo`, …) for the others.
 - About an hour later, check the video: `videos().list(part="status,processingDetails,contentDetails")`
   through `youtube_client()`, or YouTube Studio → Content → Restrictions. Processing
   finished, still public, no copyright claim or region restriction.

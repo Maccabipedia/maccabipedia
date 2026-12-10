@@ -69,7 +69,7 @@ _LEG = re.compile(r"^(?P<round>.+?) - (?P<leg>משחק \d+)$")
 
 
 def stage_folders(stage: str) -> tuple[str, ...]:
-    """The wiki's stage as the archive's folders.
+    """The wiki's football stage as the football archive's folders.
 
     - A cup round keeps no geresh: wiki `סיבוב ח'` is folder `סיבוב ח`.
     - The Toto Cup group stage drops its prefix: `שלב הבתים - מחזור 3` is `מחזור 3`.
@@ -96,11 +96,11 @@ def backup_folder(
                 f"No Drive folder rule for competition {competition!r}. "
                 f"Pass --drive-dir with the folder to back it up to."
             )
+        stages = stage_folders(stage)
     else:
-        folder = _safe(competition)
-    return seasons_dir(sport).joinpath(
-        f"עונת {season}", folder, *stage_folders(stage), TYPE_FOLDERS[video_type]
-    )
+        # No older tree to match: the wiki's names as they are.
+        folder, stages = _safe(competition), (_safe(stage),)
+    return seasons_dir(sport).joinpath(f"עונת {season}", folder, *stages, TYPE_FOLDERS[video_type])
 
 
 def backup_file_name(
