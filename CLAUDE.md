@@ -94,10 +94,10 @@ restore tooling reopens every session that does not say its work is done — inc
 nothing left to do.
 
 **When the work is done, run `.claude/scripts/finish-session --why "<what was done, what is left>"`
-as your last act** — after you have told the user everything, because it closes your tab on the spot.
-Off Roee's PC the wrapper only prints one line and exits 0: there is no tooling, so tell the user nothing. The
-session itself keeps running for a day: still in `list-sessions`, still on the user's phone, and
-`new-oracle <name>` brings the tab back at the PC.
+from the worktree root as your last act** — after you have told the user everything, because it
+closes your tab on the spot. The session itself keeps running for a day: still in `list-sessions`,
+still on the user's phone, and `new-oracle <name>` brings the tab back at the PC. Off Roee's PC the
+wrapper prints one line and exits 0; there is no session tooling, so don't mention it to the user.
 
 Never run it at an ordinary handoff. A session marked finished while work remains is skipped by
 the next crash restore, silently, and the user loses the tab. There is no `unfinish` and none is
