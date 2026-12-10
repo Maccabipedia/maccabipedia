@@ -1,3 +1,9 @@
+## Version 2.79 ##
+
+    Kiryat Shmona: "הפועל קרית שמונה" / "הפועל קריית שמונה" from the source site become
+    "עירוני קריית שמונה" from 2000 (the club since the merger, by its own and the press's name)
+    and stay "הפועל קרית שמונה" before. All these games share current_name "עירוני קריית שמונה".
+
 ## Version 2.78 ##
 
     BasketballErrorsFinder: get_games_without_box_score reports only games since 2000. Most
