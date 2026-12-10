@@ -1,8 +1,9 @@
 import pytest
 
-from maccabipediabot.maintenance.videos.restore_deleted_football_video import (
+from maccabipediabot.maintenance.videos.upload_game_video import (
     GameMetadata,
     VIDEO_TYPE_TO_WIKI_FIELD,
+    wiki_field_for,
     parse_game_metadata,
     wiki_page_url,
 )
@@ -78,3 +79,14 @@ def test_video_type_to_wiki_field_covers_both_types():
     assert VIDEO_TYPE_TO_WIKI_FIELD[FULL_MATCH] == "משחק מלא"
     assert VIDEO_TYPE_TO_WIKI_FIELD[HIGHLIGHTS] == "תקציר וידאו"
     assert set(VIDEO_TYPE_TO_WIKI_FIELD.keys()) == {FULL_MATCH, HIGHLIGHTS}
+
+
+def test_wiki_field_for_second_slot_appends_2():
+    assert wiki_field_for(FULL_MATCH, 1) == "משחק מלא"
+    assert wiki_field_for(FULL_MATCH, 2) == "משחק מלא2"
+    assert wiki_field_for(HIGHLIGHTS, 2) == "תקציר וידאו2"
+
+
+def test_wiki_field_for_rejects_a_third_slot():
+    with pytest.raises(ValueError, match="slot"):
+        wiki_field_for(HIGHLIGHTS, 3)

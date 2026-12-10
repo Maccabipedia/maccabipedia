@@ -1,7 +1,7 @@
 """Upload a backup video to MaccabiPedia's YouTube channel and add it to a season playlist.
 
 This is the YouTube-only step. For the full pipeline (upload + wiki page update) use
-`restore_deleted_football_video`.
+`upload_game_video`.
 """
 import argparse
 import logging

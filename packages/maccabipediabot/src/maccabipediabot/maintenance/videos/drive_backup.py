@@ -1,0 +1,116 @@
+"""Where a football game video is backed up on the MaccabiPedia Google Drive, and the copy.
+
+The layout and the file name follow what the archive already holds
+(`.claude/maccabipedia_youtube_channel.md`, "Google Drive Video Backup Structure"):
+
+    מכביפדיה_ראשי/וידאו/כדורגל/עונות/עונת 1993-94/גביע המדינה/גמר/משחק מלא/
+        עונת 1993-94 גביע המדינה גמר מכבי תל אביב 0-2 הפועל תל אביב משחק מלא.mp4
+
+The home team comes first, as in the game page title. The score digits are written
+away-first (`0-2` for a 2-0 home win), the same reversal the YouTube titles use.
+"""
+import filecmp
+import re
+import shutil
+from pathlib import Path
+
+from maccabipediabot.maintenance.videos.youtube.title import FULL_MATCH, HIGHLIGHTS, VideoType
+
+DRIVE_ROOT_ENV = "MACCABIPEDIA_GOOGLE_DRIVE_ROOT"
+VIDEO_DIR = Path("מכביפדיה_ראשי", "וידאו")
+FOOTBALL_SEASONS_DIR = VIDEO_DIR / "כדורגל" / "עונות"
+MACCABI = "מכבי תל אביב"
+
+# Wiki competition name -> its folder. The league folder kept its old name after the
+# top division became ליגת העל in 1999. European competitions use English folders with a
+# different depth, so they are not mapped: the operator places those by hand.
+COMPETITION_FOLDERS = {
+    "ליגת העל": "ליגה לאומית",
+    "ליגה לאומית": "ליגה לאומית",
+    "גביע המדינה": "גביע המדינה",
+    "גביע הטוטו": "גביע הטוטו",
+}
+TYPE_FOLDERS: dict[VideoType, str] = {FULL_MATCH: "משחק מלא", HIGHLIGHTS: "תקציר"}
+
+_TITLE_TEAMS = re.compile(r"^משחק:\d{2}-\d{2}-\d{4} (?P<home>.+?) נגד (?P<away>.+?) - .+$")
+_FORBIDDEN_IN_NAME = re.compile(r'[\\/:*?<>|]')
+
+
+def maccabi_is_home(page_title: str) -> bool:
+    """Read the side from the page title, which lists the home team first."""
+    match = _TITLE_TEAMS.match(page_title)
+    if not match:
+        raise ValueError(f"Cannot read the teams from page title {page_title!r}")
+    if match["home"] == MACCABI:
+        return True
+    if match["away"] == MACCABI:
+        return False
+    raise ValueError(f"Neither side is {MACCABI!r} in page title {page_title!r}")
+
+
+def _safe(part: str) -> str:
+    """Windows names cannot hold `"`; the archive writes it as `''` (e.g. `ת''א`)."""
+    part = part.replace('"', "''")
+    if _FORBIDDEN_IN_NAME.search(part):
+        raise ValueError(f"{part!r} holds a character a Drive file name cannot have")
+    return part
+
+
+def backup_folder(*, season: str, competition: str, stage: str, video_type: VideoType) -> Path:
+    """The backup folder under the Drive root. `season` is in dash form (`1969-70`)."""
+    folder = COMPETITION_FOLDERS.get(competition)
+    if folder is None:
+        raise ValueError(
+            f"No Drive folder rule for competition {competition!r}. "
+            f"Pass --drive-dir with the folder to back it up to."
+        )
+    return FOOTBALL_SEASONS_DIR / f"עונת {season}" / folder / _safe(stage) / TYPE_FOLDERS[video_type]
+
+
+def backup_file_name(
+    *,
+    season: str,
+    competition: str,
+    stage: str,
+    opponent: str,
+    maccabi_score: int,
+    opponent_score: int,
+    maccabi_home: bool,
+    video_type: VideoType,
+    suffix: str,
+) -> str:
+    """The backup file name: home team first, score digits away-first."""
+    if maccabi_home:
+        home, away, home_score, away_score = MACCABI, opponent, maccabi_score, opponent_score
+    else:
+        home, away, home_score, away_score = opponent, MACCABI, opponent_score, maccabi_score
+    name = (
+        f"עונת {season} {competition} {stage} {home} {away_score}-{home_score} {away} "
+        f"{TYPE_FOLDERS[video_type]}"
+    )
+    return _safe(name) + suffix.lower()
+
+
+def is_inside_video_backup(path: Path, drive_root: Path) -> bool:
+    """True when the file already lives in the Drive video tree, as in a restore."""
+    return path.resolve().is_relative_to((drive_root / VIDEO_DIR).resolve())
+
+
+def copy_to_drive(src: Path, dest: Path) -> bool:
+    """Copy `src` to `dest`; False when an identical file is already there.
+
+    Writes to a `.partial` name first, so a copy cut short never looks like a backup.
+    A different file already at `dest` is an error, never overwritten.
+    """
+    if dest.exists():
+        if filecmp.cmp(src, dest, shallow=False):
+            return False
+        raise FileExistsError(f"A different file is already at {dest}; not overwriting it")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    partial = dest.with_name(dest.name + ".partial")
+    shutil.copyfile(src, partial)
+    if partial.stat().st_size != src.stat().st_size:
+        partial.unlink()
+        raise OSError(f"Copy to {dest} came out the wrong size; removed it")
+    partial.rename(dest)
+    return True

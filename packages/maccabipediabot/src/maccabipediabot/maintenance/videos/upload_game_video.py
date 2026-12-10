@@ -1,25 +1,30 @@
-"""End-to-end restore of a deleted football video:
+"""Put one football game video on MaccabiPedia, end to end:
 
-  1. Upload the local backup to MaccabiPedia's YouTube channel.
-  2. Add the new video to its season playlist (creating the playlist if missing).
-  3. Update the matching field on the wiki game page to point at the new URL.
+  1. Back the file up to the MaccabiPedia Google Drive, under the archive's folder and
+     file-name convention (`drive_backup.py`). Skipped when the file already lives in the
+     Drive video tree (restoring a deleted video from its backup).
+  2. Upload it to MaccabiPedia's YouTube channel.
+  3. Add it to its season playlist (creating the playlist if missing).
+  4. Set the matching video field on the wiki game page to the new URL.
 
-Game metadata (season, competition, stage, opponent, scores) is read directly from
-the wiki page template — the wiki is the single source of truth. The operator only
-supplies the backup file, the wiki page title, and the video type.
+Game metadata (season, competition, stage, opponent, scores, home side) is read from the
+wiki page: the wiki is the single source of truth. The operator supplies the file, the
+page title, the video type, and where the Drive is mounted.
 
-Pre-flight: the target wiki field must be empty. If it's already filled we abort
-before touching YouTube (don't clobber a working link).
+Pre-flight: the target wiki field must be empty. If it's already filled we abort before
+touching Drive or YouTube (don't clobber a working link). `--slot 2` targets the second
+field (`משחק מלא2` / `תקציר וידאו2`).
 
-If upload succeeds but the wiki step fails, the video URL is logged loudly with the
-exact recovery command. There is no rollback: YouTube uploads cost 1,600 quota units
-and the daily cap is 10,000, so re-uploading on every retry would burn through fast.
+If upload succeeds but the wiki step fails, the video URL is logged loudly with the exact
+recovery command. There is no rollback: YouTube uploads cost 1,600 quota units and the
+daily cap is 10,000, so re-uploading on every retry would burn through fast.
 
 Scope: football only. Basketball/volleyball use different wiki templates and Cargo
 tables; a ball-sports variant can reuse the youtube/ helpers if needed.
 """
 import argparse
 import logging
+import os
 import shlex
 import urllib.parse
 from dataclasses import dataclass
@@ -30,6 +35,14 @@ import pywikibot as pw
 
 from maccabipediabot.common.logging_setup import setup_logging
 from maccabipediabot.common.wiki_login import get_site
+from maccabipediabot.maintenance.videos.drive_backup import (
+    DRIVE_ROOT_ENV,
+    backup_file_name,
+    backup_folder,
+    copy_to_drive,
+    is_inside_video_backup,
+    maccabi_is_home,
+)
 from maccabipediabot.maintenance.videos.sport_templates import FOOTBALL
 from maccabipediabot.maintenance.videos.update_wiki_video_field import set_video_field
 
@@ -49,6 +62,17 @@ VIDEO_TYPE_TO_WIKI_FIELD: dict[VideoType, str] = {
     FULL_MATCH: "משחק מלא",
     HIGHLIGHTS: "תקציר וידאו",
 }
+
+SLOTS = (1, 2)
+
+
+def wiki_field_for(video_type: VideoType, slot: int) -> str:
+    """`משחק מלא` / `תקציר וידאו`, with a `2` appended for the second slot."""
+    if slot not in SLOTS:
+        raise ValueError(f"slot must be one of {SLOTS}, got {slot}")
+    base = VIDEO_TYPE_TO_WIKI_FIELD[video_type]
+    return base if slot == 1 else f"{base}{slot}"
+
 
 CLI_VIDEO_TYPE_TO_INTERNAL: dict[str, VideoType] = {
     "full-match": FULL_MATCH,
@@ -126,28 +150,76 @@ def _check_wiki_field_empty(site: pw.Site, wiki_page_title: str, field: str) -> 
         )
 
 
-def restore(
+def drive_destination(
+    *,
+    video_path: Path,
+    wiki_page_title: str,
+    metadata: GameMetadata,
+    video_type: VideoType,
+    drive_root: Path,
+    drive_dir: Path | None,
+) -> Path | None:
+    """Where the backup goes; None when the file already lives in the Drive video tree."""
+    if is_inside_video_backup(video_path, drive_root):
+        return None
+    folder = drive_dir or drive_root / backup_folder(
+        season=metadata.season,
+        competition=metadata.competition,
+        stage=metadata.stage,
+        video_type=video_type,
+    )
+    name = backup_file_name(
+        season=metadata.season,
+        competition=metadata.competition,
+        stage=metadata.stage,
+        opponent=metadata.opponent,
+        maccabi_score=metadata.maccabi_score,
+        opponent_score=metadata.opponent_score,
+        maccabi_home=maccabi_is_home(wiki_page_title),
+        video_type=video_type,
+        suffix=video_path.suffix,
+    )
+    return folder / name
+
+
+def upload_game_video(
     *,
     video_path: Path,
     wiki_page_title: str,
     video_type: VideoType,
+    drive_root: Path,
+    drive_dir: Path | None = None,
+    slot: int = 1,
     dry_run: bool = False,
 ) -> str:
-    """Run the full restore pipeline.
+    """Run the full pipeline: Drive backup, YouTube upload + playlist, wiki field.
 
     When `dry_run=True`, fetches metadata, runs the pre-flight check, and prints the
-    YouTube title / playlist / wiki field it *would* produce — without uploading or
-    editing the wiki. Returns an empty string.
+    Drive path / YouTube title / playlist / wiki field it *would* produce, without
+    copying, uploading or editing the wiki. Returns an empty string.
     """
     if not video_path.is_file():
-        raise FileNotFoundError(f"Backup video not found: {video_path}")
+        raise FileNotFoundError(f"Video not found: {video_path}")
+    if not (drive_root / "מכביפדיה_ראשי").is_dir():
+        raise FileNotFoundError(
+            f"No מכביפדיה_ראשי folder under the Drive root {drive_root}. "
+            f"Pass --drive-root or set {DRIVE_ROOT_ENV}."
+        )
 
-    wiki_field = VIDEO_TYPE_TO_WIKI_FIELD[video_type]
+    wiki_field = wiki_field_for(video_type, slot)
     site = get_site()
     _check_wiki_field_empty(site, wiki_page_title, wiki_field)
 
     metadata = fetch_game_metadata(site, wiki_page_title)
     logger.info("Fetched metadata from wiki: %s", metadata)
+    backup_path = drive_destination(
+        video_path=video_path,
+        wiki_page_title=wiki_page_title,
+        metadata=metadata,
+        video_type=video_type,
+        drive_root=drive_root,
+        drive_dir=drive_dir,
+    )
 
     youtube_title = format_video_title(
         season=metadata.season,
@@ -161,14 +233,22 @@ def restore(
     description = wiki_page_url(wiki_page_title)
     playlist_title = season_playlist_title(metadata.season)
 
+    drive_line = str(backup_path) if backup_path else "skip, the file is already in the Drive video tree"
     if dry_run:
         logger.info("DRY RUN — would upload:")
         logger.info("  file:        %s", video_path)
+        logger.info("  drive:       %s", drive_line)
         logger.info("  title:       %s", youtube_title)
         logger.info("  playlist:    %s", playlist_title)
         logger.info("  description: %s", description)
         logger.info("  wiki field:  %s on %s", wiki_field, wiki_page_title)
         return ""
+
+    if backup_path:
+        copied = copy_to_drive(video_path, backup_path)
+        logger.info("Drive backup %s: %s", "written" if copied else "already there", backup_path)
+    else:
+        logger.info("Drive backup: %s", drive_line)
 
     logger.info("Uploading %s as %r to %r", video_path, youtube_title, playlist_title)
     video_id = upload_and_add_to_playlist(video_path, youtube_title, playlist_title, description)
@@ -197,25 +277,44 @@ def restore(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--file", required=True, help="Path to backup video file")
+    parser.add_argument("--file", required=True, help="Path to the video file")
     parser.add_argument("--wiki-page", required=True, help="Full wiki page title (e.g. 'משחק:...')")
     parser.add_argument(
         "--video-type", required=True, choices=sorted(CLI_VIDEO_TYPE_TO_INTERNAL.keys()),
     )
     parser.add_argument(
+        "--slot", type=int, choices=SLOTS, default=1,
+        help="Which video field to fill: 1 (default) or 2 for the second video of that type.",
+    )
+    parser.add_argument(
+        "--drive-root", default=os.environ.get(DRIVE_ROOT_ENV),
+        help=f"Local mount of the shared Drive, the folder holding מכביפדיה_ראשי "
+             f"(default: ${DRIVE_ROOT_ENV}).",
+    )
+    parser.add_argument(
+        "--drive-dir",
+        help="Back up into this folder instead of the one the convention picks. Needed for "
+             "competitions with no folder rule (European games).",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true",
-        help="Fetch metadata and print the computed YouTube title / playlist / wiki "
-             "field, but don't upload or edit the wiki. No quota cost.",
+        help="Fetch metadata and print the computed Drive path / YouTube title / playlist / "
+             "wiki field, but don't copy, upload or edit the wiki. No quota cost.",
     )
     args = parser.parse_args()
+    if not args.drive_root:
+        parser.error(f"--drive-root is required when ${DRIVE_ROOT_ENV} is not set")
 
     setup_logging(level=logging.INFO)
     pw.config.verbose_output = False
 
-    video_id = restore(
+    video_id = upload_game_video(
         video_path=Path(args.file),
         wiki_page_title=args.wiki_page,
         video_type=CLI_VIDEO_TYPE_TO_INTERNAL[args.video_type],
+        drive_root=Path(args.drive_root),
+        drive_dir=Path(args.drive_dir) if args.drive_dir else None,
+        slot=args.slot,
         dry_run=args.dry_run,
     )
     if video_id:
