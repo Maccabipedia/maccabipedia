@@ -103,3 +103,39 @@ def test_new_upload_refuses_taken_deleted_or_duplicate(wiki):
     problems = " ".join(tool.upload_problems(args(), CLIP, CLIP.file_name, GAME, [],
                                              Image.new("RGB", (800, 600)), DATA))
     assert "already exists" in problems and "deleted" in problems and "same image" in problems
+
+
+NO_GAME = ["--sport", "כדורגל", "--paper", "חדשות הספורט", "--publish-date", "26-06-1961",
+           "--classification", "אחר", "--no-game-because", "קבוצת ילדים", "--about", 'מכבי "שמעון"',
+           "--description", "קבוצת הילדים מכבי שמעון זוכה בתואר המשולש"]
+
+
+def test_no_game_args_parse():
+    parsed = tool.parse_args(NO_GAME)
+    assert parsed.about == 'מכבי "שמעון"' and parsed.opponent is None and parsed.game_date is None
+
+
+@pytest.mark.parametrize("argv", [
+    NO_GAME + ["--opponent", "מכבי יפו"],
+    NO_GAME + ["--game-date", "24-06-1961"],
+    NO_GAME + ["--replace", "א.jpg"],
+    [a for a in NO_GAME if a not in ("--about", 'מכבי "שמעון"')],
+    NO_GAME[:NO_GAME.index("--no-game-because")] + ["--about", 'מכבי "שמעון"'],  # no game, no --no-game-because
+])
+def test_no_game_args_refuse_mixing_or_missing(argv):
+    with pytest.raises(SystemExit):
+        tool.parse_args(argv)
+
+
+@pytest.mark.parametrize("page, message", [({"missing": True}, "does not exist"),
+                                           ({"redirect": True, "title": "x"}, "is a redirect")])
+def test_about_page_must_exist_and_not_redirect(monkeypatch, page, message):
+    monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [page]}})
+    with pytest.raises(tool.NewspaperClipError, match=message):
+        tool.check_page_exists('מכבי "שמעון"', "--about page")
+
+
+def test_no_game_dry_run_refuses_a_missing_about_page(monkeypatch, capsys):
+    monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [{"missing": True}]}})
+    assert tool.main(NO_GAME) == 2
+    assert "--about page" in capsys.readouterr().out

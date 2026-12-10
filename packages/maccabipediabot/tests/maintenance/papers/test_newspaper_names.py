@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    NewspaperClip, NewspaperClipError, check_cap, counted_for_cap, game_opponents, game_page_title,
+    NewspaperClip, NewspaperClipError, NoGameClip, check_cap, counted_for_cap, game_opponents, game_page_title,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
@@ -151,3 +151,35 @@ def test_cap_counts_existing_files_by_tier(tier, cap):
     check_cap([f"קובץ:{n}.jpg" for n in range(cap - 1)], 1, tier)
     with pytest.raises(NewspaperClipError, match=f"up to {cap}"):
         check_cap([f"קובץ:{n}.jpg" for n in range(cap)], 1, tier)
+
+
+SHIMON = dict(paper="חדשות הספורט", publish_date=date(1961, 6, 26), sport=Sport.FOOTBALL,
+              description="קבוצת הילדים מכבי שמעון זוכה בתואר המשולש", about_page='מכבי "שמעון"')
+
+
+def no_game(**changes):
+    return NoGameClip(**{**SHIMON, **changes})
+
+
+def test_no_game_clip_is_named_by_paper_date_and_description():
+    assert no_game().file_name == "חדשות הספורט 26-06-1961 אחר קבוצת הילדים מכבי שמעון זוכה בתואר המשולש.jpg"
+    assert no_game(sport=Sport.BASKETBALL).file_name.startswith("חדשות הספורט 26-06-1961 אחר כדורסל ")
+
+
+def test_no_game_page_has_no_game_link_and_links_its_subject():
+    assert no_game().page_text == (
+        "{{תיוג עיתונים\n|שם עיתון=חדשות הספורט\n|תאריך פרסום=26-06-1961\n|סיווג=אחר\n}}\n"
+        'נושא: [[מכבי "שמעון"]]')
+
+
+@pytest.mark.parametrize("changes, message", [
+    (dict(classification="סיקור משחק"), "describes a game"),
+    (dict(description=""), "named by its --description"),
+    (dict(description="2"), "is a number"),
+    (dict(description='מכבי "שמעון"'), "can't hold"),
+    (dict(about_page='[[מכבי "שמעון"]]'), "plain title"),
+    (dict(paper="ידיעות אחרונת"), "unknown paper"),
+])
+def test_no_game_clip_refuses_bad_params(changes, message):
+    with pytest.raises(NewspaperClipError, match=message):
+        no_game(**changes)

@@ -13,6 +13,8 @@ reasons: `.claude/skills/upload-newspaper/rules.md`.
 A crop spec is described in ``newspaper_crop``. ``--image`` uploads a crop made elsewhere
 (no edge check is possible then, so it needs ``--no-edge-check-because``).
 ``--replace`` uploads a new version of an existing newspaper file of the same game.
+``--no-game-because`` uploads a piece that belongs to no game page (a youth team's title,
+a club piece): ``--classification אחר --about "<page>" --description "<what it is>"``.
 """
 from __future__ import annotations
 
@@ -32,8 +34,8 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
     CropSpecError, before_after, check_edges, compose, kept_fraction, load_scan, load_spec,
 )
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    GAME_CAPS, TEMPLATES, NewspaperClip, NewspaperClipError, check_cap, game_cap, game_page_title,
-    counted_for_cap,
+    GAME_CAPS, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap,
+    game_page_title, counted_for_cap,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
@@ -74,8 +76,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--paper", required=True)
     p.add_argument("--publish-date", required=True, type=_date, help="DD-MM-YYYY")
     p.add_argument("--classification", required=True, help="סיווג, e.g. 'סיקור משחק'")
-    p.add_argument("--opponent", required=True, help="as in the game page title, without quote marks")
-    p.add_argument("--game-date", required=True, type=_date, help="DD-MM-YYYY")
+    p.add_argument("--opponent", help="as in the game page title, without quote marks")
+    p.add_argument("--game-date", type=_date, help="DD-MM-YYYY")
+    p.add_argument("--no-game-because", default="",
+                   help="the piece belongs to no game page (a youth team, a club piece): say why. "
+                        "Needs --about and --description, and --classification אחר")
+    p.add_argument("--about", help="with --no-game-because: the wiki page the piece is about")
     p.add_argument("--description", default="", help="a second piece from the same paper and day")
     p.add_argument("--game-page", help="needed only when the date has more than one game")
     p.add_argument("--tier", choices=list(GAME_CAPS), default="regular",
@@ -107,6 +113,20 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         p.error("--orig needs --spec")
     if args.image and not args.no_edge_check_because:
         p.error("--image skips the edge check; say why with --no-edge-check-because")
+    if args.no_game_because:
+        game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
+                                              ("--game-page", args.game_page), ("--replace", args.replace),
+                                              ("--rename", args.rename), ("--rename-only", args.rename_only))
+                     if value]
+        if game_only:
+            p.error(f"--no-game-because has no game: drop {', '.join(game_only)}")
+        if not args.about or not args.description:
+            p.error("--no-game-because needs --about (the page it is about) and --description (its name)")
+    else:
+        if not args.opponent or not args.game_date:
+            p.error("--opponent and --game-date are required (or --no-game-because for a piece with no game)")
+        if args.about:
+            p.error("--about is only for --no-game-because")
     return args
 
 
@@ -124,12 +144,17 @@ def api(**params) -> dict:
 def find_game(sport: Sport, game_date: date, override: str | None) -> str:
     from maccabipediabot.maintenance.tickets.wiki_tickets import find_game_page
     title = game_page_title(override or find_game_page(sport, game_date))
+    check_page_exists(title, "game page")
+    return title
+
+
+def check_page_exists(title: str, what: str) -> None:
+    """A link the file page writes must name a real page, never a redirect."""
     page = api(action="query", titles=title, redirects=0)["query"]["pages"][0]
     if page.get("missing") or page.get("invalid"):
-        raise NewspaperClipError(f"game page {title!r} does not exist")
+        raise NewspaperClipError(f"{what} {title!r} does not exist")
     if "redirect" in page:
-        raise NewspaperClipError(f"game page {title!r} is a redirect; link the page it points to")
-    return title
+        raise NewspaperClipError(f"{what} {title!r} is a redirect; link the page it points to")
 
 
 def build_image(args: argparse.Namespace) -> tuple[Image.Image, list[str], list[str], Image.Image | None]:
@@ -240,6 +265,8 @@ def check_replace_target(file_name: str, game_page: str, data: bytes, clip: News
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     sport = _SPORTS[args.sport]
+    if args.no_game_because:
+        return main_no_game(args, sport)
 
     from maccabipediabot.maintenance.tickets.wiki_tickets import GameLookupError
     try:
@@ -283,13 +310,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         problems += upload_problems(args, clip, file_name, game_page, existing, image, data)
 
-    preview = (args.spec or args.image).with_suffix(".preview.jpg")
-    image.save(preview, quality=90)
-    print(f"preview:   {preview}")
-    if comparison is not None:
-        comparison_path = preview.with_suffix("").with_suffix(".before_after.jpg")
-        comparison.save(comparison_path, quality=85)
-        print(f"compare:   {comparison_path}  (show this to the maintainer)")
+    save_previews(args, image, comparison)
     if problems:
         print("REFUSED:\n  " + "\n  ".join(problems))
         return 2
@@ -307,6 +328,55 @@ def main(argv: list[str] | None = None) -> int:
     target = rename_target(args.replace, clip, args.rename) if args.replace else None
     if target:
         rename(file_name, target, game_page)
+    return 0
+
+
+def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
+    """A piece with no game page: the same crop checks, no cap or game dates, and the file
+    page links the page it is about instead of a game."""
+    try:
+        clip = NoGameClip(paper=args.paper, publish_date=args.publish_date, sport=sport,
+                          description=args.description, about_page=args.about,
+                          classification=args.classification)
+        check_page_exists(args.about, "--about page")
+        print(f"no game:   {args.no_game_because}\nabout:     {args.about}\nfile:      {clip.file_name}")
+        print(clip.page_text)
+        if file_text(clip.file_name) is not None:
+            print(f"EXISTS:    {clip.file_name} is already on the wiki; {taken_hint(clip)}")
+        if not (args.orig or args.image):
+            print("info only: no image given (add --orig/--spec or --image to check a crop)")
+            return 0
+        print("edges:")
+        image, problems, overrides, comparison = build_image(args)
+    except (NewspaperClipError, CropSpecError, WikiCheckError) as error:
+        print(f"REFUSED: {error}")
+        return 2
+
+    print(f"image:     {image.width}x{image.height} ({image.width * image.height / 1e6:.1f} MP)")
+    data = image_bytes(args, image)
+    already_uploaded = current_sha1(clip.file_name) == hashlib.sha1(data).hexdigest()
+    if already_uploaded:
+        print(f"finish:    the wiki already has exactly this image as {clip.file_name}; --apply now only purges")
+    else:
+        problems += new_file_problems(args, clip, clip.file_name, image, data)
+    save_previews(args, image, comparison)
+    if problems:
+        print("REFUSED:\n  " + "\n  ".join(problems))
+        return 2
+    if not args.apply:
+        print("dry run: everything passes; add --apply to upload")
+        return 0
+    comment = args.comment or f"העלאת עיתון ללא משחק: {args.no_game_because}"
+    if overrides:
+        comment += " | " + "; ".join(overrides)
+    from maccabipediabot.common.wiki_login import get_site
+    from maccabipediabot.common.wiki_purge import purge_pages
+    from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
+    site = get_site()
+    if not already_uploaded:
+        upload_file(site, clip.file_name, data, clip.page_text, comment)
+    purge_pages(site, [args.about, f"File:{clip.file_name}"])
+    print(f"uploaded: https://www.maccabipedia.co.il/File:{clip.file_name.replace(' ', '_')}")
     return 0
 
 
@@ -375,30 +445,53 @@ def image_bytes(args: argparse.Namespace, image: Image.Image) -> bytes:
 def upload_problems(args: argparse.Namespace, clip: NewspaperClip, file_name: str, game_page: str,
                     existing: list[str], image: Image.Image, data: bytes) -> list[str]:
     """Every wiki-side rule for one upload, in one place. Wiki reads all go through api()."""
+    if not args.replace:
+        problems = new_file_problems(args, clip, file_name, image, data)
+        try:
+            check_cap(existing, 1, args.tier)
+        except NewspaperClipError as error:
+            problems.append(str(error))
+        return problems
+    problems = image_problems(args, file_name, image, data)
+    problems += check_replace_target(args.replace, game_page, data, clip)
+    target = rename_target(args.replace, clip, args.rename)
+    if target and file_text(target) is not None:
+        problems.append(f"after the new version, {args.replace} would be renamed to {target}, which is "
+                        f"taken; give this piece its own --description")
+    return problems
+
+
+def new_file_problems(args: argparse.Namespace, clip: NewspaperClip | NoGameClip, file_name: str,
+                      image: Image.Image, data: bytes) -> list[str]:
+    """A new file: a whole page, a taken or deleted name, the same bytes under another name."""
+    problems = image_problems(args, file_name, image, data)
+    if file_text(file_name) is not None:
+        problems.append(f"{file_name} already exists with a different image; {taken_hint(clip)}")
+    if was_deleted(file_name):
+        problems.append(f"{file_name} was deleted by an admin before; ask before uploading it again")
+    return problems
+
+
+def image_problems(args: argparse.Namespace, file_name: str, image: Image.Image, data: bytes) -> list[str]:
     problems = []
     megapixels = image.width * image.height / 1e6
     if args.image and megapixels > MAX_MEGAPIXELS and not args.whole_page_because:
         problems.append(f"{megapixels:.1f} MP is a whole page; crop to the Maccabi article, or "
                         f"--whole-page-because '<why the page is all one Maccabi story>'")
-    if args.replace:
-        problems += check_replace_target(args.replace, game_page, data, clip)
-        target = rename_target(args.replace, clip, args.rename)
-        if target and file_text(target) is not None:
-            problems.append(f"after the new version, {args.replace} would be renamed to {target}, which is "
-                            f"taken; give this piece its own --description")
-    else:
-        if file_text(file_name) is not None:
-            problems.append(f"{file_name} already exists with a different image; {taken_hint(clip)}")
-        if was_deleted(file_name):
-            problems.append(f"{file_name} was deleted by an admin before; ask before uploading it again")
-        try:
-            check_cap(existing, 1, args.tier)
-        except NewspaperClipError as error:
-            problems.append(str(error))
     duplicates = [t for t in same_bytes_on_wiki(data) if t.removeprefix("File:").removeprefix("קובץ:") != file_name]
     if duplicates:
         problems.append(f"the same image is already on the wiki: {', '.join(duplicates)}")
     return problems
+
+
+def save_previews(args: argparse.Namespace, image: Image.Image, comparison: Image.Image | None) -> None:
+    preview = (args.spec or args.image).with_suffix(".preview.jpg")
+    image.save(preview, quality=90)
+    print(f"preview:   {preview}")
+    if comparison is not None:
+        comparison_path = preview.with_suffix("").with_suffix(".before_after.jpg")
+        comparison.save(comparison_path, quality=85)
+        print(f"compare:   {comparison_path}  (show this to the maintainer)")
 
 
 def finish(file_name: str, game_page: str, sport: Sport) -> None:
