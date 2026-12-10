@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Marks this Claude session's work as done, where the machine has session tooling.
+#
+# CLAUDE.md ("Finishing a Session") tells every session to run this as its last act. The real
+# `finish-session` comes from a maintainer's personal session tooling and is on PATH only on
+# that machine. Elsewhere there are no tmux sessions to mark, so this is a quiet no-op.
+#
+# With a real `finish-session` on PATH: run it with the same arguments, return its exit code.
+# Without one: print one line, exit 0.
+set -uo pipefail
+
+if [[ -n "${MP_FINISH_SESSION_WRAPPER:-}" ]]; then
+    echo "finish-session wrapper: called itself through PATH; stopping." >&2
+    exit 1
+fi
+
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+real=""
+while IFS= read -r candidate; do
+    if [[ "$(readlink -f "$candidate")" != "$self" ]]; then
+        real="$candidate"
+        break
+    fi
+done < <(type -ap finish-session)
+
+if [[ -z "$real" ]]; then
+    echo "finish-session: this machine has no session tooling, so there is nothing to mark and nothing to tell the user."
+    exit 0
+fi
+
+MP_FINISH_SESSION_WRAPPER=1 exec "$real" "$@"
