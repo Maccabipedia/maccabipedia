@@ -75,7 +75,7 @@ League game pages render a nicknamed player's box-score name with a doubled apos
 
 Oren follows MaccabiPedia work in the "Maccabipedia Updates" Telegram group; Roee is in it too.
 **When you finish work that changed pages on the live wiki (www.maccabipedia.co.il), announce it
-there right before `finish-session`**, through `.claude/scripts/notify_updates.py` — the
+there right before `.claude/scripts/finish-session`**, through `.claude/scripts/notify_updates.py` — the
 `maccabipedia-add-feature` skill's last step says how. 2–3 lines in Hebrew on what changed, with
 links to the pages. Write plain text with bare URLs and no Markdown, because the group shows it
 raw. It sends at once, so send one message per thread, once the work is really done.
@@ -93,8 +93,9 @@ Every session runs in a named tmux session that outlives the conversation. After
 restore tooling reopens every session that does not say its work is done — including yours, with
 nothing left to do.
 
-**When the work is done, run `finish-session --why "<what was done, what is left>"` as your last
-act** — after you have told the user everything, because it closes your tab on the spot. The
+**When the work is done, run `.claude/scripts/finish-session --why "<what was done, what is left>"`
+as your last act** — after you have told the user everything, because it closes your tab on the spot.
+Off Roee's PC the wrapper only prints one line and exits 0: there is no tooling, so tell the user nothing. The
 session itself keeps running for a day: still in `list-sessions`, still on the user's phone, and
 `new-oracle <name>` brings the tab back at the PC.
 
