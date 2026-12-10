@@ -12,7 +12,8 @@ reasons: `.claude/skills/upload-newspaper/rules.md`.
 
 A crop spec is described in ``newspaper_crop``. ``--image`` uploads a crop made elsewhere
 (no edge check is possible then, so it needs ``--no-edge-check-because``).
-``--replace`` uploads a new version of an existing newspaper file of the same game.
+``--replace`` uploads a new version of an existing newspaper file of the same game, or of
+the same no-game file.
 ``--no-game-because`` uploads a piece that belongs to no game page (a youth team's title,
 a club piece): ``--classification אחר --about "<page>" --description "<what it is>"``.
 """
@@ -34,7 +35,7 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
     CropSpecError, before_after, check_edges, compose, kept_fraction, load_scan, load_spec,
 )
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    GAME_CAPS, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap,
+    GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap,
     game_page_title, counted_for_cap,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
@@ -48,11 +49,10 @@ _session = build_maccabipedia_session()
 
 def taken_hint(clip: NewspaperClip | NoGameClip) -> str:
     """What to do when the clip's name is taken: a table is one per game, so only --replace."""
-    if isinstance(clip, NoGameClip):
-        return ("give another piece its own --description; a new version of a no-game file is "
-                "not supported (--replace needs a game), so ask the maintainer")
     hint = "--replace it for a better version"
-    return hint if clip.is_table else f"{hint}, or give another piece its own --description"
+    if isinstance(clip, NoGameClip) or not clip.is_table:
+        return f"{hint}, or give another piece its own --description"
+    return hint
 
 
 class WikiCheckError(RuntimeError):
@@ -103,7 +103,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--whole-page-because", default="",
                    help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the whole page is the Maccabi story")
     p.add_argument("--replace", type=lambda s: re.sub(r"^(?:File|קובץ):", "", s.strip()),
-                   help="existing newspaper file of this game to upload a new version of")
+                   help="existing newspaper file of this game (or no-game file) to upload a new version of")
     p.add_argument("--comment", default="", help="upload summary (a default is used)")
     p.add_argument("--rename", action="store_true",
                    help="with --replace: rename to the convention name even without an 'עמוד N' suffix")
@@ -122,7 +122,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     if args.no_game_because:
         game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
                                               ("--game-page", args.game_page), ("--tier", args.tier),
-                                              ("--replace", args.replace),
                                               ("--rename", args.rename), ("--rename-only", args.rename_only))
                      if value]
         if game_only:
@@ -253,16 +252,43 @@ def current_sha1(file_name: str) -> str | None:
 
 def check_replace_target(file_name: str, game_page: str, data: bytes, clip: NewspaperClip) -> list[str]:
     text = file_text(file_name)
+    problems = replace_base_problems(file_name, text)
+    if problems:
+        return problems
+    link = re.search(r"שיוך משחק\s*=\s*([^\n|}]*)", text)
+    linked = link.group(1).strip() if link else ""
+    if not linked or resolved_title(linked) != game_page:
+        return [f"--replace: {file_name} is linked to {linked or 'no game'!r}, not to {game_page!r}"]
+    return replace_same_piece_problems(file_name, text, data, clip)
+
+
+def check_no_game_replace_target(file_name: str, data: bytes, clip: NoGameClip) -> list[str]:
+    """A new version of a no-game file: it must be one already (ללא משחק=כן, no game link),
+    about the same page, and the same piece (paper, date, סיווג)."""
+    text = file_text(file_name)
+    problems = replace_base_problems(file_name, text)
+    if problems:
+        return problems
+    if not re.search(rf"{NO_GAME_PARAM}\s*=\s*כן", text):
+        return [f"--replace: {file_name} is not a no-game file ({NO_GAME_PARAM}=כן); "
+                f"replace a game's file with the game params instead"]
+    if f"[[{clip.about_page}]]" not in text:
+        return [f"--replace: {file_name} is not about [[{clip.about_page}]]"]
+    return replace_same_piece_problems(file_name, text, data, clip)
+
+
+def replace_base_problems(file_name: str, text: str | None) -> list[str]:
     if text is None:
         return [f"--replace: {file_name} does not exist"]
     if not file_name.lower().endswith((".jpg", ".jpeg")):
         return [f"--replace: {file_name} is not a JPEG; the crop is uploaded as JPEG bytes"]
     if not any(f"{{{{{t}" in text for t in TEMPLATES.values()):
         return [f"--replace: {file_name} is not a newspaper file"]
-    link = re.search(r"שיוך משחק\s*=\s*([^\n|}]*)", text)
-    linked = link.group(1).strip() if link else ""
-    if not linked or resolved_title(linked) != game_page:
-        return [f"--replace: {file_name} is linked to {linked or 'no game'!r}, not to {game_page!r}"]
+    return []
+
+
+def replace_same_piece_problems(file_name: str, text: str, data: bytes,
+                                clip: NewspaperClip | NoGameClip) -> list[str]:
     for param, wanted in (("שם עיתון", clip.paper), ("תאריך פרסום", f"{clip.publish_date:%d-%m-%Y}"),
                           ("סיווג", clip.classification)):
         found = re.search(rf"{param}\s*=\s*([^\n|}}]*)", text)
@@ -350,10 +376,14 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
                           description=args.description, about_page=args.about,
                           classification=args.classification)
         check_page_exists(args.about, "--about page", article=True)
-        print(f"no game:   {args.no_game_because}\nabout:     {args.about}\nfile:      {clip.file_name}")
-        print(clip.page_text)
-        if file_text(clip.file_name) is not None:
-            print(f"EXISTS:    {clip.file_name} is already on the wiki; {taken_hint(clip)}")
+        file_name = args.replace or clip.file_name
+        print(f"no game:   {args.no_game_because}\nabout:     {args.about}\nfile:      {file_name}")
+        if args.replace:
+            print(f"replace:   a new version of {file_name}; its page text stays")
+        else:
+            print(clip.page_text)
+            if file_text(file_name) is not None:
+                print(f"EXISTS:    {file_name} is already on the wiki; {taken_hint(clip)}")
         if not (args.orig or args.image):
             print("info only: no image given (add --orig/--spec or --image to check a crop)")
             return 0
@@ -365,11 +395,14 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
 
     print(f"image:     {image.width}x{image.height} ({image.width * image.height / 1e6:.1f} MP)")
     data = image_bytes(args, image)
-    already_uploaded = current_sha1(clip.file_name) == hashlib.sha1(data).hexdigest()
+    already_uploaded = not args.replace and current_sha1(file_name) == hashlib.sha1(data).hexdigest()
     if already_uploaded:
-        print(f"finish:    the wiki already has exactly this image as {clip.file_name}; --apply now only purges")
+        print(f"finish:    the wiki already has exactly this image as {file_name}; --apply now only purges")
+    elif args.replace:
+        problems += image_problems(args, file_name, image, data)
+        problems += check_no_game_replace_target(file_name, data, clip)
     else:
-        problems += new_file_problems(args, clip, clip.file_name, image, data)
+        problems += new_file_problems(args, clip, file_name, image, data)
     save_previews(args, image, comparison)
     if problems:
         print("REFUSED:\n  " + "\n  ".join(problems))
@@ -377,16 +410,16 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
     if not args.apply:
         print("dry run: everything passes; add --apply to upload")
         return 0
-    comment = args.comment or f"העלאת עיתון: {clip.classification}"
+    comment = args.comment or ("גרסה חדשה של הקטע" if args.replace else f"העלאת עיתון: {clip.classification}")
     print_waived(overrides)
     from maccabipediabot.common.wiki_login import get_site
     from maccabipediabot.common.wiki_purge import purge_pages
     from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
     site = get_site()
     if not already_uploaded:
-        upload_file(site, clip.file_name, data, clip.page_text, comment)
-    purge_pages(site, [args.about, f"File:{clip.file_name}"])
-    print(f"uploaded: https://www.maccabipedia.co.il/File:{clip.file_name.replace(' ', '_')}")
+        upload_file(site, file_name, data, file_text(file_name) if args.replace else clip.page_text, comment)
+    purge_pages(site, [args.about, f"File:{file_name}"])
+    print(f"uploaded: https://www.maccabipedia.co.il/File:{file_name.replace(' ', '_')}")
     return 0
 
 

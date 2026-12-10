@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from maccabipediabot.maintenance.papers import upload_newspaper as tool
-from maccabipediabot.maintenance.papers.newspaper_names import NewspaperClip
+from maccabipediabot.maintenance.papers.newspaper_names import NewspaperClip, NoGameClip
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
 GAME = "כדורסל:29-10-1998 הכוכב האדום בלגרד נגד מכבי תל אביב - פיבא יורוליג"
@@ -118,7 +118,7 @@ def test_no_game_args_parse():
 @pytest.mark.parametrize("argv", [
     NO_GAME + ["--opponent", "מכבי יפו"],
     NO_GAME + ["--game-date", "24-06-1961"],
-    NO_GAME + ["--replace", "א.jpg"],
+    NO_GAME + ["--rename"],  # renames follow the game's convention name
     NO_GAME + ["--tier", "legendary"],  # no game, no cap
     [a for a in NO_GAME if a not in ("--about", 'מכבי "שמעון"')],
     NO_GAME[:NO_GAME.index("--no-game-because")] + ["--about", 'מכבי "שמעון"'],  # no game, no --no-game-because
@@ -145,11 +145,43 @@ def test_about_page_must_be_an_article(monkeypatch, ns):
     tool.check_page_exists("x", "game page")  # games are not held to it
 
 
-def test_taken_no_game_name_does_not_suggest_replace():
-    from maccabipediabot.maintenance.papers.newspaper_names import NoGameClip
-    clip = NoGameClip(paper="חדשות הספורט", publish_date=date(1961, 6, 26), sport=Sport.FOOTBALL,
-                      description="קבוצת הילדים", about_page='מכבי "שמעון"')
-    assert "--replace it" not in tool.taken_hint(clip)
+NO_GAME_CLIP = NoGameClip(paper="חדשות הספורט", publish_date=date(1961, 6, 26), sport=Sport.FOOTBALL,
+                          description="קבוצת הילדים מכבי שמעון זוכה בתואר המשולש",
+                          about_page='מכבי "שמעון"')
+NO_GAME_FILE = NO_GAME_CLIP.file_name
+NO_GAME_TEXT = NO_GAME_CLIP.page_text
+
+
+def test_taken_no_game_name_suggests_replace_or_another_description():
+    hint = tool.taken_hint(NO_GAME_CLIP)
+    assert "--replace it" in hint and "--description" in hint
+
+
+def test_no_game_args_accept_replace():
+    assert tool.parse_args(NO_GAME + ["--replace", f"קובץ:{NO_GAME_FILE}"]).replace == NO_GAME_FILE
+
+
+def test_no_game_replace_accepts_the_same_piece(wiki):
+    wiki(files={NO_GAME_FILE: NO_GAME_TEXT}, sha1={NO_GAME_FILE: "old"})
+    assert tool.check_no_game_replace_target(NO_GAME_FILE, DATA, NO_GAME_CLIP) == []
+
+
+@pytest.mark.parametrize("text, reason", [
+    (None, "does not exist"),
+    ("no template here", "not a newspaper file"),
+    (NO_GAME_TEXT.replace("|ללא משחק=כן\n", ""), "not a no-game file"),  # a game's file: use the game params
+    (NO_GAME_TEXT.replace('[[מכבי "שמעון"]]', "[[מכבי תל אביב]]"), "is not about"),
+    (NO_GAME_TEXT.replace("26-06-1961", "16-03-1961"), "תאריך פרסום"),
+    (NO_GAME_TEXT.replace("שם עיתון=חדשות הספורט", "שם עיתון=דבר"), "שם עיתון"),
+])
+def test_no_game_replace_refuses_a_different_piece(wiki, text, reason):
+    wiki(files={} if text is None else {NO_GAME_FILE: text}, sha1={NO_GAME_FILE: "old"})
+    assert reason in " ".join(tool.check_no_game_replace_target(NO_GAME_FILE, DATA, NO_GAME_CLIP))
+
+
+def test_no_game_replace_refuses_the_identical_image(wiki):
+    wiki(files={NO_GAME_FILE: NO_GAME_TEXT}, sha1={NO_GAME_FILE: hashlib.sha1(DATA).hexdigest()})
+    assert "exactly this image" in " ".join(tool.check_no_game_replace_target(NO_GAME_FILE, DATA, NO_GAME_CLIP))
 
 
 def test_no_game_dry_run_refuses_a_missing_about_page(monkeypatch, capsys):
