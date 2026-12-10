@@ -21,10 +21,12 @@ files are next re-parsed. This does the whole rename
    games (football ``משחק1=[[title|label]]``, basketball/volleyball ``משחק קודם/הבא
    בסדרה=title``), prose links on players and articles, the redirects to the old title
    (no double redirects), and the page's own summary.
-5. Purge, files first: the edited pages, files already tagged with the new title,
-   football tickets of the date (found by file name), the opponent pages and their hub,
-   and every page the game page links to (season, competition, players, stadium,
-   referee), all of which list games from Cargo.
+5. Purge, files first: the edited files, files already tagged with the new title,
+   football tickets of the date (found by file name); then every page that links an old
+   name, edited or not (series links, or a Cargo list on a season, date, referee or
+   category page), the opponent pages and their hub, and every page the game page links
+   to (season, competition, players, stadium, referee). A redirect is resolved and its
+   target purged.
 6. Verify: one games-table row at the new title, none at the old one.
 
     uv run python -m maccabipediabot.maintenance.media_links.move_game_page \

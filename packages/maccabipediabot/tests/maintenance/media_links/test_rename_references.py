@@ -39,6 +39,8 @@ def test_relink_follows_aliases_and_fixes_redirect_pages():
     (f"[[{OLD}#שערים|השערים]]", f"[[{NEW}#שערים|השערים]]"),
     (f"#הפניה [[{OLD}#שערים]]", f"#הפניה [[{NEW}#שערים]]"),
     (f"[[קובץ:א.jpg|ממוזער|ראו [[{OLD}|המשחק]]]]", f"[[קובץ:א.jpg|ממוזער|ראו [[{NEW}|המשחק]]]]"),
+    (f"[[{OLD}|ניצחון [2:1]]]", f"[[{NEW}|ניצחון [2:1]]]"),
+    (f"[[{OLD}|ראו [http://x.co y]]]", f"[[{NEW}|ראו [http://x.co y]]]"),
 ])
 def test_relink_keeps_colon_anchor_and_finds_links_in_captions(before, after):
     assert relink(before, {OLD}, NEW) == (after, 1)

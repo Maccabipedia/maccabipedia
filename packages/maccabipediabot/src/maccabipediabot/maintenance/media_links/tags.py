@@ -130,10 +130,12 @@ def retag(text: str, old_title: str, new_title: str, *, keep_links: bool = False
 
 
 # A wiki link, with or without a label: [[target]] or [[target|label]].
-# The label may not hold "[" so that a link inside a file's caption
-# ([[קובץ:x.jpg|thumb|ראו [[game]]]]) is matched on its own, not swallowed by the file link.
+# The label may hold single-bracket groups ("[2:1]", "[http://x y]") but no "[[", so that
+# a link inside a file's caption ([[קובץ:x.jpg|thumb|ראו [[game]]]]) is matched on its
+# own, not swallowed by the file link.
 _WIKILINK_RE = re.compile(
-    r"\[\[(?P<colon>\s*:)?(?P<target>[^|\]\[#\n]+)(?P<anchor>#[^|\]\[\n]*)?(?P<rest>(?:\|[^\]\[\n]*)?\]\])")
+    r"\[\[(?P<colon>\s*:)?(?P<target>[^|\]\[#\n]+)(?P<anchor>#[^|\]\[\n]*)?"
+    r"(?P<rest>(?:\|(?:[^\[\]\n]|\[[^\[\]\n]*\])*)?\]\])")
 
 
 def relink(text: str, old_titles: set[str], new_title: str) -> tuple[str, int]:
