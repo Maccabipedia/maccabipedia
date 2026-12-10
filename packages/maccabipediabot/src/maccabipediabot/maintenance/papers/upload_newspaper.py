@@ -330,8 +330,7 @@ def main(argv: list[str] | None = None) -> int:
         print("dry run: everything passes; add --apply to upload")
         return 0
     comment = args.comment or ("חיתוך לכתבה על מכבי בלבד" if args.replace else f"העלאת עיתון: {clip.classification}")
-    if overrides:
-        comment += " | " + "; ".join(overrides)  # the maintainer sees why a check was waived
+    print_waived(overrides)
     if not already_uploaded:
         from maccabipediabot.common.wiki_login import get_site
         from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
@@ -378,9 +377,8 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
     if not args.apply:
         print("dry run: everything passes; add --apply to upload")
         return 0
-    comment = args.comment or f"העלאת עיתון ללא משחק: {args.no_game_because}"
-    if overrides:
-        comment += " | " + "; ".join(overrides)
+    comment = args.comment or f"העלאת עיתון: {clip.classification}"
+    print_waived(overrides)
     from maccabipediabot.common.wiki_login import get_site
     from maccabipediabot.common.wiki_purge import purge_pages
     from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
@@ -390,6 +388,13 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
     purge_pages(site, [args.about, f"File:{clip.file_name}"])
     print(f"uploaded: https://www.maccabipedia.co.il/File:{clip.file_name.replace(' ', '_')}")
     return 0
+
+
+def print_waived(overrides: list[str]) -> None:
+    """Why a check was waived is for whoever runs the tool, not for the file's history:
+    the upload summary stays a short line a reader of the wiki understands."""
+    for note in overrides:
+        print(f"waived:    {note}")
 
 
 def rename_only(args: argparse.Namespace, clip: NewspaperClip, game_page: str) -> int:

@@ -149,7 +149,9 @@ same params.
   - **off_rule:** a blank edge in plain gutter can hide whole lines of the article
     without cutting a letter. Zoom in, then name that edge in `--blanks-read`.
   - Every waived check (`--accept-edge`, `--blanks-read`, `--whole-page-because`) is
-    written into the upload summary and drawn in orange on the before/after. Waive only
+    printed in the run (`waived:`) and drawn in orange on the before/after; the upload
+    summary stays a short line for wiki readers (`העלאת עיתון: <סיווג>`), the maintainer's
+    call on 2026-12-10. Waive only
     a real rule, frame line or seam. A blank whose edge sits on an ad's black frame
     leaves the frame as a bar, so run the blank past it. A waiver also hides a real
     cut: an edge waived as "on the frame" sat 30 px above it and cut the last line
