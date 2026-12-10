@@ -63,6 +63,9 @@ ALWAYS_PURGE = ("עמוד ראשי", "פורטל שחקנים")
 # their seasons, opponents and players, in their own namespaces.
 CONTENT_NS = [0, 3001, 3003]
 PURGE_RETRIES, PURGE_PAUSE_SECONDS = 2, 1
+# Query pages that list every game: a purge times out on the host every time, and they
+# link a game only through their query, so a stale link table there misleads no reader.
+NEVER_PURGE = frozenset({"QueryGames", "T"})
 CARGO_TRIES, CARGO_PAUSE_SECONDS = 4, 5
 REDIRECT_RE = re.compile(r"^\s*#(?:REDIRECT|הפניה)\s*\[\[([^\]|#]+)", re.IGNORECASE)
 
@@ -227,7 +230,8 @@ def _fix_linkers(site: pw.Site, move: Move, names: set[str], to_purge: set[str],
         # Every linker lists this game (series links, or a Cargo list on a season, date,
         # referee or category page), so each is purged, edited or not; until then its
         # link table still names the old title.
-        to_purge.add(title)
+        if title not in NEVER_PURGE:
+            to_purge.add(title)
         if not rewrite_references(text, names, move.new, keep_links=True)[1]:
             continue
         keep_links = not title.startswith("קובץ:")  # a media tag must be a bare title
