@@ -894,6 +894,39 @@ the season rows of the five caller pages. **232/232 seasons identical.**
 `כדורגל:עונות` 0.60 → 0.37, `כדורסל:עונות` 0.53 → 0.32, `כדורעף:עונות` 0.32 → 0.16,
 0 script errors.
 
+## Family numbers on שושלות מכביסטיות: `Module:Dynasties`
+
+Each `{{שושלת}}` tile names its people (`|אנשים=` links, `|ללא דף=` for people without a page)
+and its sport (`|ענף=`: כדורגל / כדורסל / כדורעף, or כדוריד for no records). The template calls
+`period` for the "555 הופעות במכבי · 1973–2006" line and `order` for the tile's CSS `order`, so
+each grid sorts itself (most games first, then the earlier family, no records last in page order)
+and editors never type numbers or sort tiles. It replaced a weekly bot that rewrote the page.
+
+- **Three queries per sport per page, whatever the number of tiles.** The first tile of a sport
+  queries every player of that sport (GROUP BY name), every coach, and the latest season's first
+  game, and stores each person in a page variable. Measured: 900 football, 416 basketball, 272
+  volleyball players; the page renders in ~0.85 s against 0.18 s with typed numbers, and it is
+  re-rendered only by an edit or the 3-hourly purge (`maintenance/purge_main_page.py`, which
+  lists the pages that show live game data).
+- **Games_Events has rows with no player name**, and Cargo hands NULL to Lua as `nil`: a
+  `records[row.name]` with no guard is "table index is nil" on the live page.
+- **`prop=templates` lists the module as `יחידה:Dynasties`**, the local namespace name. A gate
+  checking for `Module:…` fails on a render that did use the override.
+- **A family whose records stop matching loses its line quietly**, it does not raise: a renamed
+  player page or a `|ללא דף=` spelling that no longer matches the records moves the tile to the
+  end of its group with no numbers. Chosen on purpose (the owner wanted nothing that breaks the
+  page); the bot used to refuse to save instead. When a tile loses its numbers, check its names
+  against the records first.
+- **A person named twice in one tile counts once** (a link and `|ללא דף=`); the bot counted twice.
+- **`numbers.games == 1 and 'x' or y` is refused by the firewall** (the `or … ==` rule above),
+  the same as in a condition. Write every such choice as an `if`.
+
+Gate `compare_dynasties.py` (single-use: it needs the typed numbers the switch removes): renders every tile of the LIVE page through the unsaved module in one
+parse and compares each numbers line with the typed `|מדד=`/`|שנים=` and each grid's order with
+the page's order; `--selftest` gives each tile the next sport and must disagree (48 of 54). Run
+against today's page it found one difference, two games added after the bot's last run, which the
+old bot also reported in a dry run: so 54/54 agree on today's data.
+
 ## `switch_template_prod.py`
 
 The last step of a rollout, runnable without a paste: `apply` refuses unless

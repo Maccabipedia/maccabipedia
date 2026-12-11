@@ -55,6 +55,8 @@ local PAGES = {
 		'infra/lua_modules/Module_SeasonTrophies.lua',
 	['Module:FootballCompetition'] =
 		'infra/lua_modules/Module_FootballCompetition.lua',
+	['Module:Dynasties'] =
+		'infra/lua_modules/Module_Dynasties.lua',
 	['Module:FootballDate'] =
 		'infra/lua_modules/Module_FootballDate.lua',
 }
