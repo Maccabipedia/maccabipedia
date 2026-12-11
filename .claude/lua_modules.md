@@ -912,10 +912,16 @@ and editors never type numbers or sort tiles. It replaced a weekly bot that rewr
   `records[row.name]` with no guard is "table index is nil" on the live page.
 - **`prop=templates` lists the module as `יחידה:Dynasties`**, the local namespace name. A gate
   checking for `Module:…` fails on a render that did use the override.
+- **A family whose records stop matching loses its line quietly**, it does not raise: a renamed
+  player page or a `|ללא דף=` spelling that no longer matches the records moves the tile to the
+  end of its group with no numbers. Chosen on purpose (the owner wanted nothing that breaks the
+  page); the bot used to refuse to save instead. When a tile loses its numbers, check its names
+  against the records first.
+- **A person named twice in one tile counts once** (a link and `|ללא דף=`); the bot counted twice.
 - **`numbers.games == 1 and 'x' or y` is refused by the firewall** (the `or … ==` rule above),
   the same as in a condition. Write every such choice as an `if`.
 
-Gate `compare_dynasties.py`: renders every tile of the LIVE page through the unsaved module in one
+Gate `compare_dynasties.py` (single-use: it needs the typed numbers the switch removes): renders every tile of the LIVE page through the unsaved module in one
 parse and compares each numbers line with the typed `|מדד=`/`|שנים=` and each grid's order with
 the page's order; `--selftest` gives each tile the next sport and must disagree (48 of 54). Run
 against today's page it found one difference, two games added after the bot's last run, which the

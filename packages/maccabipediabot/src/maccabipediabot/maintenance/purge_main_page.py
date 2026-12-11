@@ -20,11 +20,15 @@ PAGE_TITLES = [
 
 def purge_pages() -> None:
     site = get_site()
+    failed = []
     for title in PAGE_TITLES:
         page = pw.Page(site, title)
         logging.info(f'Purging page: {page.title()}')
         if not page.purge():
-            raise RuntimeError(f'Failed to purge {page.title()}')
+            failed.append(title)
+    # One page failing still lets the others refresh; the run fails afterwards so the alert fires.
+    if failed:
+        raise RuntimeError(f'Failed to purge {", ".join(failed)}')
     logging.info('Purge successful')
 
 

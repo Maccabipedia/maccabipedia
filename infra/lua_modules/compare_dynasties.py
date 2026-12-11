@@ -1,8 +1,9 @@
-"""Production gate for Module:Dynasties: does every tile on שושלות מכביסטיות get the same numbers
-and the same place the weekly job gave it?
+"""Production gate for Module:Dynasties, for its first switch: does every tile on שושלות מכביסטיות get
+the numbers and the place that the retired weekly bot typed into the page?
 
-Reads the LIVE page, whose |מדד= / |שנים= and tile order the job (maintenance/dynasties_numbers.py)
-wrote from the game records. Renders every tile through the UNSAVED module (TemplateSandbox, no
+Reads the LIVE page while it still carries the typed |מדד= / |שנים= and the bot's tile order. Once the
+page no longer types them, this gate has nothing to compare against: it is single-use. Renders every
+tile through the UNSAVED module (TemplateSandbox, no
 edit), in one parse so the page variables are shared as on the real page, and checks per tile:
   - the numbers line equals the one the template builds today from |מדד= and |שנים=;
   - inside each grid the CSS order never decreases, so the grid shows the job's order.

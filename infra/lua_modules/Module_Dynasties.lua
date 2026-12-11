@@ -228,7 +228,8 @@ function p.order(frame)
 	end
 	local order = -numbers.games * DAY_SPAN + tonumber(y) * 400 + tonumber(m) * 32 + tonumber(d)
 	if order < LOWEST_ORDER then
-		error('Dynasties: ' .. numbers.games .. ' games is past what a CSS order can hold', 0)
+		-- Far past any family today; a script error on the page would be worse than a tie.
+		order = LOWEST_ORDER
 	end
 	return tostring(order)
 end
