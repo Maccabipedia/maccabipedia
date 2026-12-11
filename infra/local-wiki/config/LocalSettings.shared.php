@@ -514,7 +514,10 @@ if ( is_dir( "$IP/customizations" ) ) {
 	);
 }
 
-$wgResourceLoaderMaxage = ['versioned' => 31536000, 'unversioned' => 86400];
+// 'unversioned' covers the page's main stylesheet link and the startup script, the only load.php
+// URLs without a version. MediaWiki's default (5 min) means a skin or Common.css/js deploy reaches
+// readers within minutes; it was 24h here, which kept old styles in browsers for a day after a deploy.
+$wgResourceLoaderMaxage = ['versioned' => 31536000, 'unversioned' => 300];
 
 $wgHooks['BeforePageDisplay'][] = function (&$out) {
 	$out->addModules('ext.customScripts');

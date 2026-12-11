@@ -126,10 +126,11 @@ MACCABIPEDIA_LOCAL_URL=https://www.maccabipedia.co.il \
   Without a version bump there is nothing to witness here — you can only conclude
   "prod still works," not "my bytes are live." State that limitation honestly
   rather than implying the deploy is confirmed.
-- **CSS may look stale for up to 24h.** `load.php` style responses are sent
-  `cache-control: max-age=86400` with no version param, so browser + CDN keep
-  the old stylesheet. To verify immediately, hard-refresh (Ctrl/Cmd+Shift+R) or
-  cache-bust: `curl ".../load.php?...&skin=maccabipedia&cb=$(date +%s)"`. For
-  all visitors at once, purge the CDN/nginx cache for `load.php` styles.
+- **CSS may look stale for up to ~5 minutes.** The page's main stylesheet link
+  has no version param, so browsers keep it for
+  `$wgResourceLoaderMaxage['unversioned']` (300 s, MediaWiki's default; it was
+  86400 until December 2026). nginx does not cache `load.php`, so there is
+  nothing to purge. To verify immediately, hard-refresh (Ctrl/Cmd+Shift+R) or
+  cache-bust: `curl ".../load.php?...&skin=maccabipedia&cb=$(date +%s)"`.
 - The interactive browser test is `localhost`-pinned, so only the scaffold
   (HTTP) test applies against prod.
