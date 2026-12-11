@@ -32,6 +32,7 @@ SUITES = [
     'infra/lua_modules/tests/test_perplayer_schema.lua',
     'infra/lua_modules/tests/test_basketball.lua',
     'infra/lua_modules/tests/test_basketball_season_table.lua',
+    'infra/lua_modules/tests/test_dynasties.lua',
 ]
 RENDERER = Path('infra/lua_modules/Module_StatsBlock.lua')
 BLOCK_SHIM = Path('infra/lua_modules/Module_FootballStatsBlock.lua')
@@ -43,6 +44,7 @@ SEASON_TABLE_BB = Path('infra/lua_modules/Module_BasketballSeasonTable.lua')
 PLAYER_STATS = Path('infra/lua_modules/Module_FootballPlayerStats.lua')
 DATE = Path('infra/lua_modules/Module_FootballDate.lua')
 TROPHIES = Path('infra/lua_modules/Module_SeasonTrophies.lua')
+DYNASTIES = Path('infra/lua_modules/Module_Dynasties.lua')
 COMPETITION = Path('infra/lua_modules/Module_FootballCompetition.lua')
 FIELDS_BB = Path('infra/lua_modules/Module_BasketballQueries_Fields.lua')
 BLOCKS_BB = Path('infra/lua_modules/Module_BasketballStatsBlocks.lua')
@@ -307,6 +309,44 @@ MUTATIONS = [
      "if stored(frame, marker) == '' then", 'if true then'),
     ('trophies: the sports share one list', TROPHIES,
      "'SeasonTrophies|' .. sport .. '|' .. season", "'SeasonTrophies|' .. season"),
+    # Module:Dynasties - who is counted, how the line reads, the order, the guards, the cache.
+    ('dynasties: football counts every event, not appearances', DYNASTIES,
+     "where = 'Team=1 AND EventType IN (1,5)' },", "where = 'Team=1' },"),
+    ('dynasties: basketball counts games not played', DYNASTIES,
+     "date = 'G.Date', where = 'E.Team=1 AND E.IsPlayed=1' },\n\t\tgames = 'Basketball_Games',",
+     "date = 'G.Date', where = 'E.Team=1' },\n\t\tgames = 'Basketball_Games',"),
+    ('dynasties: volleyball reads the basketball games', DYNASTIES,
+     "games = 'Volleyball_Games',", "games = 'Basketball_Games',"),
+    ('dynasties: events counted instead of games', DYNASTIES,
+     "')=last, COUNT(DISTINCT ' .. players.page", "')=last, COUNT(' .. players.page"),
+    ('dynasties: the namespace stays on basketball links', DYNASTIES,
+     "local NAMESPACE_PREFIX = { 'כדורסל', 'כדורעף' }", "local NAMESPACE_PREFIX = { 'כדורעף' }"),
+    ('dynasties: unlinked people ignored', DYNASTIES,
+     "for _, name in ipairs(mw.text.split(unlinked, ',')) do", "for _, name in ipairs({}) do"),
+    ('dynasties: a person named twice counted twice', DYNASTIES,
+     "if name ~= '' and not seen[name] then", "if name ~= '' then"),
+    ('dynasties: coaching adds no years', DYNASTIES,
+     "if row.first < record.first then record.first = row.first end\n", "\n"),
+    ('dynasties: a family keeps only its last member', DYNASTIES,
+     'numbers.games = numbers.games + games', 'numbers.games = games'),
+    ('dynasties: a player of last season counts as active', DYNASTIES,
+     'active = last >= seasonStart }', 'active = last >= first }'),
+    ('dynasties: the oldest season taken as the latest', DYNASTIES,
+     "orderBy = 'Season DESC'", "orderBy = 'Season'"),
+    ('dynasties: one game reads as 1 הופעות', DYNASTIES,
+     'if numbers.games == 1 then', 'if numbers.games == 0 then'),
+    ('dynasties: fewer games sort first', DYNASTIES,
+     'local order = -numbers.games * DAY_SPAN', 'local order = numbers.games * DAY_SPAN'),
+    ('dynasties: families without records sort first', DYNASTIES,
+     'local NO_RECORDS_ORDER = DAY_SPAN', 'local NO_RECORDS_ORDER = -DAY_SPAN'),
+    ('dynasties: a truncated result passes as a short answer', DYNASTIES,
+     'if #rows >= ROW_LIMIT then', 'if false then'),
+    ('dynasties: a misspelled sport shows no numbers', DYNASTIES,
+     'if declaration == nil then', 'if false then'),
+    ('dynasties: every tile queries again', DYNASTIES,
+     "if stored(frame, marker) == '' then", 'if true then'),
+    ('dynasties: the sports share their records', DYNASTIES,
+     "return 'Dynasties|' .. sport .. '|' .. key", "return 'Dynasties|' .. key"),
     # Module:FootballPlayerStats - each number's semantics, the cache, the name.
     ('player stats: games cells count event rows', PLAYER_STATS, "if cell.grain == 'games' then", 'if false then'),
     ('player stats: games not distinct', PLAYER_STATS, "'COUNT(DISTINCT CASE WHEN '", "'COUNT(CASE WHEN '"),
