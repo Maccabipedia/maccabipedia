@@ -1,0 +1,32 @@
+name: Refresh dynasties numbers
+on:
+  schedule:
+    # Sundays, early morning Israel time, after the weekend's games are uploaded.
+    - cron: "23 4 * * 0"
+  workflow_dispatch:
+
+jobs:
+  refresh-dynasties-numbers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: 3.11
+          architecture: x64
+      - uses: astral-sh/setup-uv@v7
+      - name: Install dependencies
+        run: uv sync
+      - name: Recompute the families' games and years on the dynasties page
+        env:
+          PYWIKIBOT_DIR: packages/maccabipediabot/src/maccabipediabot/pywikibot_configs/
+          MACCABIPEDIA_BOT_USERNAME: ${{ secrets.MACCABIPEDIA_BOT_USERNAME }}
+          MACCABIPEDIA_BOT_PASSWORD: ${{ secrets.MACCABIPEDIA_BOT_PASSWORD }}
+        run: uv run python -m maccabipediabot.maintenance.dynasties_numbers --live
+  workflow-keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - uses: liskin/gh-workflow-keepalive@v1
