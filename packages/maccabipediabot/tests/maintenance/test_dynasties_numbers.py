@@ -1,16 +1,20 @@
 import datetime
 
+import pytest
+
 from maccabipediabot.maintenance.dynasties_numbers import (
-    FamilyNumbers, PersonRecord, family_members, family_numbers, refresh_page, update_tile, years_text,
+    FamilyNumbers, PageStructureError, PersonRecord, family_members, family_numbers, refresh_page, update_tile,
+    years_text,
 )
 
 TODAY = datetime.date(2026, 12, 11)
-SEASON_START = "2026-07-01"
+SEASON_START = "2026-08-20"
+STARTS = {"כדורגל": SEASON_START}
 
 BRUMER = "{{שושלת\n|אנשים=[[גדי ברומר]] ו[[אלון ברומר]]\n|קשר=תאומים\n|מדד=500 הופעות\n|שנים=1991–2004\n}}"
 MERIMOVICH = "{{שושלת\n|אנשים=[[מנחם מרימוביץ']] ו[[יוסף מרימוביץ'|יוסל'ה מרימוביץ']]\n}}"
 TURIKA = "{{שושלת\n|אנשים=[[אברהם טוריקה]] ופנחס טוריקה\n|ללא דף=פנחס טוריקה\n}}"
-LAMPERT = "{{שושלת\n|אנשים=דוד למפרט, דב למפרט ומשה למפרט\n|מדד=3 הופעות\n}}"
+LAMPERT = "{{שושלת\n|אנשים=דוד למפרט, דב למפרט ומשה למפרט\n}}"
 BLATT = "{{שושלת\n|אנשים=[[כדורסל: דייוויד בלאט|דיוויד בלאט]] ובנו [[כדורסל:תמיר בלאט|תמיר בלאט]]\n}}"
 
 FOOTBALL = {
@@ -60,11 +64,11 @@ def test_update_tile_adds_the_numbers_after_the_names():
 
 
 def test_update_tile_removes_the_numbers_when_there_are_no_records():
-    assert update_tile(LAMPERT, None) == "{{שושלת\n|אנשים=דוד למפרט, דב למפרט ומשה למפרט\n}}"
+    assert update_tile(LAMPERT.replace("}}", "|מדד=3 הופעות\n}}"), None) == "{{שושלת\n|אנשים=דוד למפרט, דב למפרט ומשה למפרט\n}}"
 
 
 def test_refresh_sorts_by_games_puts_unrecorded_last_and_keeps_the_rest():
-    refreshed = refresh_page(page(LAMPERT, TURIKA, MERIMOVICH, BRUMER), {"כדורגל": FOOTBALL}, TODAY)
+    refreshed = refresh_page(page(LAMPERT, TURIKA, MERIMOVICH, BRUMER), {"כדורגל": FOOTBALL}, STARTS, TODAY)
     order = [refreshed.index(name) for name in ("גדי ברומר", "מנחם מרימוביץ'", "אברהם טוריקה", "דוד למפרט")]
     assert order == sorted(order)
     assert "|מדד=545 הופעות\n|שנים=1991–2004" in refreshed
@@ -73,14 +77,34 @@ def test_refresh_sorts_by_games_puts_unrecorded_last_and_keeps_the_rest():
 
 
 def test_refresh_updates_the_as_of_date():
-    assert "נכון לדצמבר 2026" in refresh_page(page(BRUMER), {"כדורגל": FOOTBALL}, TODAY)
+    assert "נכון לדצמבר 2026" in refresh_page(page(BRUMER), {"כדורגל": FOOTBALL}, STARTS, TODAY)
 
 
-def test_refresh_uses_the_records_of_the_tiles_sport():
-    refreshed = refresh_page(page(BRUMER, sport="כדורסל"), {"כדורגל": FOOTBALL}, TODAY)
-    assert "|מדד=" not in refreshed
+def test_refresh_does_not_use_another_sports_records():
+    refreshed = refresh_page(page(BRUMER, sport="כדורסל"), {"כדורגל": FOOTBALL}, STARTS, TODAY)
+    assert "|מדד=500 הופעות" in refreshed
 
 
 def test_refresh_is_stable_when_nothing_changed():
-    once = refresh_page(page(LAMPERT, TURIKA, MERIMOVICH, BRUMER), {"כדורגל": FOOTBALL}, TODAY)
-    assert refresh_page(once, {"כדורגל": FOOTBALL}, TODAY) == once
+    once = refresh_page(page(LAMPERT, TURIKA, MERIMOVICH, BRUMER), {"כדורגל": FOOTBALL}, STARTS, TODAY)
+    assert refresh_page(once, {"כדורגל": FOOTBALL}, STARTS, TODAY) == once
+
+
+def test_grids_of_a_sport_without_records_are_left_as_they_are():
+    handball = page(LAMPERT, BRUMER, sport="כדוריד")
+    assert refresh_page(handball, {"כדורגל": FOOTBALL}, STARTS, TODAY) == handball.replace("לנובמבר", "לדצמבר")
+
+
+@pytest.mark.parametrize("broken", [
+    page(BRUMER).replace("}}</div>", "}}\n</div>"),
+    page(BRUMER, TURIKA).replace("}}{{שושלת", "}}\n{{שושלת"),
+    page(BRUMER.replace("|קשר=תאומים", "|קשר=<ref>{{מקור\n|שם=x\n}}</ref>")),
+])
+def test_a_page_whose_grids_are_not_plain_tiles_is_refused(broken):
+    with pytest.raises(PageStructureError):
+        refresh_page(broken, {"כדורגל": FOOTBALL}, STARTS, TODAY)
+
+
+def test_a_family_that_loses_its_records_is_refused_not_wiped():
+    with pytest.raises(PageStructureError):
+        refresh_page(page(BRUMER), {"כדורגל": {"מנחם מרימוביץ'": FOOTBALL["מנחם מרימוביץ'"]}}, STARTS, TODAY)

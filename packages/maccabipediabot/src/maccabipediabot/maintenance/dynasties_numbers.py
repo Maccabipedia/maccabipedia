@@ -12,7 +12,7 @@ them) for people shown without a link because they have no page.
 What is counted, per person, summed over the family:
   - games played: distinct game pages where the person appears for Maccabi (coaching is not counted)
   - years: first and last game, as player or as coach
-  - active: a game in the current season (from July 1)
+  - active: a game since the first game of the sport's latest season
 
 Usage:
     uv run python -m maccabipediabot.maintenance.dynasties_numbers          # dry run: prints the diff
@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import difflib
+import html
 import logging
 import re
 from dataclasses import dataclass
@@ -39,7 +40,6 @@ EDIT_SUMMARY = "בוט: עדכון מספר ההופעות והשנים של ה�
 CARGO_LIMIT = 500
 
 TILE = re.compile(r"\{\{שושלת\n.*?\n\}\}", re.DOTALL)
-GRID = re.compile(r'(<div class="dynasty-grid">)((?:\{\{שושלת\n.*?\n\}\})+)(</div>)', re.DOTALL)
 SECTION_TITLE = re.compile(r"\{\{פרק\n\|כותרת=([^\n]+)")
 LINK_TARGET = re.compile(r"\[\[\s*([^|\]]+?)\s*(?:\|[^\]]*)?\]\]")
 NAMESPACE_PREFIX = re.compile(r"^(?:כדורסל|כדורעף)\s*:\s*")
@@ -130,18 +130,53 @@ def section_of(text: str, position: int) -> str:
     return titles[-1].group(1).strip() if titles else ""
 
 
-def refresh_page(text: str, records_by_sport: dict[str, dict[str, PersonRecord]], today: datetime.date) -> str:
-    season_start = datetime.date(today.year if today.month >= 7 else today.year - 1, 7, 1).isoformat()
+class PageStructureError(RuntimeError):
+    """The page no longer has the shape this job edits safely; it refuses to save rather than guess."""
 
-    def refresh_grid(grid: re.Match) -> str:
-        records = records_by_sport.get(section_of(text, grid.start()), {})
-        tiles = TILE.findall(grid.group(2))
-        numbered = [(family_numbers(family_members(t), records, season_start), t) for t in tiles]
-        numbered.sort(key=lambda pair: sort_key(pair[0]))
-        return grid.group(1) + "".join(update_tile(t, n) for n, t in numbered) + grid.group(3)
 
-    refreshed = GRID.sub(refresh_grid, text)
-    return DATA_DATE.sub(f"נכון ל{HEBREW_MONTHS[today.month - 1]} {today.year}", refreshed)
+GRID_OPEN = '<div class="dynasty-grid">'
+
+
+def _split_grid(body: str) -> list[str]:
+    """The tiles of a grid body, refusing anything but tiles glued end to end, one |param= per line."""
+    tiles = TILE.findall(body)
+    if "".join(tiles) != body:
+        raise PageStructureError(f"a grid holds something besides tiles: {body[:80]!r}")
+    for tile in tiles:
+        inner = tile.split("\n")[1:-1]
+        if not inner or any(not line.startswith("|") for line in inner):
+            raise PageStructureError(f"a tile has a line that is not a |param=: {tile[:80]!r}")
+    return tiles
+
+
+def refresh_page(text: str, records_by_sport: dict[str, dict[str, PersonRecord]],
+                 season_starts: dict[str, str], today: datetime.date) -> str:
+    """Refresh every grid in a sport with records; grids of other sports are left exactly as they are."""
+    pieces, position, tiles_seen = [], 0, 0
+    while (start := text.find(GRID_OPEN, position)) != -1:
+        body_start = start + len(GRID_OPEN)
+        end = text.find("</div>", body_start)
+        if end == -1:
+            raise PageStructureError("a grid is never closed")
+        tiles = _split_grid(text[body_start:end])
+        tiles_seen += len(tiles)
+        sport = section_of(text, start)
+        body = text[body_start:end]
+        if sport in records_by_sport:
+            numbered = []
+            for tile in tiles:
+                numbers = family_numbers(family_members(tile), records_by_sport[sport], season_starts[sport])
+                if numbers is None and tile_param(tile, "מדד") is not None:
+                    raise PageStructureError(f"a family with numbers now has no records: {tile[:80]!r}")
+                numbered.append((numbers, tile))
+            numbered.sort(key=lambda pair: sort_key(pair[0]))
+            body = "".join(update_tile(tile, numbers) for numbers, tile in numbered)
+        pieces.append(text[position:body_start] + body)
+        position = end
+    pieces.append(text[position:])
+    if tiles_seen != text.count("{{שושלת"):
+        raise PageStructureError(f"{text.count('{{שושלת')} tiles on the page but {tiles_seen} inside grids")
+    return DATA_DATE.sub(f"נכון ל{HEBREW_MONTHS[today.month - 1]} {today.year}", "".join(pieces))
 
 
 # ---- game records ----
@@ -151,9 +186,9 @@ PLAYER_QUERIES = {
     "כדורגל": dict(tables="Games_Events", field_prefix="", join_on=None, date="Date",
                    where="Team=1 AND EventType IN (1,5)"),
     "כדורסל": dict(tables="Basketball_Player_Game_Events_Summary=E,Basketball_Games=G", field_prefix="E.",
-                   join_on="E._pageName=G._pageName", date="G.Date", where="E.Team=1"),
+                   join_on="E._pageName=G._pageName", date="G.Date", where="E.Team=1 AND E.IsPlayed=1"),
     "כדורעף": dict(tables="Volleyball_Players_Game_Events=E,Volleyball_Games=G", field_prefix="E.",
-                   join_on="E._pageName=G._pageName", date="G.Date", where="E.Team=1"),
+                   join_on="E._pageName=G._pageName", date="G.Date", where="E.Team=1 AND E.IsPlayed=1"),
 }
 COACH_TABLES = {"כדורגל": "Football_Games", "כדורסל": "Basketball_Games", "כדורעף": "Volleyball_Games"}
 
@@ -179,13 +214,25 @@ def fetch_records(site: pywikibot.APISite, sport: str, names: list[str]) -> dict
                              f"COUNT(DISTINCT {prefix}_pageName)=g",
                       group_by=f"{prefix}PlayerName",
                       where=f"{query['where']} AND {prefix}PlayerName IN ({_quoted(names)})"):
-        records[row["n"]] = PersonRecord(games=int(row["g"]), first=row["f"], last=row["l"])
+        records[html.unescape(row["n"])] = PersonRecord(games=int(row["g"]), first=row["f"], last=row["l"])
     for row in _cargo(site, tables=COACH_TABLES[sport], fields="CoachMaccabi=n,MIN(Date)=f,MAX(Date)=l",
                       group_by="CoachMaccabi", where=f"CoachMaccabi IN ({_quoted(names)})"):
-        played = records.get(row["n"], PersonRecord(games=0, first=row["f"], last=row["l"]))
-        records[row["n"]] = PersonRecord(games=played.games, first=min(played.first, row["f"]),
+        name = html.unescape(row["n"])
+        played = records.get(name, PersonRecord(games=0, first=row["f"], last=row["l"]))
+        records[name] = PersonRecord(games=played.games, first=min(played.first, row["f"]),
                                          last=max(played.last, row["l"]))
+    if not records:
+        raise RuntimeError(f"no {sport} records for any of {len(names)} people; refusing to wipe the numbers")
     return records
+
+
+def fetch_season_start(site: pywikibot.APISite, sport: str) -> str:
+    """Date of the first game of the latest season with games: whoever played since then is active.
+
+    Each sport starts its season at a different time, and between seasons the last one still counts."""
+    table = COACH_TABLES[sport]
+    latest = _cargo(site, tables=table, fields="MAX(Season)=s")[0]["s"]
+    return _cargo(site, tables=table, fields="MIN(Date)=d", where=f'Season="{latest}"')[0]["d"]
 
 
 def names_by_sport(text: str) -> dict[str, list[str]]:
@@ -207,7 +254,9 @@ def main() -> None:
     page = pywikibot.Page(site, PAGE_TITLE)
     text = page.text
     records = {sport: fetch_records(site, sport, people) for sport, people in names_by_sport(text).items()}
-    refreshed = refresh_page(text, records, datetime.date.today())
+    season_starts = {sport: fetch_season_start(site, sport) for sport in records}
+    logger.info("season starts: %s", season_starts)
+    refreshed = refresh_page(text, records, season_starts, datetime.date.today())
 
     if refreshed == text:
         logger.info("no change")
