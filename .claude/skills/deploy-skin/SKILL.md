@@ -38,7 +38,7 @@ answers scripts with 403:
   (edge block) and the script warned. If it warned, confirm the live version in
   a browser before continuing.
 
-**The bump is also your only witness that the deploy landed.** `Special:Version`
+**The bump is also your only witness that the deploy landed.** The live version
 is how step 7 confirms prod is serving the new bytes. If you skip the bump,
 step 7 degrades to "the site still works" — it cannot prove your change is
 live (and a change with no visible effect, e.g. a LESS comment that
@@ -127,6 +127,7 @@ MACCABIPEDIA_LOCAL_URL=https://www.maccabipedia.co.il \
   `bash infra/local-wiki/scripts/check-prod-skin-version.sh` — after a good swap
   it exits 1 with "prod already shows X == repo X" — or open `Special:Version` in
   a browser (display name `Maccabipedia`). **This is the positive proof the swap took.**
+  If it instead exits 0 with "OK: repo X > prod Y", prod is still on the old skin.
   Without a version bump there is nothing to witness here — you can only conclude
   "prod still works," not "my bytes are live." State that limitation honestly
   rather than implying the deploy is confirmed.

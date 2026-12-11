@@ -20,7 +20,7 @@ URL="https://www.maccabipedia.co.il/api.php?action=query&meta=siteinfo&siprop=ex
 
 repo_version="$(jq -r '.version' "$SKIN_JSON")"
 
-json="$(curl -sS "$URL" 2>/dev/null || true)"
+json="$(curl -sS --max-time 20 "$URL" 2>/dev/null || true)"
 if [ -z "$json" ]; then
     echo "WARN: could not read $URL (empty response — prod edge likely blocking automation)."
     echo "      Verify the live skin version in a browser. Repo version: $repo_version. Proceeding."
