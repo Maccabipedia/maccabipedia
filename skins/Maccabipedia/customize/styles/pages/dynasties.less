@@ -3,7 +3,8 @@
 // photo gets a wide card (two columns, photo beside the text); the rest are compact tiles
 // with profile faces beside the names. Tiles in a row share its height, so rows stay even.
 
-.dynasty-group {
+// Scoped under .mw-body-content to beat core's ".mw-body-content h4" size and margins.
+.mw-body-content .dynasty-group {
     margin: @space-xxLarge 0 @space-large;
     padding-inline-start: @space-regular;
     border-inline-start: 4px solid @yellow-regular;
@@ -27,7 +28,8 @@
 }
 
 // The photo card: two columns wide, photo on one side, text beside it, filling the row height.
-@media (min-width: @viewport-small) {
+// Only once the grid has two 16rem columns (plus gap); em so it follows the reader's font size.
+@media (min-width: 34em) {
     .dynasty-grid .dynasty-tile-photo {
         grid-column: span 2;
         flex-direction: row;
