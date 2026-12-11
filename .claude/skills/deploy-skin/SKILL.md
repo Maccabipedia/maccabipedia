@@ -26,8 +26,10 @@ rebase/merge `origin/master` (behind) before deploying.
 bash infra/local-wiki/scripts/check-prod-skin-version.sh
 ```
 
-Compares the repo `skin.json` version against the live one on `Special:Version`
-(listed under display name `Maccabipedia`, from `namemsg`):
+Compares the repo `skin.json` version against the live one, read from the API
+(`api.php?action=query&meta=siteinfo&siprop=extensions`, the entry with type
+`skin` and name `MaccabipediaSkin`) — the same data as `Special:Version`, which
+answers scripts with 403:
 
 - **Exit 1 (gate)** — prod is readable and the repo version is **not** strictly
   newer (equal ⇒ nothing to deploy or you forgot to bump; the
@@ -121,8 +123,10 @@ MACCABIPEDIA_LOCAL_URL=https://www.maccabipedia.co.il \
 - `validate-site-ok.sh` exit codes: **1** = HTTP 500 / error marker ⇒ real prod
   fatal, treat as a failed deploy; **2** = unreachable ⇒ the edge is blocking
   automation (expected here), confirm in a browser instead; **0** = OK.
-- Confirm `Special:Version` (browser) now shows the **new** skin version, listed
-  under display name `Maccabipedia`. **This is the positive proof the swap took.**
+- Confirm prod now reports the **new** skin version: rerun
+  `bash infra/local-wiki/scripts/check-prod-skin-version.sh` — after a good swap
+  it exits 1 with "prod already shows X == repo X" — or open `Special:Version` in
+  a browser (display name `Maccabipedia`). **This is the positive proof the swap took.**
   Without a version bump there is nothing to witness here — you can only conclude
   "prod still works," not "my bytes are live." State that limitation honestly
   rather than implying the deploy is confirmed.

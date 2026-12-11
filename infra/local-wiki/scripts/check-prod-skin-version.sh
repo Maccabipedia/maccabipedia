@@ -3,8 +3,9 @@
 # check-prod-skin-version.sh — compare the live prod Maccabipedia skin version
 # against the repo's skins/Maccabipedia/skin.json before a deploy.
 #
-# On Special:Version the skin is listed under its DISPLAY name "Maccabipedia"
-# (from namemsg/skinname-maccabipedia), not the manifest name "MaccabipediaSkin".
+# Reads the version from the API (siteinfo extensions), where the skin is listed
+# with type "skin" and its manifest name "MaccabipediaSkin". Special:Version shows
+# the same data but answers scripts with 403, so the check never gated from there.
 #
 # Policy: gate when readable, warn when blocked.
 #   - prod readable and repo version NOT strictly newer  -> exit 1 (gate: stop)
@@ -12,27 +13,24 @@
 #   - prod unreadable (edge block / unparseable)         -> exit 0 (warn only)
 #
 # Usage: bash check-prod-skin-version.sh
-#   No UA needed: curl's default UA satisfies MediaWiki's UA policy, and prod's
-#   edge block (when it triggers) is IP-based, not UA-based.
 set -euo pipefail
 
 SKIN_JSON="skins/Maccabipedia/skin.json"
-URL="https://www.maccabipedia.co.il/index.php/Special:Version"
+URL="https://www.maccabipedia.co.il/api.php?action=query&meta=siteinfo&siprop=extensions&format=json"
 
 repo_version="$(jq -r '.version' "$SKIN_JSON")"
 
-html="$(curl -sS "$URL" 2>/dev/null || true)"
-if [ -z "$html" ]; then
+json="$(curl -sS "$URL" 2>/dev/null || true)"
+if [ -z "$json" ]; then
     echo "WARN: could not read $URL (empty response — prod edge likely blocking automation)."
     echo "      Verify the live skin version in a browser. Repo version: $repo_version. Proceeding."
     exit 0
 fi
 
-# Grab the first version-looking token in the rows around the skin's display name.
-prod_version="$(printf '%s' "$html" | grep -iA3 '>Maccabipedia<' | grep -oiE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
-if [ -z "$prod_version" ]; then
-    echo "WARN: reached Special:Version but could not parse the Maccabipedia skin version."
-    echo "      Verify it in a browser. Repo version: $repo_version. Proceeding."
+prod_version="$(printf '%s' "$json" | jq -r '.query.extensions[]? | select(.type == "skin" and .name == "MaccabipediaSkin") | .version' 2>/dev/null | head -1 || true)"
+if [ -z "$prod_version" ] || [ "$prod_version" = "null" ]; then
+    echo "WARN: reached the API but could not find the MaccabipediaSkin version."
+    echo "      Verify it in a browser (Special:Version). Repo version: $repo_version. Proceeding."
     exit 0
 fi
 
