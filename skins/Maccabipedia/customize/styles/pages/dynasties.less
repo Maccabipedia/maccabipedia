@@ -1,0 +1,201 @@
+// Family tiles on the "שושלות מכביסטיות" page, rendered by תבנית:שושלת.
+// Each relationship group is one grid, in the page's own order. A family with a joint
+// photo gets a wide card (two columns, photo beside the text); the rest are compact tiles
+// with profile faces beside the names. Tiles in a row share its height, so rows stay even.
+
+.dynasty-group {
+    margin: @space-xxLarge 0 @space-large;
+    padding-inline-start: @space-regular;
+    border-inline-start: 4px solid @yellow-regular;
+    font-size: @font-size-large-rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: @blue-darkest;
+}
+
+.dynasty-grid {
+    display: grid;
+    // escaped: Less would evaluate min() itself and fail the whole stylesheet
+    grid-template-columns: repeat(auto-fill, minmax(~"min(100%, 16rem)", 1fr));
+    grid-auto-flow: row;
+    gap: @space-large;
+    margin-bottom: @space-large;
+
+    p {
+        margin: 0;
+    }
+}
+
+// The photo card: two columns wide, photo on one side, text beside it, filling the row height.
+@media (min-width: @viewport-small) {
+    .dynasty-grid .dynasty-tile-photo {
+        grid-column: span 2;
+        flex-direction: row;
+        min-height: 11rem;
+
+        // The photo fills its half of the card whatever the text height; absolute so the
+        // image never sets the card's height itself.
+        .dynasty-photo {
+            position: relative;
+            flex: 0 0 40%;
+
+            img {
+                position: absolute;
+                inset: 0;
+                height: 100%;
+                aspect-ratio: auto;
+            }
+        }
+
+        &.dynasty-tile-clipping .dynasty-photo img {
+            inset: @space-regular;
+            width: calc(100% - 2 * @space-regular);
+            height: calc(100% - 2 * @space-regular);
+        }
+
+        .dynasty-body {
+            align-items: center;
+        }
+    }
+}
+
+.dynasty-tile {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid @gray-lightest;
+    border-radius: @border-radius-regular-rem;
+    box-shadow: @box-shadow-regular;
+    overflow: hidden;
+}
+
+.dynasty-photo {
+    line-height: 0;
+
+    img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+        object-position: 50% 15%; // faces sit near the top of most team photos
+    }
+}
+
+// A newspaper clipping is shown whole, on paper colour, never cropped.
+.dynasty-tile-clipping .dynasty-photo {
+    padding: @space-regular;
+    background: #f3f1ea;
+
+    img {
+        object-fit: contain;
+    }
+}
+
+.dynasty-body {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: @space-large;
+    padding: @space-large @space-xLarge;
+}
+
+.dynasty-tile-photo .dynasty-body {
+    align-items: flex-start;
+    padding: @space-large @space-xLarge @space-xLarge;
+}
+
+.dynasty-text {
+    flex: 1;
+}
+
+// Faces overlap a little, like a family stacked shoulder to shoulder.
+.dynasty-faces {
+    display: flex;
+    flex: none;
+
+    img {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 2px solid @yellow-regular;
+        background: @gray-lightest;
+        object-fit: cover;
+        object-position: 50% 20%;
+    }
+
+    img + img,
+    span + span img {
+        margin-inline-start: -10px;
+    }
+}
+
+.dynasty-tag {
+    display: inline-block;
+    margin-bottom: @space-xSmall;
+    padding: 0 @space-regular;
+    border-radius: @border-radius-small-rem;
+    background: @yellow-regular;
+    color: @blue-darkest;
+    font-size: @font-size-xSmall-rem;
+    font-weight: 700;
+    line-height: 1.6;
+}
+
+.dynasty-names {
+    font-weight: 700;
+    line-height: 1.5;
+
+    a:not(.new) {
+        color: @blue-darker;
+    }
+}
+
+.dynasty-tile-photo .dynasty-names {
+    font-size: @font-size-large-rem;
+}
+
+// "24 עונות במכבי · 1934–1988": the measure the group is ordered by.
+.dynasty-period {
+    font-size: @font-size-small-rem;
+    font-weight: 600;
+    color: @blue-darker;
+}
+
+// Years read left to right ("1934–1988") inside the RTL line.
+.dynasty-years {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.dynasty-note {
+    margin-top: @space-xSmall;
+    font-size: @font-size-small-rem;
+    line-height: 1.5;
+    color: @black;
+}
+
+.dynasty-caption {
+    margin-top: @space-regular;
+    padding-top: @space-regular;
+    border-top: 1px solid @gray-lightest;
+    font-size: @font-size-xSmall-rem;
+    line-height: 1.5;
+    color: #555;
+}
+
+.dynasty-footnote {
+    margin: @space-regular 0 @space-large;
+    font-size: @font-size-small-rem;
+    color: #555;
+}
+
+@media (max-width: @viewport-small) {
+    .dynasty-grid {
+        gap: @space-regular;
+    }
+
+    .dynasty-body {
+        padding: @space-regular @space-large;
+    }
+}
