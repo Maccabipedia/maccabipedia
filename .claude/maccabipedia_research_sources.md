@@ -40,7 +40,7 @@ that misses items.
 ## Cross-sport sources
 
 **Old Maccabi websites (Wayback Machine):**
-- maccabita.co.il (~2002): https://web.archive.org/web/20021201114805/http://www.maccabita.co.il/default.asp — old official site, useful for rosters across all sports
+- maccabita.co.il, "תחיית המתים" (later "השחקן ה-13"), 2001–2004: https://web.archive.org/web/20021201114805/http://www.maccabita.co.il/default.asp — a football fan site, not the club's. Holds news and game reports (`news-open.asp?IDNews=`, or `print.asp`/`print_n.asp` for the same id), columns (`read_tur.asp?IDNews=`), fan-culture pages (`sitectr.asp?category=`: `listogames2000_2001`/`2001_2002` game lists, `sikom_*` season summaries, `history/*`, `songs`, `protokol/*` chat transcripts with players, `players/*`), player galleries (`gallery2/`, `gallery3/`) and one photo gallery per 2003/04 round (`gallery4/mahzorN.asp`, with score, round and photographers; round 13's header has a wrong score). Archived article ids run 170–2118, covering March 2002 to June 2004 with holes (ids 834–1045, summer 2002; most of 1259–1538, Dec 2002–Apr 2003); some ids survive only as an empty print page. Print pages date as M/D/YYYY or D/M/YYYY; ids grow with time, so neighbours settle it. Many game reports are reprints credited to Sportline or Maariv in a `[...]` line at the end. Forums (`forum/`, `mforum/`) are mostly noise. All rights reserved: link to it, never copy its photos without the owner's OK. A fan site is a lead below the press. The domain was reused by unrelated sites from 2007, so ignore captures from 2007 on. List captures with the CDX API (`url=maccabita.co.il/*`) and fetch raw pages as `web.archive.org/web/<ts>id_/<url>`; pages are UTF-8 or windows-1255. Wayback counts every crawl from one machine together: keep their combined rate under one request every 8 s, or it refuses connections
 - maccabifans.co.il (~2004–2007): https://web.archive.org/web/20070508213837/http://www.maccabifans.co.il/ — roster pages: https://web.archive.org/web/20040310150332/http://www.maccabifans.co.il/segel_show.asp?num=15
 - Ultras 96: https://web.archive.org/web/20040822043201/http://www.ultras.co.il/one_news.asp?IDNews=1028
 - hamaccabim.net (~2021): https://web.archive.org/web/*/hamaccabim.net — fan/information site (check snapshots for rosters & match data)
@@ -245,7 +245,7 @@ Few dedicated sources.
 - Fan songs, 12p forum 2010/11: https://forum.12p.co.il/index.php?app=forums&module=forums&controller=topic&id=126273
 - Handball association roster page (2025/26, with a few earlier seasons): https://handballisr.co.il/team.asp?TId=5&cYear=2026
 
-For older rosters/players, try maccabita.co.il and maccabifans via Wayback Machine (see cross-sport section).
+For older rosters/players, try maccabifans via Wayback Machine (see cross-sport section); maccabita.co.il is football only.
 
 ## Key coverage gaps
 
