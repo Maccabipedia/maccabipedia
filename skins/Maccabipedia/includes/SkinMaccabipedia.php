@@ -93,7 +93,7 @@ class SkinMaccabipedia extends SkinMustache {
 				[ 'label' => 'קלפים ומדבקות',  'title' => 'קלפים ומדבקות' ],
 				[ 'label' => 'תפאורות',         'title' => 'קטגוריה: תפאורות' ],
 				[ 'label' => 'ארגונים',         'title' => 'ארגוני אוהדים' ],
-				[ 'label' => 'ספרים',           'title' => 'ספריה צהובה' ],
+				[ 'label' => 'ספריה',           'title' => 'ספריה צהובה' ],
 				[ 'label' => 'פנזינים',         'title' => 'קטגוריה: פנזינים' ],
 			] ],
 			[ 'heading' => 'משחקים', 'items' => [

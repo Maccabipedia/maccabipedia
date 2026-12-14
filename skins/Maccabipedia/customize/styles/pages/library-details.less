@@ -1,4 +1,4 @@
-.book-details-page-container {
+.library-details-page-container {
     .page-container();
 
     .entity-profile {
@@ -12,7 +12,7 @@
                     grid-template-columns: 15rem 1fr;
                 });
 
-            .books-details-profile-image-container {
+            .image-container {
                 p {
                     margin: 0;
 
@@ -37,7 +37,7 @@
                 }
             }
 
-            .books-details-info-container {
+            .info-container {
                 .viewport-wide-start-from(@viewport-large; {
                         .flex-column();
                         gap: @space-regular;
@@ -48,14 +48,14 @@
                         background-size: auto 100%;
                     });
 
-                .book-details-titled-info {
+                .titled-info {
                     flex-grow: 1;
 
                     .viewport-wide-start-from(@viewport-large; {
                             margin-inline-start: @space-xLarge;
                         });
 
-                    .book-details-biography-title {
+                    .biography-title {
                         color: @text-emphasis;
                         font-size: @font-size-large-rem;
                         font-weight: bold;
@@ -65,7 +65,7 @@
                         }
                     }
 
-                    .book-details-info-item {
+                    .info-item {
                         span {
                             font-weight: bold;
 
@@ -77,7 +77,7 @@
                     }
                 }
 
-                .books-details-summary-container {
+                .summary-container {
                     background-color: @background-secondary-lighter;
                     font-size: @font-size-small-rem;
                     padding: 0 @space-regular;
