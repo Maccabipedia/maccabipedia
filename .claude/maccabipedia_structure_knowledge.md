@@ -387,7 +387,7 @@ Each event is one pipe-separated entry in the `|אירועי שחקנים=` para
 
 | Category | Valid values | Cargo `Games_Events` EventType / SubType |
 |----------|-------------|------------------------------------------|
-| Goals | `גול-רגל`, `גול-פנדל`, `גול-נגיחה` | 3 / 31 רגל, 35 פנדל, 32 נגיחה |
+| Goals | `גול-רגל`, `גול-פנדל`, `גול-נגיחה`, `גול-עצמי` | 3 / 31 רגל, 35 פנדל, 32 נגיחה, 33 עצמי (the name is the player who scored into their own net, and the team field is that player's own team) |
 | Assists | `בישול-קלאסי`, `בישול-קרן`, `בישול-בעיטה חופשית`, `בישול-סחיטת פנדל`, `בישול-נגיחה` | 4 / 41, 43, 42, 44, 47 |
 | Lineup | `הרכב`, `הרכב-שוער`, `ספסל`, `ספסל-שוער` | 1 / –, 111 · 2 / –, 211 |
 | Substitutions | `מחליף`, `מוחלף` | 5, 6 |
@@ -410,7 +410,6 @@ Names come from the wiki's `Games_Events_Mapping` / `Games_Sub_Events_Mapping` t
 | `גול-רגך` | `גול-רגל` (typo: ך instead of ל) |
 | `גול-לא רגל` | `גול-נגיחה` |
 | `גול-חופשית` | verify context; likely `גול-רגל` |
-| `גול-עצמי` | investigate — own goal; no standard type exists yet |
 | `בישול` | `בישול-קלאסי` |
 | `בישול-רגל` | `בישול-קלאסי` |
 | `בישול-קלאיסי` | `בישול-קלאסי` (typo) |
