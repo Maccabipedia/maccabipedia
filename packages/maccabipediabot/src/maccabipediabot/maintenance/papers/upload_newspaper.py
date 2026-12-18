@@ -104,7 +104,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                    help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the whole page is the Maccabi story")
     p.add_argument("--replace", type=lambda s: re.sub(r"^(?:File|קובץ):", "", s.strip()),
                    help="existing newspaper file of this game (or no-game file) to upload a new version of")
-    p.add_argument("--comment", default="", help="upload summary (a default is used)")
+    p.add_argument("--comment", default="", help="upload summary; a new file has none, a new version a short default")
     p.add_argument("--rename", action="store_true",
                    help="with --replace: rename to the convention name even without an 'עמוד N' suffix")
     p.add_argument("--rename-only", action="store_true",
@@ -358,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.apply:
         print("dry run: everything passes; add --apply to upload")
         return 0
-    comment = args.comment or ("חיתוך לכתבה על מכבי בלבד" if args.replace else f"העלאת עיתון: {clip.classification}")
+    comment = upload_summary(args, "חיתוך לכתבה על מכבי בלבד")
     print_waived(overrides)
     if not already_uploaded:
         from maccabipediabot.common.wiki_login import get_site
@@ -413,7 +413,7 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
     if not args.apply:
         print("dry run: everything passes; add --apply to upload")
         return 0
-    comment = args.comment or ("גרסה חדשה של הקטע" if args.replace else f"העלאת עיתון: {clip.classification}")
+    comment = upload_summary(args, "גרסה חדשה של הקטע")
     print_waived(overrides)
     from maccabipediabot.common.wiki_login import get_site
     from maccabipediabot.common.wiki_purge import purge_pages
@@ -426,9 +426,15 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
     return 0
 
 
+def upload_summary(args: argparse.Namespace, new_version_line: str) -> str:
+    """The note in the file history. A new file has none: a fixed line only repeated the
+    classification in its name. A new version says in a short line what changed."""
+    return args.comment or (new_version_line if args.replace else "")
+
+
 def print_waived(overrides: list[str]) -> None:
     """Why a check was waived is for whoever runs the tool, not for the file's history:
-    the upload summary stays a short line a reader of the wiki understands."""
+    the upload summary never carries it."""
     for note in overrides:
         print(f"waived:    {note}")
 

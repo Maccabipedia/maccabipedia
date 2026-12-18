@@ -211,6 +211,40 @@ def test_no_game_replace_apply_uploads_a_new_version_with_the_old_text(wiki, mon
     assert purges == [['מכבי "שמעון"', f"File:{NO_GAME_FILE}"]]
 
 
+def test_new_upload_has_no_summary(wiki, monkeypatch, tmp_path, capsys):
+    """The file history's note column stays empty: a fixed line only repeated the name's classification."""
+    import maccabipediabot.common.wiki_login as wiki_login
+    import maccabipediabot.common.wiki_purge as wiki_purge
+    import maccabipediabot.maintenance.tickets.wiki_tickets as wiki_tickets
+    wiki()
+    image = Image.new("RGB", (600, 500), "white")
+    image.save(tmp_path / "x.jpg")
+    monkeypatch.setattr(tool, "check_page_exists", lambda *a, **k: None)
+    monkeypatch.setattr(tool, "build_image", lambda a: (image, [], [], None))
+    monkeypatch.setattr(tool, "new_file_problems", lambda *a: [])
+    monkeypatch.setattr(tool, "save_previews", lambda *a: None)
+    uploads = []
+    monkeypatch.setattr(wiki_login, "get_site", lambda: "site")
+    monkeypatch.setattr(wiki_tickets, "upload_file", lambda *a: uploads.append(a))
+    monkeypatch.setattr(wiki_purge, "purge_pages", lambda site, pages: None)
+    argv = NO_GAME + ["--image", str(tmp_path / "x.jpg"), "--no-edge-check-because", "test", "--apply"]
+    assert tool.main(argv) == 0, capsys.readouterr().out
+    (_, name, _, text, comment), = uploads
+    assert (name, text, comment) == (NO_GAME_FILE, NO_GAME_TEXT, "")
+
+
+@pytest.mark.parametrize("replace, comment, expected", [
+    ("", "", ""),
+    (FILE, "", "גרסה"),
+    ("", "הערה של המעלה", "הערה של המעלה"),
+    (FILE, "הערה של המעלה", "הערה של המעלה"),
+])
+def test_upload_summary_is_empty_only_for_a_new_file(replace, comment, expected):
+    """Both paths (game and no-game) take their note from here."""
+    args = Namespace(replace=replace, comment=comment)
+    assert tool.upload_summary(args, "גרסה") == expected
+
+
 def test_no_game_replace_refuses_the_identical_image(wiki):
     wiki(files={NO_GAME_FILE: NO_GAME_TEXT}, sha1={NO_GAME_FILE: hashlib.sha1(DATA).hexdigest()})
     assert "exactly this image" in " ".join(tool.check_no_game_replace_target(NO_GAME_FILE, DATA, NO_GAME_CLIP))
