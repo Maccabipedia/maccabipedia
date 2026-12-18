@@ -233,6 +233,18 @@ def test_new_upload_has_no_summary(wiki, monkeypatch, tmp_path, capsys):
     assert (name, text, comment) == (NO_GAME_FILE, NO_GAME_TEXT, "")
 
 
+@pytest.mark.parametrize("replace, comment, expected", [
+    ("", "", ""),
+    (FILE, "", "גרסה"),
+    ("", "הערה של המעלה", "הערה של המעלה"),
+    (FILE, "הערה של המעלה", "הערה של המעלה"),
+])
+def test_upload_summary_is_empty_only_for_a_new_file(replace, comment, expected):
+    """Both paths (game and no-game) take their note from here."""
+    args = Namespace(replace=replace, comment=comment)
+    assert tool.upload_summary(args, "גרסה") == expected
+
+
 def test_no_game_replace_refuses_the_identical_image(wiki):
     wiki(files={NO_GAME_FILE: NO_GAME_TEXT}, sha1={NO_GAME_FILE: hashlib.sha1(DATA).hexdigest()})
     assert "exactly this image" in " ".join(tool.check_no_game_replace_target(NO_GAME_FILE, DATA, NO_GAME_CLIP))
