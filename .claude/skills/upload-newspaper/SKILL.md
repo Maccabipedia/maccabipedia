@@ -35,7 +35,7 @@ doesn't have.
   game params and no image. It prints the game page, the file name it would build, and
   every newspaper already linked against the cap. A game at its cap needs a swap
   decision from the maintainer, not a new crop.
-- **Cap by tier** (`--tier`, the maintainer decides): regular **3**, iconic **6**,
+- **Cap by tier** (`--tier`, the maintainer decides): regular **3**, iconic **6**, old-international **10** (any international game before 2000: no need to ask),
   legendary **9**. More candidates than room? Show them to the maintainer as pictures
   and let them choose, or ask whether the game is a higher tier.
 - **Volleyball or basketball league table:** a file of its own, outside the cap
