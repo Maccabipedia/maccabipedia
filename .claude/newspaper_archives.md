@@ -19,6 +19,7 @@ game dates, scores and venues against primary press coverage. The folder is
 | `מגזין גול/` | 3 files, undated | magazine | unverified |
 | `ארכיון דבר/<year>/` | 1.8.1928–31.7.1929, near-daily | **Full issues** (`MM-DD-YYYY_דבר.pdf`) | Yes, but noisy Hebrew OCR: check every hit and every miss on the image |
 | `ארכיון סייר …/<paper>/<year>/` (named after a collector) | a few single issues: Davar 1967, Zmanim 1954 | full issues (`YYYY-MM-DD.pdf`), from a private collection; `מקור.txt` names where they came from | Yes |
+| `ארכיון עיתונות זרה/<country>/<paper>/<year>/` | pages on Maccabi games from the opponent's country: Austria, Iceland, the Netherlands | **Single pages** (`YYYY-MM-DD_p<N>`, printed page number; `.pdf`, `.jpg` or `.jp2` as downloaded). Every foreign page we download goes here in full, not only the crop | PDFs yes, images no |
 
 Full issue vs single page matters: in Yedioth only the pages someone chose to scan
 exist, so a story may live on a page that is simply not in the archive. Hadashot
