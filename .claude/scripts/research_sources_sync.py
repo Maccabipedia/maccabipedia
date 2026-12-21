@@ -19,7 +19,7 @@ DOC = Path(__file__).resolve().parents[1] / "maccabipedia_research_sources.md"
 WIKI_TITLE = "מקורות שימושיים"
 URL = re.compile(r"https?://[^\s\]\)\|<>\"'`]+")
 # Links the doc carries as how-to detail of a source that is listed on both sides, or as a pointer to the wiki page itself.
-DOC_ONLY = {"maccabipedia.co.il", "api-live.euroleague.net"}
+DOC_ONLY = {"maccabipedia.co.il", "api-live.euroleague.net", "jsru.kb.nl", "resolver.kb.nl"}
 # Hosts whose path names the source, not just the site.
 PATH_HOSTS = {"youtube.com", "dailymotion.com", "vimeo.com", "facebook.com", "twitter.com", "x.com",
               "en.wikipedia.org", "he.wikipedia.org", "safsal.co.il", "volleybox.net", "12p.co.il"}
