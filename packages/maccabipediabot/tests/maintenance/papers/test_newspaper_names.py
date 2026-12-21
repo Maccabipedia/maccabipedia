@@ -146,7 +146,7 @@ def test_invisible_or_wiki_special_characters_are_refused(description):
         clip(description=description)
 
 
-@pytest.mark.parametrize("tier, cap", [("regular", 3), ("iconic", 6), ("legendary", 9)])
+@pytest.mark.parametrize("tier, cap", [("regular", 3), ("iconic", 6), ("legendary", 9), ("old-international", 10)])
 def test_cap_counts_existing_files_by_tier(tier, cap):
     check_cap([f"קובץ:{n}.jpg" for n in range(cap - 1)], 1, tier)
     with pytest.raises(NewspaperClipError, match=f"up to {cap}"):

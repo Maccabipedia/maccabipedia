@@ -27,6 +27,8 @@ KNOWN_PAPERS = (
     "למרחב", "פנדל", "זמנים", "ספורט ישראל", "חדשות", "ישראל היום", "קול העם", "עולם הספורט",
     "הדור", "ספורט הבקר", "אספקלריה של הספורט", "הצופה", "חדשות הערב", "שערים", "המשקיף", "דאר היום",
     "The Palestine Bulletin",
+    # Foreign papers from the opponent's country, under their own name as printed on the masthead
+    "Thuner Tagblatt", "Bieler Tagblatt", "Die Tat",
 )
 
 # The values the tagging templates accept.
@@ -44,7 +46,9 @@ GAME_PAGE_PREFIXES = {Sport.FOOTBALL: "משחק:", Sport.BASKETBALL: "כדורס
 
 # Per-game cap on newspaper files by how big the game is (the maintainer decides the tier),
 # counting every file already linked to the game.
-GAME_CAPS = {"regular": 3, "iconic": 6, "legendary": 9}
+# old-international: an international game before 2000. The press of that time is rare, so any
+# clip that adds data goes up, until the game is crowded (the maintainer, 2026-12-22).
+GAME_CAPS = {"regular": 3, "iconic": 6, "legendary": 9, "old-international": 10}
 
 # How far the publication can be from the game, in days.
 MAX_DAYS_BEFORE_GAME = 7
