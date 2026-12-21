@@ -165,7 +165,7 @@ If a friendly or missed UEFA record surfaces, promote the specific site back wit
 Not an external tier — separated so they don't dilute the external-archive signal.
 
 - **maccabipedia.co.il** — this project itself
-- **maccabi-tlv.co.il** — official Maccabi TLV club site
+- **maccabi-tlv.co.il** — official Maccabi TLV club site (its archived 2005–2015 versions are described in maccabipedia_research_sources.md, cross-sport section)
 
 ---
 
