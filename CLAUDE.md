@@ -101,10 +101,17 @@ A lesson goes into this repo, in the task's own PR: a ruling on data into
 `.claude/*.md` file. Never a behaviour rule into auto-memory, where the next session misses it.
 Better than a written rule is a check in the tool that makes the mistake impossible.
 
+Auto-memory is for what the repo cannot hold: facts about the owner's machine and accounts, and
+the state of a job that is still open (what was done, what is left, where its files are). A
+memory note says what is open, never who must approve it: section 0.1 decides that on the day
+the work is picked up. If a memory note and this file disagree, this file wins; fix the note.
+
 ## 1. Script Execution
-- **NEVER use `python3 -c`**, `python -c`, or any inline Python. No exceptions. Not even one-liners.
-- **NEVER use multiline bash commands**, heredocs (`<< 'EOF'`), or commands containing `#` comments.
-- **Always write scripts and temp data to files**, not inline. Use the Write tool to create the file, then `Bash` to run it. With worktrees, each session has its own working directory so files stay isolated.
+Inline and multiline commands raise a permission prompt every time, and a prompt stops a session
+that runs with nobody watching. So:
+- No inline Python (`python3 -c`, `python -c`), one-liners included.
+- No multiline Bash commands, heredocs (`<< 'EOF'`), or commands containing `#` comments.
+- Write scripts and temp data to files with the Write tool, then run them with `Bash`. Each worktree has its own working directory, so files stay isolated.
 - To open files/URLs: `bash .claude/scripts/open-in-browser.sh <url-or-path>`
 
 ## 2. Environment
@@ -149,26 +156,6 @@ Produces malformed HTTP (bad MIME headers, LF-only line endings) → Apache 400.
 
 ### Finding "who last edited X" — use recentchanges/revisions, not search
 `search_pages` ranks by relevance, not recency, so a page from yesterday can be missing from the first page of results even when `total_hits` is much larger than `limit`. For "last edits" / "who fixed this recently", use `site.recentchanges()` or `page.revisions(reverse=True)` (pywikibot) sorted by timestamp instead.
-
-### Where a page's render time goes — read MediaWiki's profile, don't delete pieces
-`action=parse&prop=limitreportdata` returns `limitreport-timingprofile`: every template with its
-ms, share and call count, summing to 100%. Deleting one call at a time and diffing walltime is
-worse twice over — a page varies ±0.05 s between identical renders, so anything under ~0.1 s is
-noise, and removing a container (a `#בחר` switch, a section wrapper) removes everything inside it,
-so those lines double-count and the list cannot be summed. Profile lines are inclusive of children
-too, so read the tree, not the column. The same report carries the walltime, node count and
-`expensivefunctioncount`. Scripts: `.claude/tmp/timing_profile.py` pattern.
-
-### Pick perf targets by traffic × render time, not by render time alone
-GA4 tells you what readers actually load (Organic Search only — the rest is bots,
-`.claude/google_analytics.md`); rendering those exact titles tells you what it costs. Measured
-2026-09-22: the most-read pages (songs in the `שיר:` namespace, chant categories, homepage) render
-in 0.04–0.65 s and are not worth touching, while `עונות` (1,538 views, 1.44 s) and
-`פורטל שחקנים` (3.1 s) are. GA `pageTitle` is not the wiki title — query `pagePath` to get titles
-that resolve.
-
-### basket.co.il quotes player nicknames inconsistently across competition types
-League game pages render a nicknamed player's box-score name with a doubled apostrophe (`''`), but cup pages (e.g. Israeli Super Cup) use a straight `"`. `_PLAYER_NAME_NORMALIZE` in `basketball/translations.py` needs both quote-style variants per nicknamed player, or a future new page type will upload the raw, unnormalized name again.
 
 ## 5. Workflows
 
@@ -236,10 +223,10 @@ the `deploy-skin` skill verifies prod actually received the new skin.
 Tool results fill the context window, so keep outputs small:
 
 - **Subagent results**: an agent that has the Write tool puts long output in `.claude/tmp/` and returns a summary with the path. `Explore`, `researcher`, `reviewer` and `wiki-reviewer` have no Write tool: ask them for the findings themselves, scoped to what you need, not a "comprehensive" report.
-- **Write vs Edit**: never use Write to modify an existing file — Edit sends only the diff. Only use Write for new files, and avoid writing files larger than ~100 lines in one shot; break them up.
+- **Write vs Edit**: never use Write to modify an existing file — Edit sends only the diff. Only use Write for new files.
 - **Bash outputs**: if a script produces more than ~50 lines, redirect verbose output to a temp file and print only the final result.
 - **Trello reads vs writes**: writes use the MCP (`add_card`, `add_comment`, `move_card`, …); reads use the `.claude/scripts/trello_*.py` helpers, never the MCP read tools. MCP output can't be redirected to a file, so `get_cards_by_list_id`/`get_card` dump full card JSON (~40K chars) straight into context. The scripts save full JSON to `.claude/tmp/` and print a trimmed view. See `.claude/trello.md`.
-- **Knowledge files** (`.claude/*.md`): never Read the whole file. Use Grep to find the relevant section, then Read only those lines.
+- **Knowledge files** (`.claude/*.md`): for a long one, Grep for the relevant section and Read only those lines. A file this guide says to read before a task (`data_rulings.md`, a skill's `rules.md`) is read whole.
 
 ## 7. Reference Files
 - `.claude/maccabipedia_structure_knowledge.md` — Game pages, player pages, templates, Cargo API, (§7b) **renaming a game page: use `move_game_page.py`, never a bare `page.move()`, or its media drop off the gallery**, and (§16) what looks unused but is not: read before any cleanup
@@ -261,8 +248,8 @@ Tool results fill the context window, so keep outputs small:
 - `.claude/visual_diff.md` — the before/after screenshot comment CI posts on every PR that touches the skin, Lua modules or LocalSettings: which pages (defaults + a `<!-- visual-pages -->` block in the PR description), how changed vs unstable is decided, the `visual-diffs` image branch, running it locally
 - `.claude/season_page_tables.md` — the tables on season pages in every sport (league, Euroleague, the football international group table): the one-template-per-season pattern, which slot a table takes (read before adding any league table, on a competition page too), the renderers and their row format, `מיקום ראשון` for a partial table, and the press-table scans that game pages already carry in `|טבלת ליגה=` (a primary source that beats Wikipedia/RSSSF/wildstat)
 - `.claude/lua_modules.md` — every wiki Lua module, in `infra/lua_modules/`: why one query per block, the Hebrew-filters/English-code rule, the row-limit and unsupported-filter guards, which Cargo columns keep quote characters, how to run the stub-based Lua tests, and the lessons of rewriting a template chain as a module (production gates via TemplateSandbox with no edit, `mw.ext.cargo.query` vs `#cargo_query`, wikitext semantics to copy, gates that cannot pass vacuously), and the first multi-sport module `SeasonTrophies` and the conventions it sets
-- `.claude/season_pages.md` — football season pages: where their render time goes, the one-season-per-era local seed and its traps (stale local templates; local games-list renders hammering production), and the per-change rollout order (games-list icons, מספרים עונתיים, the ticket check, the squad's shirt number, the squad module `Module:FootballSeasonSquad`)
+- `.claude/season_pages.md` — football season pages: where their render time goes, how to measure any page (MediaWiki's own profile) and pick what to speed up (traffic × render time), the one-season-per-era local seed and its traps (stale local templates; local games-list renders hammering production), and the per-change rollout order (games-list icons, מספרים עונתיים, the ticket check, the squad's shirt number, the squad module `Module:FootballSeasonSquad`)
 - `.claude/google_analytics.md` — GA4 traffic data: GTag extension on the wiki, the `google-analytics` MCP server (official Google one, `uv tool run` not pipx), service-account credentials in `~/.config/maccabipedia/`, and which of the two GA4 properties to query
-- `.claude/trello.md` — Trello convention: reads via `.claude/scripts/trello_*.py` (save full JSON to tmp, print trimmed), writes via the MCP; why; how to find list/board IDs
+- `.claude/trello.md` — Trello convention (the board's lists and labels are in `.claude/trello_board_structure.md`): reads via `.claude/scripts/trello_*.py` (save full JSON to tmp, print trimmed), writes via the MCP; why; how to find list/board IDs
 - `.claude/prod_server.md` — the hosting account behind the wiki: DirectAdmin (cron, no shell) and FTP access, the **250k file (inode) cap** and where the files are, how thumbnails are written (the 2x-only hook, why there is no 404 handler, wait 24h before deleting thumbs), and the cleanup log. Read before deleting anything on the server
 - `infra/local-wiki/` boots self-contained: `docker compose up -d --build` renders the skin with no prod fetch. Third-party extensions are SHA-pinned in `infra/local-wiki/extensions.json` and downloaded (HTTPS commit tarballs, no git) into the image at build time (`fetch-extensions.sh`); bump a pin by editing its `ref` and running `uv run python scripts/resolve_extension_pins.py`. Pulling real wiki pages into the local wiki is optional via `uv run python scripts/download_pages_from_prod.py` (HTTP `Special:Export` → `downloaded-pages/` → `seed-content.sh`). A seeded wiki can be snapshotted to / restored from `infra/local-wiki/fixtures/wiki-snapshot.sql.gz` (`scripts/snapshot-db.sh`, `scripts/restore-db.sh`) — that fixture is what lets CI boot a real wiki with real data and run the football-query comparison harnesses on a PR.
