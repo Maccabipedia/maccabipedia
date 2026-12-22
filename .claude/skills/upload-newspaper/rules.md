@@ -29,7 +29,9 @@ same params.
   - **The opponent's own press** (`FOREIGN_PAPERS`, up to **6** per game: a Swiss paper on a game against a
     Swiss club, and so on) has its own cap, **outside the tier's** both ways: it goes
     up even on a full game, and it never takes an Israeli clip's place. The maintainer
-    wants the opponent's view on every international game. Its file name keeps the
+    wants the opponent's view on every international game. That is the opponent's press on
+    the game itself; a story where Maccabi is not the subject (their hotel, their ticket
+    sales) follows its own ruling in `.claude/data_rulings.md`. Its file name keeps the
     paper's own masthead name.
   The tier cap counts every Israeli newspaper file linked to the game, whatever its `סיווג`,
   whether it was already on the wiki or is newly uploaded. The tool counts them,
@@ -191,7 +193,9 @@ same params.
     report; one that runs under the report's banner in the same block stays with it;
   - every other story on the same page or spread: read them all, because a story
     written from the opponent's side (their hotel, their ticket sales) is still about
-    this game; check boxes right under your crop and items outside a frame;
+    this game; whether such a story goes up is a ruling in `.claude/data_rulings.md` (it
+    depends on the opponent and the paper's age); check boxes right under your crop and
+    items outside a frame;
   - a column that ends mid-word with no continuation note is unfinished: record it;
   - the rest of the issue: run the text-layer search over the day's pages
     (`search_newspaper_archive --date … --terms <opponent>`).
