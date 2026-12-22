@@ -17,23 +17,25 @@ from bs4 import BeautifulSoup
 from PIL import Image, UnidentifiedImageError
 
 from maccabipediabot.maintenance.sources import wayback_gate
-from maccabipediabot.maintenance.sources.names import digits, squash
+from maccabipediabot.maintenance.sources.names import day_in, squash
 
 OK = "ok"
-WEAK = "weak"  # it loads, but does not clearly name this game
-FAIL = "fails"
-CANNOT_OPEN = "NOT CHECKED"
+WEAK = "weak"  # it holds up only in part: say so beside the row
+FAIL = "fails"  # nothing is there: a dead page, a gallery with no photo
+CANNOT_TELL = "NOT CHECKED"  # no answer, or this script cannot see the claim there. Not a no
 
 USER_AGENT = "Mozilla/5.0 (compatible; source link check)"
 _SITE_GAP_SECONDS = 1.0
 _TRIES = 3
 _NEAR = 300  # characters between a value and the opponent's name
 _MIN_PHOTO_SIDE = 200
+_CAPTCHA_PAGE_TEXT = 600
 _MAX_PHOTOS = 12  # opened per gallery, spread over it: the archive's pace is about one a second
 _ARCHIVE = re.compile(r"(https?://web\.archive\.org/web/\d+)[a-z_]*/")
 _GAME = re.compile(r"^[^:]+:(\d\d)-(\d\d)-(\d{4}) (.+?) נגד (.+?) - ")
 _IMAGE_LINK = re.compile(r"\.(jpe?g|png|gif)(\?|$)", re.I)
 _GALLERY_WORDS = re.compile(r"גלרי|תמונות")
+_OUR_WORDS = {"דקה", "פנדל", "צהובים"}  # how a crawl words a value, not what the page must say
 _COMMON_WORDS = {squash(w) for w in ("הפועל", "מכבי", "בני", "עירוני", "קבוצת", "נבחרת", "תל", "אביב", "fc")}
 
 
@@ -86,7 +88,7 @@ class Web:
                 continue
             except requests.RequestException:
                 return None
-            if response.status_code == 403 or b"captcha" in response.content[:5000].lower():
+            if response.status_code == 403 or _asks_for_captcha(response.content):
                 raise Blocked(f"HTTP {response.status_code} or a captcha at {url}: stop and ask the owner")
             if response.status_code == 429:
                 if not archived:
@@ -97,6 +99,11 @@ class Web:
                 return None
             return response.content if response.status_code == 200 else b""
         return None
+
+
+def _asks_for_captcha(body: bytes) -> bool:
+    """The whole page is a captcha. A real page may load one for its comment form."""
+    return b"captcha" in body.lower() and len(text_of(_html(body))) < _CAPTCHA_PAGE_TEXT
 
 
 def as_captured(url: str, kind: str = "id_") -> str:
@@ -125,15 +132,14 @@ def _game(finding: dict) -> tuple[date | None, str]:
     if match := _GAME.match(finding.get("game_page", "")):
         day, month, year, home, away = match.groups()
         return date(int(year), int(month), int(day)), away if "מכבי תל אביב" in home else home
-    match = re.search(r"(\d{4})-(\d\d)-(\d\d)", str(finding.get("date", "")))
-    return date(*map(int, match.groups())) if match else None, str(finding.get("opponent", ""))
+    return day_in(finding.get("date")), str(finding.get("opponent", ""))
 
 
-def says_date(text: str, day: date | None) -> bool:
-    """The day itself or the one after it, when the report is printed."""
+def says_date(text: str, day: date | None, *, exactly: bool = False) -> bool:
+    """The day itself or, unless ``exactly``, the one after it, when the report is printed."""
     if not day:
         return False
-    for near in (day, day + timedelta(days=1)):
+    for near in (day,) if exactly else (day, day + timedelta(days=1)):
         year = rf"(?:{near.year}|{near.year % 100:02d})"
         if re.search(rf"(?<!\d)0?{near.day}[-./]0?{near.month}[-./]{year}(?!\d)|(?<!\d){near.isoformat()}(?!\d)", text):
             return True
@@ -147,15 +153,25 @@ def names_opponent(text: str, opponent: str) -> bool:
     return any(w and w in squashed for w in telling)
 
 
+def _number(number: str) -> str:
+    """A pattern for a number as sites write it: 13000, 13,000, 13.000."""
+    head, tail = number[:len(number) % 3], re.findall("...", number[len(number) % 3:])
+    return rf"(?<!\d){'[,. ]?'.join(filter(None, [head, *tail]))}(?!\d)"
+
+
 def _places(text: str, value: str) -> list[int]:
-    """Where the page states the value: its number, or every word of it that is a name."""
-    number = digits(value)
-    if len(number) >= 3 and not re.search(r"[א-תa-z]", value, re.I):
-        pattern = r"[,.: ]?".join(number)
-        return [m.start() for m in re.finditer(rf"(?<!\d){pattern}(?!\d)", text)]
-    words = [w for w in re.findall(r"[א-תa-z][א-תa-z'\"׳״]*", value, re.I) if len(squash(w)) >= 2]
-    found = [text.find(w) for w in words]
-    return [min(found)] if words and min(found) >= 0 else []
+    """Where the page states the value; empty when this script cannot see all of it there."""
+    if day := day_in(value):
+        return [0] if says_date(text, day, exactly=True) else []
+    if score := re.fullmatch(r"\s*(\d+)\s*[:\-–]\s*(\d+)\s*", value):
+        a, b = score.groups()  # a site may write the home side first
+        return [m.start() for x, y in ((a, b), (b, a)) for m in re.finditer(rf"(?<![\d:.\-]){x}\s*[:\-–]\s*{y}(?![\d:.\-])", text)]
+    numbers = [n.replace(",", "") for n in re.findall(r"\d{1,3}(?:,\d{3})+|\d+", value)]
+    words = [w for w in re.findall(r"[א-תa-z][א-תa-z'\"׳״]*", value, re.I) if len(squash(w)) >= 2 and w not in _OUR_WORDS]
+    found = [re.search(_number(n), text) for n in numbers] + [re.search(re.escape(w), text) for w in words]
+    if not found or not all(found):
+        return []
+    return [m.start() for m in re.finditer(_number(numbers[0]) if numbers else re.escape(words[0]), text)]
 
 
 def _quote(text: str, place: int) -> str:
@@ -190,12 +206,12 @@ def _is_photo(body: bytes) -> bool:
 
 def _gallery(images: list[str], web: Web) -> Verdict:
     if not images:
-        return Verdict(CANNOT_OPEN, "a gallery with no photo addresses: list them in the finding's images")
+        return Verdict(CANNOT_TELL, "a gallery with no photo addresses: list them in the finding's images")
     tried = images[::math.ceil(len(images) / _MAX_PHOTOS)]
     bodies = [web.get(as_captured(url, "im_")) for url in tried]
     good, silent = sum(bool(b) and _is_photo(b) for b in bodies), bodies.count(None)
     if silent and not good:
-        return Verdict(CANNOT_OPEN, f"{silent} of the {len(tried)} photos tried did not answer")
+        return Verdict(CANNOT_TELL, f"{silent} of the {len(tried)} photos tried did not answer")
     said = f"{good} of the {len(tried)} photos tried load, the gallery has {len(images)}"
     return Verdict(OK if good == len(tried) else WEAK if good else FAIL, said)
 
@@ -203,17 +219,17 @@ def _gallery(images: list[str], web: Web) -> Verdict:
 def check(finding: dict, web: Web) -> Verdict:
     body = web.get(as_captured(finding["url"]))
     if body is None:
-        return Verdict(CANNOT_OPEN, "the site did not answer")
+        return Verdict(CANNOT_TELL, "the site did not answer")
     html = _html(body)
     text = text_of(html)
     if not text:
         return Verdict(FAIL, "the page is dead or empty")
     images = images_of(finding, html)
     photos = _gallery(images, web) if images is not None else Verdict(OK)
-    if photos.status in (FAIL, CANNOT_OPEN):
+    if photos.status in (FAIL, CANNOT_TELL):
         return photos
     if finding["kind"] not in ("field", "article_link", "missing_game"):
-        return Verdict(OK, "the page loads; what it says was not checked")
+        return Verdict(WEAK, "the page loads; what it says was not checked", text[:200])
     day, opponent = _game(finding)
     dated, named = says_date(text, day), names_opponent(text, opponent)
     seen = f"the page {'names' if named else 'does not name'} the opponent and {'gives' if dated else 'does not give'} the date"
@@ -221,11 +237,11 @@ def check(finding: dict, web: Web) -> Verdict:
     value = str(finding.get("site_value") or finding.get("score") or "")
     places = _places(text, value) if value else []
     if value and not places:
-        return Verdict(FAIL, f"{value!r} is not on the page; {seen}")
+        return Verdict(CANNOT_TELL, f"{value!r} was not found on the page, look by eye; {seen}")
     quote = _quote(text, places[0]) if places else text[:200]
-    near = not value or any(names_opponent(text[max(p - _NEAR, 0):p + _NEAR], opponent) for p in places)
     if not (dated or named):
-        return Verdict(FAIL if not value else WEAK, seen, quote)
+        return Verdict(CANNOT_TELL, f"{seen}: another game, or another language?", quote)
+    near = not value or any(names_opponent(text[max(p - _NEAR, 0):p + _NEAR], opponent) for p in places)
     if dated and named and near and photos.status == OK:
         return Verdict(OK, seen, quote)
     return Verdict(WEAK, seen if near else f"{seen}; the value is far from the opponent's name", quote)

@@ -27,7 +27,7 @@ approval of its own.
   `skipped` with a reason, `finish()` raises when some are unaccounted for, and a second run
   carries on where the first stopped. `progress.json` there is the heartbeat.
 - `findings.KINDS` is the format. Another site worth crawling is a `new_source` finding. Write
-  a score with Maccabi's points first, and list a gallery's photo addresses in `images`.
+  a score with Maccabi's points first, a value as the page words it, and list a gallery's photo addresses in `images`.
 - web.archive.org: call `wayback_gate.wait_turn()` before each request and `note_refusal()`
   after a refusal, with no sleeps of your own. Other sites: one request a second or slower.
 - A 403 or a captcha: stop and ask the owner. Never work around it.
@@ -46,9 +46,10 @@ around it.
 
 Then, by outcome in `checked.jsonl`:
 - **needs press**: look the game up in the newspapers and the other sources
-  (`CLAUDE.md` section 0.2, point 4) and write what each says in `press.json`. Run the check again.
+  (`CLAUDE.md` section 0.2, point 4) and write what they say in `press.json`, with the clip (the script's docstring has the form).
+  Run the check again. A row the press cannot settle stays here and gets no card.
 - **NOT CHECKED**: settle it by eye, or hand it over under those words.
-- **drop**: nothing. Say how many.
+- **drop**: read a few of each kind by eye, then say how many.
 - **decide**: what goes on.
 
 The script cannot tell whether an article is worth linking, or belongs on this page and not on
@@ -61,7 +62,8 @@ the season's. Read the pieces, and see the articles rules in `.claude/data_rulin
 - Rows the table in section 0.1 lets you apply: apply them (step 5).
 - Rows for the owner: a few go in the chat. Many go on the decisions page:
   `uv run python -m maccabipediabot.maintenance.sources.cards <folder>` writes one card per wiki
-  page. Put `cards/img/` in the page's files, then each `cards/<id>.json` in its database as
+  page. Put `cards/img/` in the page's files, then each
+  `cards/decisions/<id>.json` in its database as
   `decisions/<id>`.
 - Say the totals line of the check in the hand-over, and who reviewed what.
 

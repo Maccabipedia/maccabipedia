@@ -9,7 +9,9 @@ what a reader sees at the source, and one outcome:
 
 * ``decide``: ready for a person or for the table in CLAUDE.md section 0.1
 * ``needs press``: a value or a new game with no word on the newspapers yet. Add it to
-  ``press.json``: ``{"<row id>": {"says": "ידיעות אחרונות 8.12.1972, עמ' 2: 5,000", "images": ["clip.jpg"]}}``
+  ``press.json``, with the clip: ``{"<row id>": {"verdict": "agrees", "says": "ידיעות אחרונות
+  8.12.1972, עמ' 2: 5,000", "images": ["clip.jpg"]}}``. The verdict is ``agrees``, ``differs``,
+  or ``nothing`` when you looked and found none (the row then stays here)
 * ``drop``: the wiki has it, or the source does not hold up
 * ``NOT CHECKED``: say so on the row wherever it is shown
 
@@ -29,13 +31,15 @@ from maccabipediabot.maintenance.sources import findings, reader_side, wiki_side
 from maccabipediabot.maintenance.sources.names import squash
 
 DECIDE, NEEDS_PRESS, DROP, NOT_CHECKED = "decide", "needs press", "drop", "NOT CHECKED"
+PRESS_AGREES, PRESS_DIFFERS, PRESS_NOTHING = "agrees", "differs", "nothing"
+PRESS_VERDICTS = (PRESS_AGREES, PRESS_DIFFERS, PRESS_NOTHING)
 _VALUE_KINDS = ("field", "missing_game")
 _PAGE_KINDS = ("field", "article_link")
 
 
 def row_id(finding: dict) -> str:
     """Stays the same between runs, so notes and answers can name a row."""
-    parts = [str(finding.get(k, "")) for k in ("kind", "url", "game_page", "field", "site_value", "wikitext", "date", "opponent", "title", "player", "number")]
+    parts = [str(finding.get(k, "")) for k in ("kind", "url", "game_page", "field", "site_value", "wikitext", "sport", "date", "opponent", "title", "season", "player", "number")]
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:8]
 
 
@@ -59,18 +63,27 @@ def compare_all(rows: list[dict], pages: dict[str, wiki_side.Page]) -> list[wiki
 def outcome(row: dict, wiki: wiki_side.Verdict, source: reader_side.Verdict, press: str) -> str:
     if wiki.status == wiki_side.ALREADY or source.status == reader_side.FAIL:
         return DROP
-    if wiki.status in (wiki_side.CANNOT_TELL, wiki_side.NO_PAGE) or source.status == reader_side.CANNOT_OPEN:
+    if wiki.status in (wiki_side.CANNOT_TELL, wiki_side.NO_PAGE) or source.status == reader_side.CANNOT_TELL:
         return NOT_CHECKED
-    if row["kind"] in _VALUE_KINDS and not press:
+    if row["kind"] in _VALUE_KINDS and press not in (PRESS_AGREES, PRESS_DIFFERS):
         return NEEDS_PRESS
     return DECIDE
 
 
-def press_note(row: dict, notes: dict) -> dict:
-    """{"says", "images"}: what the newspapers say, from press.json or from the crawl itself."""
-    note = notes.get(row_id(row)) or {}
-    own = str(row.get("press") or "")
-    return {"says": note.get("says") or ("" if own == "not_checked" else own), "images": note.get("images", [])}
+def load_press(folder: Path) -> dict[str, dict]:
+    """press.json, checked: a note counts only with what the paper says and a clip that shows it."""
+    path = folder / "press.json"
+    notes = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    for row, note in notes.items():
+        if note.get("verdict") not in PRESS_VERDICTS or not note.get("says"):
+            raise SystemExit(f"press.json, {row}: needs says, and a verdict of {', '.join(PRESS_VERDICTS)}")
+        images = note.setdefault("images", [])
+        if note["verdict"] != PRESS_NOTHING and not images:
+            raise SystemExit(f"press.json, {row}: {note['verdict']} needs the clip, in images")
+        lost = [i for i in images if not (folder / i).is_file()]
+        if lost:
+            raise SystemExit(f"press.json, {row}: no such file: {', '.join(lost)}")
+    return notes
 
 
 def same_finding(row: dict) -> tuple:
@@ -79,33 +92,37 @@ def same_finding(row: dict) -> tuple:
     return row["kind"], row.get("game_page"), row.get("field"), squash(value)
 
 
-def check(folder: Path, *, wiki_only: bool) -> tuple[list[dict], list[str]]:
+def check(folder: Path, *, wiki_only: bool) -> tuple[list[dict], list[str], str]:
+    """(every finding with its outcome, the lines that are not findings, the block that stopped us)."""
     rows, problems = findings.load(folder / "findings.jsonl")
+    press = load_press(folder)
     pages = wiki_side.load_pages([r["game_page"] for r in rows if r["kind"] in _PAGE_KINDS])
     verdicts = compare_all(rows, pages)
-    notes_file = folder / "press.json"
-    notes = json.loads(notes_file.read_text(encoding="utf-8")) if notes_file.exists() else {}
     web = reader_side.Web(folder / "web")
     heartbeat = findings.Heartbeat(folder / "check_progress.json", len(rows), "checked")
-    checked, seen = [], set()
+    checked, kept, blocked = [], set(), ""
     for number, (row, wiki) in enumerate(zip(rows, verdicts), 1):
         page = pages.get(row.get("game_page"))
-        twice = row["kind"] in _PAGE_KINDS and same_finding(row) in seen
-        seen.add(same_finding(row))
-        if wiki_only:
-            source = reader_side.Verdict(reader_side.CANNOT_OPEN, "run without --wiki-only")
-        elif wiki.status == wiki_side.ALREADY or twice:
-            source = reader_side.Verdict(reader_side.CANNOT_OPEN, "not opened: the row is dropped anyway")
-        else:
-            source = reader_side.check(row, web)
-        press = press_note(row, notes)
-        checked.append({"id": row_id(row), "outcome": DROP if twice else outcome(row, wiki, source, press["says"]),
-                        "reported_twice": twice, "false_claim": wiki_side.claim_is_false(row, wiki),
+        # Only of a copy that holds up: the second capture of a dead page may be alive.
+        twice = row["kind"] in _PAGE_KINDS and same_finding(row) in kept
+        source = reader_side.Verdict(reader_side.CANNOT_TELL, blocked or "not opened")
+        if not (wiki_only or blocked or twice or wiki.status == wiki_side.ALREADY):
+            try:
+                source = reader_side.check(row, web)
+            except reader_side.Blocked as error:
+                blocked = str(error)
+                source = reader_side.Verdict(reader_side.CANNOT_TELL, blocked)
+        note = press.get(row_id(row), {"verdict": "", "says": "", "images": []})
+        result = DROP if twice else outcome(row, wiki, source, note["verdict"])
+        if result in (DECIDE, NEEDS_PRESS):
+            kept.add(same_finding(row))
+        checked.append({"id": row_id(row), "outcome": result, "reported_twice": twice,
+                        "false_claim": wiki_side.claim_is_false(row, wiki),
                         "wiki": asdict(wiki), "wiki_page": page.title if page else "",
                         "page_sources": page.sources() if page else [],
-                        "source": asdict(source), "press": press, "finding": row})
+                        "source": asdict(source), "press": note, "finding": row})
         heartbeat.beat(number, row["url"])
-    return checked, problems
+    return checked, problems, blocked
 
 
 def summary(folder: Path, checked: list[dict], problems: list[str]) -> tuple[str, bool]:
@@ -138,15 +155,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("folder", type=Path, help="the crawl's folder, with findings.jsonl")
     parser.add_argument("--wiki-only", action="store_true", help="skip opening the sources; rows stay NOT CHECKED")
     args = parser.parse_args(argv)
-    try:
-        checked, problems = check(args.folder, wiki_only=args.wiki_only)
-    except reader_side.Blocked as error:
-        print(f"STOPPED: {error}")
-        return 2
+    checked, problems, blocked = check(args.folder, wiki_only=args.wiki_only)
     with (args.folder / "checked.jsonl").open("w", encoding="utf-8") as file:
         file.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in checked)
     text, complete = summary(args.folder, checked, problems)
     print(text)
+    if blocked:
+        print(f"STOPPED opening sources: {blocked}")
+        return 2
     return 0 if complete else 1
 
 

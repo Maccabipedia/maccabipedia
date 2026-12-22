@@ -28,9 +28,14 @@ def folder(tmp_path, monkeypatch):
     return tmp_path
 
 
+def paper(says, verdict="agrees"):
+    return {"verdict": verdict, "says": says, "images": ["clip.jpg"]}
+
+
 def run(folder, *rows, press=None):
+    (folder / "clip.jpg").write_bytes(b"x")
     (folder / "findings.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
-    (folder / "crawl.json").write_text(json.dumps({"site": "old", "total": 1}))
+    (folder / "crawl.json").write_text(json.dumps({"site": "old", "items": ["a"]}))
     (folder / "items.jsonl").write_text(json.dumps({"item": "a", "skipped": ""}))
     if press:
         (folder / "press.json").write_text(json.dumps(press))
@@ -38,18 +43,26 @@ def run(folder, *rows, press=None):
     return code, [json.loads(line) for line in (folder / "checked.jsonl").read_text().splitlines()]
 
 
-def answer(folder, **choices):
+def answer(folder, choices):
     path = folder / "answers.jsonl"
-    path.write_text("\n".join(json.dumps({"id": k.replace("_", "-"), "data": {"choice": None, "note": "", "at": "2026-12-22T20:00Z", **v}})
+    path.write_text("\n".join(json.dumps({"id": k, "data": {"choice": None, "note": "", "at": "2026-12-22T20:00Z", **v}})
                               for k, v in choices.items()), encoding="utf-8")
     cards.main([str(folder), "--answers", str(path)])
     return [json.loads(line) for line in (folder / "approved.jsonl").read_text().splitlines()]
 
 
+def card_ids(folder):
+    """{(page, add or change): card id} and the accept-all's id."""
+    shown = json.loads((folder / "cards" / "rows.json").read_text())
+    return {(rows[0]["wiki_page"], card_id.split("-")[-1]): card_id for card_id, rows in shown["cards"].items()}, shown["accept_all"]
+
+
 def test_outcomes(folder, capsys):
+    crowd = field("Crowd", "6,000")
     code, rows = run(folder, link("https://old.co.il/1"), link("https://old.co.il/1"), link("https://old.co.il/dead"),
                      field("card", "אורן זיתוני", claim="0 cards on wiki"), field("Crowd", "5,000"),
-                     field("Crowd", "6,000", press="מעריב 31.1.2005: 6,000"), field("whole page", "x"))
+                     crowd, field("whole page", "x"),
+                     press={check.row_id(crowd): paper("מעריב 31.1.2005: 6,000")})
     assert code == 0
     assert [r["outcome"] for r in rows] == [check.DECIDE, check.DROP, check.DROP, check.DROP, check.NEEDS_PRESS, check.DECIDE, check.NOT_CHECKED]
     said = capsys.readouterr().out
@@ -72,29 +85,34 @@ def test_wiki_only_never_reads_as_checked(folder):
 
 def test_a_card_per_page_and_change_with_its_proof(folder):
     hour = field("Hour", "20:00")
-    (folder / "clip.jpg").write_bytes(b"x")
     _, rows = run(folder, link("https://old.co.il/1"), hour, link("https://old.co.il/weak", OTHER),
-                  press={check.row_id(hour): {"says": "מעריב: 20:00", "images": ["clip.jpg"]}})
+                  press={check.row_id(hour): paper("מעריב: 20:00")})
     cards.main([str(folder)])
-    found = {p.stem: json.loads(p.read_text()) for p in (folder / "cards").glob("*.json")}
-    assert set(found) == {f"{rows[0]['id']}-add", f"{rows[1]['id']}-change", f"{rows[2]['id']}-add"}
-    card = found[f"{rows[1]['id']}-change"]
-    assert card["title"] == f"לתקן: {GAME}" and "במקור 20:00, בוויקי 20:40" in card["why"] and "מעריב: 20:00" in card["why"]
+    found = {p.stem: json.loads(p.read_text()) for p in (folder / "cards" / "decisions").glob("*.json")}
+    ids, _ = card_ids(folder)
+    assert set(ids) == {(GAME, "add"), (GAME, "change"), (OTHER, "add")} and set(ids.values()) == set(found)
+    card = found[ids[GAME, "change"]]
+    assert card["title"] == f"לתקן: {GAME}" and "במקור 20:00, בוויקי 20:40" in card["why"]
+    assert "בעיתונות (מסכים עם המקור): מעריב: 20:00" in card["why"]
     assert (folder / "cards" / card["imgs"][0]).read_bytes() == b"x"
     assert any("clip.jpg" in item["u"] for item in card["links"])  # what the page already has
     with pytest.raises(SystemExit, match="not empty"):
         cards.main([str(folder)])
 
 
-def test_only_a_yes_becomes_an_edit_and_wiki_apply_takes_it(folder):
-    hour = field("Hour", "20:00", press="מעריב: 20:00")
-    _, rows = run(folder, link("https://old.co.il/1"), hour, link("https://old.co.il/2", OTHER))
+def three_cards(folder):
+    hour = field("Hour", "20:00")
+    run(folder, link("https://old.co.il/1"), hour, link("https://old.co.il/2", OTHER), press={check.row_id(hour): paper("מעריב: 20:00")})
     cards.main([str(folder)])
-    assert json.loads((folder / "cards" / "accept-all.json").read_text())["covers"] == [f"{rows[0]['id']}-add", f"{rows[2]['id']}-add"]
-    ids = [f"{r['id']}_{kind}" for r, kind in zip(rows, ("add", "change", "add"))]
-    assert answer(folder) == []
-    assert answer(folder, **{ids[0]: {"choice": cards.NO}, ids[1]: {"note": "why?"}}) == []
-    edits = answer(folder, accept_all={"choice": cards.YES}, **{ids[2]: {"choice": cards.NO}, ids[1]: {"choice": cards.YES}})
+    return card_ids(folder)
+
+
+def test_only_a_yes_becomes_an_edit_and_wiki_apply_takes_it(folder):
+    ids, accept_all = three_cards(folder)
+    assert answer(folder, {}) == []
+    assert answer(folder, {ids[GAME, "add"]: {"choice": cards.NO}, ids[GAME, "change"]: {"note": "why?"}}) == []
+    assert len(answer(folder, {accept_all: {"choice": cards.YES}})) == 2  # never the change
+    edits = answer(folder, {accept_all: {"choice": cards.YES}, ids[OTHER, "add"]: {"choice": cards.NO}, ids[GAME, "change"]: {"choice": cards.YES}})
     parsed = [wiki_apply.parse_row(e) for e in edits]
     assert [(p.field, p.old, p.new, p.kind) for p in parsed] == [
         ("כתבה", "", "[https://old.co.il/1 סיקור המשחק]", "article-link"), ("שעת המשחק", "20:40", "20:00", "change-field")]
@@ -102,23 +120,76 @@ def test_only_a_yes_becomes_an_edit_and_wiki_apply_takes_it(folder):
 
 
 def test_a_note_without_an_answer_is_not_accepted_with_the_rest(folder):
-    _, rows = run(folder, link("https://old.co.il/1"), link("https://old.co.il/2", OTHER))
-    cards.main([str(folder)])
-    edits = answer(folder, accept_all={"choice": cards.YES}, **{f"{rows[0]['id']}_add": {"note": "wait"}})
+    ids, accept_all = three_cards(folder)
+    edits = answer(folder, {accept_all: {"choice": cards.YES}, ids[GAME, "add"]: {"note": "wait"}})
     assert [e["page"] for e in edits] == [OTHER]
 
 
-def test_what_wiki_apply_cannot_write_is_listed(folder, capsys):
-    run(folder, field("card", "ברוך דגו", press="מעריב: דגו צהוב"))
+def test_a_yes_to_another_batch_is_not_a_yes_to_this_one(folder):
+    _, earlier = three_cards(folder)
+    (folder / "cards").rename(folder / "cards-1")
+    run(folder, link("https://old.co.il/3"), link("https://old.co.il/4", OTHER))
     cards.main([str(folder)])
-    card = next((folder / "cards").glob("*.json")).stem
-    assert answer(folder, **{card.replace("-", "_"): {"choice": cards.YES}}) == []
+    assert answer(folder, {earlier: {"choice": cards.YES}}) == []
+
+
+def test_an_answer_is_about_the_rows_that_were_shown(folder, monkeypatch):
+    ids, _ = three_cards(folder)
+    moved = TEXT.replace("20:40", "19:15")
+    monkeypatch.setattr(wiki_side, "load_pages", lambda titles: {t: wiki_side.Page(t, moved) for t in titles})
+    hour, coach = field("Hour", "20:00"), field("coach_maccabi", "ניר קלינגר")
+    run(folder, hour, coach, press={check.row_id(r): paper("מעריב") for r in (hour, coach)})
+    edits = answer(folder, {ids[GAME, "change"]: {"choice": cards.YES}})
+    assert [(e["field"], e["old"]) for e in edits] == [("שעת המשחק", "20:40")]  # wiki_apply refuses it: the page moved on
+
+
+def test_what_wiki_apply_cannot_write_is_listed(folder, capsys):
+    card = field("card", "ברוך דגו")
+    run(folder, card, press={check.row_id(card): paper("מעריב: דגו צהוב")})
+    cards.main([str(folder)])
+    assert answer(folder, {i: {"choice": cards.YES} for i in card_ids(folder)[0].values()}) == []
     assert "needs its own tool" in capsys.readouterr().out
 
 
-def test_answers_do_not_carry_over_to_rows_checked_again(folder):
-    run(folder, link("https://old.co.il/1"))
-    cards.main([str(folder)])
-    run(folder, link("https://old.co.il/2"))
-    with pytest.raises(SystemExit, match="changed after the cards"):
-        answer(folder)
+@pytest.mark.parametrize("note, says", [
+    ({"says": "לא נמצא"}, "verdict"), ({"verdict": "agrees", "says": "מעריב: 5,000"}, "needs the clip"),
+    ({"verdict": "agrees", "says": "מעריב", "images": ["gone.jpg"]}, "no such file"),
+])
+def test_press_support_is_a_verdict_and_a_clip(folder, note, says):
+    crowd = field("Crowd", "5,000")
+    with pytest.raises(SystemExit, match=says):
+        run(folder, crowd, press={check.row_id(crowd): note})
+
+
+def test_a_crawls_own_word_or_a_search_that_found_nothing_is_not_press_support(folder):
+    crowd = field("Crowd", "5,000", press="agrees")
+    nothing = {"verdict": "nothing", "says": "לא נמצא בידיעות ובמעריב"}
+    assert run(folder, crowd)[1][0]["outcome"] == check.NEEDS_PRESS
+    assert run(folder, crowd, press={check.row_id(crowd): nothing})[1][0]["outcome"] == check.NEEDS_PRESS
+
+
+def test_the_second_capture_counts_when_the_first_is_dead(folder, monkeypatch):
+    dead = "https://web.archive.org/web/2005/http://old.co.il/7"  # one page, two captures
+    alive = "https://web.archive.org/web/2006/http://old.co.il/7"
+    monkeypatch.setattr(reader_side, "check", lambda finding, web: reader_side.Verdict(reader_side.FAIL if "/2005/" in finding["url"] else reader_side.OK))
+    _, rows = run(folder, link(dead), link(alive), link(alive))
+    assert [r["outcome"] for r in rows] == [check.DROP, check.DECIDE, check.DROP]
+
+
+def test_a_block_keeps_what_was_checked_and_asks_no_more(folder, monkeypatch, capsys):
+    asked = []
+
+    def blocks(finding, web):
+        asked.append(finding["url"])
+        if len(asked) == 2:
+            raise reader_side.Blocked("HTTP 403")
+        return reader_side.Verdict(reader_side.OK)
+    monkeypatch.setattr(reader_side, "check", blocks)
+    code, rows = run(folder, *(link(f"https://old.co.il/{n}") for n in range(4)))
+    assert code == 2 and len(asked) == 2
+    assert [r["outcome"] for r in rows] == [check.DECIDE, *[check.NOT_CHECKED] * 3]
+
+
+def test_two_sports_on_one_day_are_two_rows():
+    game = {"kind": "missing_game", "url": "https://x.co", "date": "1970-01-01", "opponent": "הפועל חיפה"}
+    assert check.row_id({**game, "sport": "כדורגל"}) != check.row_id({**game, "sport": "כדורסל"})

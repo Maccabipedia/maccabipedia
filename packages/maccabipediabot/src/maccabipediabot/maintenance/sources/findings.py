@@ -2,7 +2,7 @@
 
 A crawl parses its site its own way and reports through ``Crawl``:
 
-    crawl = Crawl(Path(".claude/tmp/mysite"), "mysite", total=len(items))
+    crawl = Crawl(Path(".claude/tmp/mysite"), "mysite", [item.url for item in items])
     for item in items:
         if crawl.done(item.url):          # a second run carries on where the first stopped
             continue
@@ -10,6 +10,7 @@ A crawl parses its site its own way and reports through ``Crawl``:
         crawl.covered(item.url)           # or crawl.skipped(item.url, "not about Maccabi")
     crawl.finish()                        # raises when items are unaccounted for
 
+The items are named up front, so the account is of these items and not only of their number.
 It writes ``findings.jsonl``, ``items.jsonl`` and ``progress.json`` (the heartbeat) there.
 
 Every finding has ``site, kind, url, confidence, note`` and the fields of its kind (``KINDS``).
@@ -19,8 +20,9 @@ trust it. A score is written with Maccabi's points first.
 import json
 import time
 from collections import Counter
-from html import unescape
 from pathlib import Path
+
+from maccabipediabot.maintenance.sources.names import unescape_entities
 
 COMMON = ("site", "kind", "url", "confidence", "note")
 _GAME = ("sport", "date", "competition", "round", "opponent", "home_away", "score", "venue")
@@ -46,7 +48,7 @@ class BadFinding(ValueError):
 
 def clean(finding: dict) -> dict:
     """The finding with HTML entities unescaped, checked against its kind."""
-    finding = {k: unescape(v).strip() if isinstance(v, str) else v for k, v in finding.items()}
+    finding = {k: unescape_entities(v).strip() if isinstance(v, str) else v for k, v in finding.items()}
     kind = finding.get("kind")
     if kind not in KINDS:
         raise BadFinding(f"kind {kind!r} is not one of {', '.join(KINDS)}")
@@ -57,6 +59,8 @@ def clean(finding: dict) -> dict:
         raise BadFinding(f"confidence {finding['confidence']!r} is not one of {', '.join(CONFIDENCE)}")
     if not str(finding["url"]).startswith(("http://", "https://")):
         raise BadFinding(f"url {finding['url']!r} is not a link")
+    if kind == "article_link" and f"[{finding['url']} " not in finding["wikitext"]:
+        raise BadFinding("article_link: wikitext must link to url, the address that gets checked")
     return finding
 
 
@@ -103,19 +107,22 @@ def totals(folder: Path) -> dict:
         entry = json.loads(line)
         items[entry["item"]] = entry["skipped"]
     skipped = Counter(why for why in items.values() if why)
-    return {"site": info["site"], "total": info["total"], "covered": len(items) - skipped.total(),
-            "skipped": dict(skipped.most_common()), "unaccounted": info["total"] - len(items)}
+    return {"site": info["site"], "total": len(info["items"]), "covered": len(items) - skipped.total(),
+            "skipped": dict(skipped.most_common()), "unaccounted": len(set(info["items"]) - items.keys())}
 
 
 class Crawl:
     """The hand-over of one crawl. See the module's docstring."""
 
-    def __init__(self, folder: Path, site: str, total: int) -> None:
+    def __init__(self, folder: Path, site: str, items: list[str]) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         self._folder, self._site = folder, site
-        (folder / "crawl.json").write_text(json.dumps({"site": site, "total": total}, ensure_ascii=False), encoding="utf-8")
+        info = folder / "crawl.json"
+        earlier = json.loads(info.read_text(encoding="utf-8"))["items"] if info.exists() else []
+        self._items = dict.fromkeys([*earlier, *items])
+        info.write_text(json.dumps({"site": site, "items": list(self._items)}, ensure_ascii=False), encoding="utf-8")
         self._done = {json.loads(line)["item"] for _, line in _json_lines(folder / "items.jsonl")}
-        self._heartbeat = Heartbeat(folder / "progress.json", total, site)
+        self._heartbeat = Heartbeat(folder / "progress.json", len(self._items), site)
         self._pending: list[dict] = []
 
     def done(self, item: str) -> bool:
@@ -137,6 +144,8 @@ class Crawl:
         self._close(item, why.strip())
 
     def _close(self, item: str, skipped: str) -> None:
+        if item not in self._items:
+            raise ValueError(f"{item} is not one of the crawl's items")
         if item in self._done:
             raise ValueError(f"{item} was already reported")
         self._append("findings.jsonl", self._pending)

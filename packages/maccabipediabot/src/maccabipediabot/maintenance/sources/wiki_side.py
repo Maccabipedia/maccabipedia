@@ -5,16 +5,15 @@ purpose: it returns ``"`` as ``&quot;``, and a lookup by a page name with a quot
 nothing, which reads as "the wiki lacks it" (74 false rows in one crawl).
 """
 import re
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from html import unescape
 from urllib.parse import urlsplit
 
 import mwparserfromhell as mw
 
 from maccabipediabot.maintenance.media_links.wiki_api import api_get, page_texts
-from maccabipediabot.maintenance.sources.names import digits, same_number, same_person, squash
+from maccabipediabot.maintenance.sources.names import (day_in, digits, maybe_same_person, same_number, same_person, squash,
+                                                      unescape_entities)
 from maccabipediabot.maintenance.videos.sport_templates import SPORT_TEMPLATES, sport_for_page
 
 ALREADY = "already there"
@@ -71,6 +70,7 @@ class Page:
     def __post_init__(self) -> None:
         wanted = {t.template_name for t in SPORT_TEMPLATES.values()}
         found = [t for t in mw.parse(self.text).filter_templates() if str(t.name).strip() in wanted]
+        self.is_game = bool(found)
         self._params = {str(p.name).strip(): str(p.value).strip() for p in found[0].params} if found else {}
 
     def get(self, name: str) -> str:
@@ -96,7 +96,7 @@ class Page:
 
 def original(url: str) -> str:
     """The address without the archive's prefix, scheme, www, port and case: equal for two captures."""
-    url = re.sub(r"^https?://web\.archive\.org/web/\d+[a-z_]*/", "", unescape(url).strip())
+    url = re.sub(r"^https?://web\.archive\.org/web/\d+[a-z_]*/", "", unescape_entities(url).strip())
     return re.sub(r"^(https?://)?(www\d?\.)?", "", url).replace(":80/", "/").rstrip("/").lower()
 
 
@@ -159,6 +159,8 @@ def _lineup(theirs: list[str], page: Page) -> Verdict:
     if not ours:
         return Verdict(MISSING, "", "the page has no line-up")
     absent = [n for n in theirs if not any(same_person(n, o) for o in ours)]
+    if unsure := _unsure(absent, ours):
+        return Verdict(CANNOT_TELL, unsure, "the same person?")
     if absent:
         return Verdict(DIFFERS, ", ".join(ours), f"not in the page's line-up: {', '.join(absent)}")
     return Verdict(ALREADY, ", ".join(ours))
@@ -167,17 +169,18 @@ def _lineup(theirs: list[str], page: Page) -> Verdict:
 def _event(kind: str, value: str, page: Page) -> Verdict:
     if sport_for_page(page.title) != "football":
         return Verdict(CANNOT_TELL, why=f"{kind} is compared on football pages only")
-    theirs = names_in(value)
-    if not theirs or not re.search("[א-ת]", " ".join(theirs)):
+    players = names_in(value)
+    if not players or not re.search("[א-ת]", " ".join(players)):
         return Verdict(CANNOT_TELL, why="no Hebrew name to compare")
     if kind == _LINEUP:
-        return _lineup(theirs, page)
+        return _lineup(players, page)
+    if kind == _SUB and len(players) == 1:  # "לירן כהן-אלי ביטון", but not "סאלם אבו-סיאם"
+        players = [p.strip() for p in re.split(r"(?<!אבו)-", players[0]) if p.strip()]
     ours = page.events(kind)
-    if kind == _SUB and len(theirs) == 1:  # "לירן כהן-אלי ביטון", but not "סאלם אבו-סיאם"
-        theirs = [p.strip() for p in re.split(r"(?<!אבו)-", theirs[0]) if p.strip()]
-    players = theirs if kind == _SUB else theirs[:1]
     hits = [e for e in ours if any(same_person(p, e[0]) for p in players)]
     absent = [p for p in players if not any(same_person(p, e[0]) for e in ours)]
+    if unsure := _unsure(absent, [e[0] for e in ours]):
+        return Verdict(CANNOT_TELL, unsure, "the same person?")
     if not hits:
         now = "; ".join(f"{n} {t} {m}'" for n, t, m in ours)
         return Verdict(MISSING, now, f"none of the page's {len(ours)} {kind} events is by {', '.join(players)}")
@@ -188,17 +191,26 @@ def _event(kind: str, value: str, page: Page) -> Verdict:
     for colour in ("אדום", "צהוב"):
         if kind == _CARD and colour in value and colour not in shown:
             return Verdict(DIFFERS, now, f"the source says {colour}")
-    return _minutes(kind, minutes_in(value), {m for _, _, m in hits}, now)
+    return _minutes(kind, minutes_in(value), [m for _, _, m in hits], now)
 
 
-def _minutes(kind: str, theirs: set[int], ours: set[int], now: str) -> Verdict:
-    if theirs <= ours:
+def _unsure(absent: list[str], ours: list[str]) -> str:
+    """Pairs that share a name and may be one person, for a person to settle."""
+    return "; ".join(f"{p} / {o}" for p in absent for o in dict.fromkeys(ours) if maybe_same_person(p, o))
+
+
+def _minutes(kind: str, theirs: set[int], ours: list[int], now: str) -> Verdict:
+    if theirs <= set(ours):
         return Verdict(ALREADY, now)
-    if ours == {0}:
+    if set(ours) == {0}:
         return Verdict(PARTLY, now, f"the event is there, only its minute is missing: {sorted(theirs)}")
-    if kind == _GOAL and all(any(abs(t - o) <= 1 for o in ours) for t in theirs):
-        return Verdict(ALREADY, now, "the minute is one off, which is skipped (data_rulings.md)")
-    return Verdict(DIFFERS, now, f"minute {sorted(theirs)} against {sorted(ours)}")
+    left = sorted(ours)
+    for minute in sorted(theirs):  # each goal is matched to a goal of its own
+        near = next((o for o in left if abs(minute - o) <= 1), None)
+        if kind != _GOAL or near is None:
+            return Verdict(DIFFERS, now, f"minute {sorted(theirs)} against {sorted(ours)}")
+        left.remove(near)
+    return Verdict(ALREADY, now, "the minute is one off, which is skipped (data_rulings.md)")
 
 
 def _total(page: Page, side: str) -> set[int]:
@@ -233,28 +245,27 @@ def _score(value: str, page: Page) -> Verdict:
     return Verdict(DIFFERS, now, "the page's own details do not settle it")
 
 
-def _day(value: str) -> date | None:
-    if m := re.search(r"(\d{4})-(\d\d?)-(\d\d?)", value):
-        year, month, day = map(int, m.groups())
-    elif m := re.search(r"(\d\d?)[-./](\d\d?)[-./](\d{4})", value):
-        day, month, year = map(int, m.groups())
-    else:
-        return None
-    try:
-        return date(year, month, day)
-    except ValueError:
-        return None
+def _people(text: str) -> list[str]:
+    return [n.strip() for n in re.split(r"[,،/]|\sו(?=[א-ת])", text) if n.strip()]
 
 
-def _referees(value: str, page: Page) -> Verdict:
-    split: Callable[[str], list[str]] = lambda text: [n.strip() for n in re.split(r"[,،/]|\sו(?=[א-ת])", text) if n.strip()]
-    now = ", ".join(filter(None, (page.get("שופט ראשי"), page.get("עוזרי שופט"))))
+def _referees(name: str, value: str, page: Page) -> Verdict:
+    """The source's first name is the main referee; the others are the assistants."""
+    now, assistants = page.get(name), _people(page.get("עוזרי שופט"))
     if not now:
-        return Verdict(MISSING, "", "the page has no referee")
+        return Verdict(MISSING, "", f"{name} is empty on the page" + (f"; assistants: {', '.join(assistants)}" if assistants else ""))
     if not re.search("[א-ת]", value):
         return Verdict(CANNOT_TELL, now, "the source's names are not in Hebrew")
-    absent = [n for n in split(value) if not any(same_person(n, o) for o in split(now))]
-    return Verdict(DIFFERS, now, f"not on the page: {', '.join(absent)}") if absent else Verdict(ALREADY, now)
+    theirs = _people(value)
+    if name == "שופט ראשי":
+        if not same_person(theirs[0], now):
+            listed = any(same_person(theirs[0], a) for a in assistants)
+            return Verdict(DIFFERS, now, f"{theirs[0]} is an assistant on the page" if listed else f"not on the page: {theirs[0]}")
+        theirs = theirs[1:]
+    absent = [n for n in theirs if not any(same_person(n, a) for a in assistants)]
+    if absent:
+        return Verdict(DIFFERS, now, f"not among the page's assistants: {', '.join(absent)}")
+    return Verdict(ALREADY, now)
 
 
 def _plain(name: str, value: str, page: Page) -> Verdict:
@@ -263,7 +274,7 @@ def _plain(name: str, value: str, page: Page) -> Verdict:
     if name == "תוצאת משחק":
         return _score(value, page)
     if name in ("שופט ראשי", "עוזרי שופט"):
-        return _referees(value, page)
+        return _referees(name, value, page)
     if not page.has(name) and name not in _FIELD_NAMES.values() and name not in _VENUES:
         return Verdict(CANNOT_TELL, why=f"the page has no field named {name}")
     now = page.get(name)
@@ -272,10 +283,10 @@ def _plain(name: str, value: str, page: Page) -> Verdict:
     if name == "כמות קהל":
         same = same_number(value, now)
     elif name == "תאריך המשחק":
-        theirs = _day(value)
+        theirs = day_in(value)
         if not theirs:
             return Verdict(CANNOT_TELL, now, f"{value!r} is not a full date")
-        same = theirs == _day(now)
+        same = theirs == day_in(now)
     elif name == "שעת המשחק":
         same = digits(value).zfill(4) == digits(now).zfill(4)
     else:
@@ -289,7 +300,7 @@ def _article(finding: dict, page: Page) -> Verdict:
         return Verdict(CANNOT_TELL, why="no link in wikitext")
     wanted, there = original(link[0]), page.articles()
     now = "; ".join(there)
-    if wanted in {original(u) for u in _LINK.findall(unescape(page.text))}:
+    if wanted in {original(u) for u in _LINK.findall(unescape_entities(page.text))}:
         return Verdict(ALREADY, now)
     if len(there) >= MAX_ARTICLES:
         return Verdict(DIFFERS, now, f"all {MAX_ARTICLES} article slots are taken")
@@ -305,6 +316,8 @@ def compare(finding: dict, page: Page | None) -> Verdict:
         return Verdict(NO_PAGE, why="check the title: a page that does not exist says nothing about what the wiki lacks")
     if not page.title.startswith(tuple(t.page_prefix for t in SPORT_TEMPLATES.values())):
         return Verdict(CANNOT_TELL, why="not a game page")
+    if not page.is_game:
+        return Verdict(CANNOT_TELL, why="the page has no game template that this tool knows")
     if finding["kind"] == "article_link":
         return _article(finding, page)
     name, value = finding["field"].strip(), str(finding["site_value"])
@@ -335,7 +348,7 @@ def _games_on(sport: str, day: date) -> list[str]:
 def missing_game(finding: dict) -> Verdict:
     """Whether the wiki has the game after all, on its date or a day away."""
     sport = next((s for s, t in SPORT_TEMPLATES.items() if finding["sport"] in (s, t.hebrew_name)), None)
-    day = _day(str(finding["date"]))
+    day = day_in(str(finding["date"]))
     if not sport or not day:
         return Verdict(CANNOT_TELL, why=f"needs a full date and one of the sports {', '.join(_PREFIX)}")
     near = []
@@ -354,7 +367,7 @@ def missing_game(finding: dict) -> Verdict:
 
 def new_source(finding: dict, listed: str) -> Verdict:
     """Whether the wiki's list of useful sources (its wikitext) has this one."""
-    links = {original(u) for u in _LINK.findall(unescape(listed))}
+    links = {original(u) for u in _LINK.findall(unescape_entities(listed))}
     wanted = original(finding["url"])
     if wanted in links:
         return Verdict(ALREADY, wanted)

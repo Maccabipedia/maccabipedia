@@ -47,7 +47,7 @@ def field(name, value, claim="", title=BEITAR, text=FOOTBALL):
     ("card", "אורן זיתוני - צהוב", tool.ALREADY),
     ("card", "א. זיתוני", tool.ALREADY),
     ("card", "פבריציו בנטו - צהוב", tool.MISSING),
-    ("card", "לירן כהן - צהוב", tool.MISSING),  # another Cohen has the card
+    ("card", "לירן כהן - צהוב", tool.CANNOT_TELL),  # another Cohen has the card
     ("card", "אורן זיתוני - אדום", tool.DIFFERS),
     ("scorer", "פרוחננקובס - דקה 29", tool.ALREADY),
     ("goal minute", "פרוחננקובס - 30", tool.ALREADY),  # one off is skipped
@@ -67,6 +67,9 @@ def field(name, value, claim="", title=BEITAR, text=FOOTBALL):
     ("Refs", "אסף קינן", tool.DIFFERS),
     ("date", "2005-01-30", tool.ALREADY),
     ("date", "31/01/2005", tool.DIFFERS),
+    ("card", "אורן זיתוני, יקיר שינה - צהוב", tool.DIFFERS),  # the second name counts too
+    ("card", "אייל כהן - צהוב", tool.CANNOT_TELL),  # the page has another Cohen
+    ("goal minute", "פרוחננקובס 29, 30", tool.DIFFERS),  # two goals, the page has one
     ("card", "Oren Zitoni", tool.CANNOT_TELL),
     ("whole page", "two games", tool.CANNOT_TELL),
 ])
@@ -133,3 +136,19 @@ def test_new_source():
     assert tool.new_source({"url": "http://hamaccabi.com"}, listed).status == tool.ALREADY
     assert tool.new_source({"url": "https://youtube.com/@two"}, listed).status == tool.CANNOT_TELL
     assert tool.new_source({"url": "https://new.example"}, listed).status == tool.MISSING
+
+
+@pytest.mark.parametrize("value, main, assistants, status, now", [
+    ("אסף קינן", "מאיר לוי", "אסף קינן, דן כץ", tool.DIFFERS, "מאיר לוי"),
+    ("מאיר לוי, דן כץ", "מאיר לוי", "אסף קינן, דן כץ", tool.ALREADY, "מאיר לוי"),
+    ("מאיר לוי, רן שור", "מאיר לוי", "אסף קינן", tool.DIFFERS, "מאיר לוי"),
+    ("מאיר לוי", "", "אסף קינן", tool.MISSING, ""),
+])
+def test_the_main_referee_is_not_an_assistant(value, main, assistants, status, now):
+    text = FOOTBALL.replace("|שופט ראשי=מאיר לוי", f"|שופט ראשי={main}\n|עוזרי שופט={assistants}")
+    verdict = field("Refs", value, text=text)[1]
+    assert (verdict.status, verdict.wiki_now) == (status, now)
+
+
+def test_a_page_with_an_unknown_template_is_not_an_empty_page():
+    assert field("Crowd", "5,000", text="{{תבנית אחרת|כמות קהל=7000}}")[1].status == tool.CANNOT_TELL
