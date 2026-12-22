@@ -46,10 +46,11 @@ uv run python -m maccabipediabot.maintenance.sources.check <folder>
 
 **First 10.** On every new site, stop the crawl after about 10 findings, spread over the kinds of
 page it has, and run both. Open each of the ten yourself, source and wiki page, **the dropped ones
-too**: is the value really there, is the page about this game, is the outcome right? Fix the parser,
-or the shared code in a PR, and look at ten new ones. Run the rest only after ten with no mistake.
-The crawl carries on where it stopped; after a parser fix, start it again in a new folder. The
-check exits 1 on these ten, because the rest of the items are not accounted for yet.
+too**: is the value really there, is the page about this game, is the outcome right? A mistake? Fix the
+parser, or the shared code in a PR, start again in a new folder, see that the wrong rows now come
+out right, and go on to ten findings you have not read yet: the first ten no longer prove anything.
+Run the rest only after ten unread ones with no mistake. The check exits 1 on a part of the crawl,
+because the other items are not accounted for yet.
 
 The first command is quick. Many rows that "say the wiki has nothing where it has something" mean
 your own lookup is broken; fix that before crawling on. Many values of one field that "differ" mean
