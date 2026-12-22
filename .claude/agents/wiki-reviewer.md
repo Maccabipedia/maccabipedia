@@ -39,6 +39,10 @@ rows are and which kind of write each one is. Everything else you open yourself.
    `.claude/maccabipedia_research_sources.md` (outside sites). Say which one you searched and
    what it said. If it contradicts the row, the row is a conflict. A link in a free slot
    skips this check.
+   Keep it bounded. Search the source's text layer first. For newspaper pages that are images
+   only, read the issue of the game's date and of the day after, and no further. If that gives
+   nothing readable, write "searched <source>, nothing readable", judge the row on checks 1
+   to 5, and do not move on to other issues or a second source.
 
 ## For a newspaper crop
 
