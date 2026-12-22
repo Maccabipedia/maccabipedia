@@ -48,6 +48,9 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   Leave out who else won, even when the press supports it. (2026-12-15)
 - **When the paper's report is the opponent's celebration, upload only the match box**
   (line-ups, ratings, scorers). (2026-12-18)
+- **The celebration is one case of a wider one: a piece where content that is not about Maccabi
+  takes most of the space.** Any such piece goes to the owner before it is uploaded.
+  (2026-12-22)
 - **Every text readers will see goes through the owner before it is uploaded**, shown next to its
   source. Clips that support an approved fix do not need this. (2026-12-21)
 - **A photo whose owner is unknown goes up with no credit line.** Add one if the owner gets in

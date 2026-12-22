@@ -44,9 +44,9 @@ rows are and which kind of write each one is. Everything else you open yourself.
 
 The caller gives you the `.before_after.jpg` from the upload tool's dry run. Read the image.
 Check it against `.claude/skills/upload-newspaper/rules.md`: all four edges (no cut line of
-text, no neighbouring article), that the piece is about this game on this date, that it is
-not the opponent's celebration, and that the game stays inside its cap. Verdict per crop, as
-below.
+text, no neighbouring article), that the piece is about this game on this date, that most of
+it is about Maccabi (the opponent's celebration is one case of a piece that is not), and that
+the game stays inside its cap. Verdict per crop, as below.
 
 Follow the repo's script rules when you run anything (files, not inline code; `uv run`).
 
