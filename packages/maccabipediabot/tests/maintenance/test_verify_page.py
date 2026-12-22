@@ -1,4 +1,6 @@
 """verify_page against a fake wiki: each thing it must fail on, and what must only be a note."""
+from datetime import datetime, timedelta
+
 import pytest
 import requests
 
@@ -108,6 +110,21 @@ def test_a_file_page_checks_the_file_itself(check):
 def test_an_error_category_fails(check, category):
     result = check("", categories=[{"category": category, "hidden": True}])
     assert result.failures == [f"error category: {category.replace('_', ' ')}"]
+
+
+def test_a_coach_named_sagi_is_not_an_error(check):
+    assert check("", categories=[{"category": "משחקי_כדורסל_שגיא_גודס_אימן_את_מכבי"}]).failures == []
+
+
+@pytest.mark.parametrize("days_ago, fails", [(2, False), (60, True)])
+def test_a_new_page_of_a_game_just_played_may_have_no_press_yet(check, days_ago, fails):
+    played = datetime.now() - timedelta(days=days_ago)
+    result = check("", title=f"כדורעף:{played:%d-%m-%Y} מכבי תל אביב נגד הפועל מטה אשר - ליגת העל", base=0)
+    assert bool(result.failures) is fails
+
+
+def test_a_game_with_an_unknown_day_is_checked_like_an_old_one(check):
+    assert check("", title="משחק:00-00-1930 מכבי תל אביב נגד הפועל חיפה - ידידות", base=0).failures
 
 
 def test_an_error_category_from_before_the_edit_is_a_note(check):
