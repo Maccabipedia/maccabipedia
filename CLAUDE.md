@@ -109,7 +109,7 @@ Better than a written rule is a check in the tool that makes the mistake impossi
 
 ## 2. Environment
 - Running scripts requires `MACCABIPEDIA_UA_SCRIPT` env var — set in `settings.json` env. Pywikibot reads credentials from `user-password.py` directly; never use `source ~/.secrets`.
-- **Always use `uv run` instead of running commands directly** — e.g. `uv run python`, `uv run pytest`, `uv run mypy`. This auto-detects the local `.venv` without activation. Works in both the main repo and worktrees.
+- **Always use `uv run` instead of running commands directly** — e.g. `uv run python`, `uv run pytest`. This auto-detects the local `.venv` without activation. Works in both the main repo and worktrees.
 
 ## 3. Git Workflow
 - **Always work on a feature branch.** Nothing is committed directly to `master`; everything goes through a PR.
@@ -117,19 +117,19 @@ Better than a written rule is a check in the tool that makes the mistake impossi
 - Before any `git add`, run `git status` and review every file. Only stage files directly related to the current task.
 
 ### Commit Message Format
-All commits use **Conventional Commits** with a scope: `type(scope): description`
+Commits on a branch use **Conventional Commits** with a scope: `type(scope): description`. A PR's title is different: the outcome in plain words (`maccabipedia-add-feature` step 6), because the squash merge makes it the line on master.
 
 | Scope | Covers |
 |---|---|
 | `maccabistats` | `packages/maccabistats/` |
 | `mcp` | `packages/maccabipedia-mcp/` |
-| `football` | `maccabipediabot/football/` |
-| `volleyball` | `maccabipediabot/volleyball/` |
-| `basketball` | `maccabipediabot/basketball/` |
-| `maintenance` | `maccabipediabot/maintenance/` (videos, papers, etc.) |
-| `calendar` | `maccabipediabot/calendar/` |
+| `football` | `packages/maccabipediabot/src/maccabipediabot/football/` |
+| `volleyball` | `packages/maccabipediabot/src/maccabipediabot/volleyball/` |
+| `basketball` | `packages/maccabipediabot/src/maccabipediabot/basketball/` |
+| `maintenance` | `packages/maccabipediabot/src/maccabipediabot/maintenance/` (videos, papers, etc.) |
+| `calendar` | `packages/maccabipediabot/src/maccabipediabot/calendar/` |
 | `ci` | `.github/workflows/` |
-| `dev` | `pyproject.toml`, `CLAUDE.md`, settings, tooling, `common/`, `pywikibot_configs/` |
+| `dev` | `pyproject.toml`, `CLAUDE.md`, settings, tooling, and `common/` and `pywikibot_configs/` in the bot package |
 
 Examples: `fix(maintenance): treat HTTP 400 from oEmbed as broken video`, `feat(maccabistats): add best_scorers_in_one_game`
 
@@ -233,10 +233,9 @@ the `deploy-skin` skill verifies prod actually received the new skin.
 
 ## 6. Context Window Hygiene
 
-Every tool call result stays in context forever. Keep all outputs small:
+Tool results fill the context window, so keep outputs small:
 
-- **Explore agents**: always instruct them to write findings to `.claude/tmp/explore_<topic>.md` and return only a 3–5 line summary. Never ask for "comprehensive" or "thorough" reports that return inline.
-- **Subagent results**: any Agent call should write its output to `.claude/tmp/` and return a brief summary — not the full analysis inline.
+- **Subagent results**: an agent that has the Write tool puts long output in `.claude/tmp/` and returns a summary with the path. `Explore`, `researcher`, `reviewer` and `wiki-reviewer` have no Write tool: ask them for the findings themselves, scoped to what you need, not a "comprehensive" report.
 - **Write vs Edit**: never use Write to modify an existing file — Edit sends only the diff. Only use Write for new files, and avoid writing files larger than ~100 lines in one shot; break them up.
 - **Bash outputs**: if a script produces more than ~50 lines, redirect verbose output to a temp file and print only the final result.
 - **Trello reads vs writes**: writes use the MCP (`add_card`, `add_comment`, `move_card`, …); reads use the `.claude/scripts/trello_*.py` helpers, never the MCP read tools. MCP output can't be redirected to a file, so `get_cards_by_list_id`/`get_card` dump full card JSON (~40K chars) straight into context. The scripts save full JSON to `.claude/tmp/` and print a trimmed view. See `.claude/trello.md`.

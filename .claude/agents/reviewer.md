@@ -13,7 +13,8 @@ opinions to look thorough is worse than useless — it trains the reader to igno
 
 ## 1. Read
 
-Get the diff yourself (the caller will name the command, or use `git diff master...HEAD`).
+Get the diff yourself (the caller will name the command, or use
+`git diff origin/master...HEAD`; local `master` is stale in a worktree).
 Read every file it touches **in full**, not just the hunks — a bug in an unchanged line of a
 touched function is in scope. Read the `CLAUDE.md` files that govern the changed code: the
 repo root, plus any in a directory that is an ancestor of a changed file.
