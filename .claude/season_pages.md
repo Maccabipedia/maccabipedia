@@ -236,3 +236,22 @@ scraper fleet included - is a cold 3-6 s parse. The icons edit hits 97 pages,
 each numbers edit 104 (and the container-only moment is the most expensive
 variant, 2 + 32 queries). Switch at low traffic, keep the two numbers edits
 back to back, and stop on HTTP 508 (production's resource limit).
+
+## Measuring render time: read MediaWiki's profile, don't delete pieces
+
+`action=parse&prop=limitreportdata` returns `limitreport-timingprofile`: every template with its
+ms, share and call count, summing to 100%. Deleting one call at a time and diffing walltime is
+worse twice over — a page varies ±0.05 s between identical renders, so anything under ~0.1 s is
+noise, and removing a container (a `#בחר` switch, a section wrapper) removes everything inside it,
+so those lines double-count and the list cannot be summed. Profile lines are inclusive of children
+too, so read the tree, not the column. The same report carries the walltime, node count and
+`expensivefunctioncount`.
+
+## Picking what to speed up: traffic × render time, not render time alone
+
+GA4 tells you what readers actually load (Organic Search only — the rest is bots,
+`.claude/google_analytics.md`); rendering those exact titles tells you what it costs. Measured
+2026-09-22: the most-read pages (songs in the `שיר:` namespace, chant categories, homepage) render
+in 0.04–0.65 s and are not worth touching, while `עונות` (1,538 views, 1.44 s) and
+`פורטל שחקנים` (3.1 s) are. GA `pageTitle` is not the wiki title — query `pagePath` to get titles
+that resolve.
