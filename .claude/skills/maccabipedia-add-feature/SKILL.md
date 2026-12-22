@@ -25,17 +25,18 @@ version bumps) and, in its "Lessons Learned", why most of them exist.
 
 ## 2. Name the shape of the change
 
-Pick the row. It decides what "tested locally", "gradual" and "look at it" mean below.
+Pick the row. It decides what "tested locally", "gradual", "look at it" and "review" mean
+below, and whether `merge-pr.sh` asks for a maintainer.
 
-| Shape | Local wiki test | Gradual rollout | Look at it |
-|---|---|---|---|
-| **Bot that writes to the wiki** (uploaders, maintenance jobs, tickets, calendar) | `uv run pytest`; a dry run that prints the exact wikitext diff it would save; render that wikitext on the local wiki (`action=parse`) when it feeds a template | dry run → 1 canary page → 5 → the rest, throttled | the canary page; the diff is a merge, not an overwrite |
-| **Template or Lua module** (`infra/lua_modules/`, `.claude/lua_modules.md`) | stub tests + `mutate.py`; deploy to the local wiki and run the `compare_*.py` harness old-vs-new on real pages, small pages included | TemplateSandbox parse on prod (no edit) → `switch_template_prod.py` → purge in batches | one page of each kind the template serves |
-| **Skin** (`skins/Maccabipedia/`) | the three test categories in `deploy-skin` | — (that skill) | `Special:Version` + the pages it styles |
-| **`LocalSettings.shared.php`** | `deploy-localsettings` | — (that skill) | `validate-site-ok.sh` |
-| **`maccabistats`** | `uv run pytest`; prove a new stat against a number you already know is right | version bump + changelog (`CLAUDE.md`) | — |
-| **Data fix on prod pages** (what may be written without asking: `CLAUDE.md` section 0.1) | prove the current value is wrong from a source (scan, record) before touching it. Renaming a game page? Use `move_game_page.py`, never a bare `page.move()` (structure knowledge §7b) | 1 page → the rest | the page, and its media gallery after a rename |
-| **Docs, knowledge files, CI, dev tooling** (no wiki effect) | run the tool for real, and make each refusal it has fire once | — | — |
+| Shape | Local wiki test | Gradual rollout | Look at it | Review |
+|---|---|---|---|---|
+| **Bot that writes to the wiki** (uploaders, maintenance jobs, tickets, calendar) | `uv run pytest`; a dry run that prints the exact wikitext diff it would save; render that wikitext on the local wiki (`action=parse`) when it feeds a template | dry run → 1 canary page → 5 → the rest, throttled | the canary page; the diff is a merge, not an overwrite | `reviewer` on the diff, on the session's model; `wiki-reviewer` on the canary page; a maintainer before the merge |
+| **Template or Lua module** (`infra/lua_modules/`, `.claude/lua_modules.md`) | stub tests + `mutate.py`; deploy to the local wiki and run the `compare_*.py` harness old-vs-new on real pages, small pages included | TemplateSandbox parse on prod (no edit) → `switch_template_prod.py` → purge in batches | one page of each kind the template serves | `reviewer` on the diff, on the session's model; `wiki-reviewer` on one page of each kind; a maintainer reads the diff and looks at the canary |
+| **Skin** (`skins/Maccabipedia/`) | the three test categories in `deploy-skin` | — (that skill) | `Special:Version` + the pages it styles | `reviewer` on the diff, on the session's model; a maintainer reads the diff |
+| **`LocalSettings.shared.php`** | `deploy-localsettings` | — (that skill) | `validate-site-ok.sh` | `reviewer` on the diff, on the session's model; a maintainer reads the diff |
+| **`maccabistats`** | `uv run pytest`; prove a new stat against a number you already know is right | version bump + changelog (`CLAUDE.md`) | — | `reviewer` on the diff, on the session's model; no person |
+| **Data fix on prod pages** (what may be written without asking: `CLAUDE.md` section 0.1) | prove the current value is wrong from a source (scan, record) before touching it. Renaming a game page? Use `move_game_page.py`, never a bare `page.move()` (structure knowledge §7b) | 1 page → the rest | the page, and its media gallery after a rename | `wiki-reviewer`, as `CLAUDE.md` sections 0.1 and 0.3 say; a person only for the table's third column |
+| **Docs, knowledge files, CI, dev tooling** (no wiki effect) | run the tool for real, and make each refusal it has fire once | — | — | `reviewer` on the diff, on `sonnet`; no person |
 
 If the change spans rows, every row applies. Unsure which row? The stricter one.
 
@@ -62,7 +63,8 @@ design ceremony on a three-line fix.
 ## 5. Review — the agent first, then five lines for the person
 
 One call to the `reviewer` agent (`.claude/agents/reviewer.md`) before anyone is asked to
-look; it cannot spawn agents. Data written to wiki pages is checked by `wiki-reviewer`
+look; it cannot spawn agents. The row's **Review** column says which agents, and on which
+model: where it names one, pass it as the agent call's `model`. Data written to wiki pages is checked by `wiki-reviewer`
 (`CLAUDE.md` section 0.3). The person driving the session then gets five lines: what changes,
 what could break, the evidence, what the reviewer found, what you need from them. They read
 the whole diff (`git diff origin/master...HEAD`) only for a template, a Lua module, the skin or
@@ -102,27 +104,29 @@ touched. Do not use `/code-review`; it fans out dozens of agents for a one-line 
   and the batch, provided the canary passes your own checks.
 - The author merges their own CI-green PR. A PR that changes a template, a module, the skin
   or LocalSettings, or that adds or changes a bot that writes to the wiki, needs a
-  maintainer's eye first.
+  maintainer's eye first; `merge-pr.sh` refuses those paths until you pass `--maintainer-saw`.
 
 ## 8. Merge, deploy, look
 
-- Merge only a commit CI passed *itself*: `gh pr merge --squash --match-head-commit <sha>`.
-  A green run from before a force-push belongs to another commit.
+- Merge with `bash .claude/scripts/merge-pr.sh <pr>`, never a bare `gh pr merge`. It waits
+  for CI to pass on the head commit itself (a green run from before a force-push belongs to
+  another commit), refuses a draft, a conflict and a maintainer path without
+  `--maintainer-saw`, then merges pinned to that commit. `--check` runs every refusal and
+  merges nothing.
 - Skin or LocalSettings? Run the deploy skill. The FileZilla upload is a person's job.
 - Open the result on the wiki and look at it (row's **look at it** column). Passing tests
   are not the feature.
 
 ## 9. Finish
 
-In this order — each line needs the one before it:
-1. `gh pr view <n> --json state` says MERGED (`git branch --merged` lies about squashes).
-2. Update the main clone, from this worktree (the script lives here; the main clone may not
-   have it yet): `bash .claude/scripts/update-main-clone.sh` must print
-   `main clone master <before> → <after>`. The worktree hook and the deploy skills run from
-   the main clone; until it moves, the next session gets the old ones. Anything else, tell
-   the person.
-3. `git checkout --detach origin/master` — git will not delete a branch that a worktree has
-   checked out. Then `git branch -D <branch>` and `git push origin --delete <branch>`.
+`merge-pr.sh` does the first three itself and ends with `✓ main clone updated, branch
+<name> deleted`. If it exits 2, the PR is merged and its `✗` line names the step to do by hand:
+1. The PR says MERGED (`git branch --merged` lies about squashes).
+2. The main clone moved: `main clone master <before> → <after>`
+   (`bash .claude/scripts/update-main-clone.sh`). The worktree hook and the deploy skills run
+   from the main clone; until it moves, the next session gets the old ones.
+3. The branch is gone here and on GitHub (`git checkout --detach origin/master` first: git
+   will not delete a branch that a worktree has checked out).
 4. Move the card to done, if there is one. The worktree itself goes when the session ends.
 - Learned something not written down? Put it in the right `.claude/*.md` file now, in this
   PR or the next task's; a docs-only PR is yours to merge on green without asking anyone.
