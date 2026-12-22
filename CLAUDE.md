@@ -56,7 +56,8 @@ A finding, a proposal or a finished page is verified only when:
    raised the question: the press for that date on the Drive (`.claude/newspaper_archives.md`,
    with its search script), the books and the other Drive folders
    (`.claude/drive_research_sources.md`), the outside sites
-   (`.claude/maccabipedia_research_sources.md`), and the game's video when the page has one.
+   (`.claude/maccabipedia_research_sources.md`), and the game's video when the page has one
+   (`.claude/game_video_check.md`).
    The row names each one tried and what it said, "nothing there" included. A source that
    turns up something new is searched again for more of the same. This point is for a value
    (a score, date, time, name, crowd), a new game page and anything that goes to the owner; a
@@ -251,6 +252,7 @@ Every tool call result stays in context forever. Keep all outputs small:
 - `.claude/adding_a_game.md` — adding one missing historical game by hand (shared steps + a per-sport table: football / basketball / volleyball): proving it is missing, finding and reading the newspaper scans, resolving names without inventing them, the canary game page, linking newspaper files (the upload rules themselves live in the `upload-newspaper` skill), purge
 - `.claude/maccabistats_knowledge.md` — maccabistats Python package API reference
 - `.claude/maccabipedia_youtube_channel.md` — MaccabiPedia YouTube channel conventions + Google Drive backup layout (used by `upload_game_video`); putting a game video up (Drive backup, YouTube, playlist, wiki field) → the `upload-game-video` skill
+- `.claude/game_video_check.md` — reading a score, a scorer or a minute from a game's video: where to get it (Drive copy first), the ffmpeg commands, what counts as proof, when to answer "cannot check"
 - `.claude/basketball_videos.md` — attaching game videos from the club and EuroLeague channels: title traps (Hebrew scores read right to left), the match keys, the slots, and how to run the backfill and the scheduled job
 - Prod deploys → the `deploy-skin` and `deploy-localsettings` skills (`.claude/skills/`). Skin = `skins/Maccabipedia/` via snapshot + manual FileZilla upload; LocalSettings = `infra/local-wiki/config/LocalSettings.shared.php` only (never `env.prod.php`). FTP creds in `infra/local-wiki/.env`.
 - `.claude/game_and_season_summaries.md` — how humans write `|סיכום משחק=` and `|סיכום העונה=` (the shape of each, score order, links, spelling, voice, sources) plus the owner's own rules. Read before writing any summary
