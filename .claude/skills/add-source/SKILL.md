@@ -44,11 +44,18 @@ uv run python -m maccabipediabot.maintenance.sources.check <folder> --wiki-only
 uv run python -m maccabipediabot.maintenance.sources.check <folder>
 ```
 
-The first is quick: run it on the first fifty findings. Many rows that "say the wiki has
-nothing where it has something" mean your own lookup is broken; fix that before crawling on. Many values of one field that "differ" mean the parser reads the wrong
-thing, such as an older game's score in a preview: read them before you believe one.
-The second opens the sources. Exit 1 means something is unaccounted for: fix it, do not report
-around it.
+**First 10.** On every new site, stop the crawl after about 10 findings, spread over the kinds of
+page it has, and run both. Open each of the ten yourself, source and wiki page, **the dropped ones
+too**: is the value really there, is the page about this game, is the outcome right? Fix the parser,
+or the shared code in a PR, and look at ten new ones. Run the rest only after ten with no mistake.
+The crawl carries on where it stopped; after a parser fix, start it again in a new folder. The
+check exits 1 on these ten, because the rest of the items are not accounted for yet.
+
+The first command is quick. Many rows that "say the wiki has nothing where it has something" mean
+your own lookup is broken; fix that before crawling on. Many values of one field that "differ" mean
+the parser reads the wrong thing, such as an older game's score in a preview: read them before you
+believe one. The second command opens the sources. On the full run, exit 1 means something is
+unaccounted for: fix it, do not report around it.
 
 Then, by outcome in `checked.jsonl`:
 - **needs press**: look the game up in the newspapers and the other sources
