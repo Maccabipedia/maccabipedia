@@ -104,7 +104,10 @@ touched. Do not use `/code-review`; it fans out dozens of agents for a one-line 
   and the batch, provided the canary passes your own checks.
 - The author merges their own CI-green PR. A PR that changes a template, a module, the skin
   or LocalSettings, or that adds or changes a bot that writes to the wiki, needs a
-  maintainer's eye first; `merge-pr.sh` refuses those paths until you pass `--maintainer-saw`.
+  maintainer's eye first. `merge-pr.sh` refuses the folders it knows (the skin, `infra/lua_modules`,
+  `season_pages`, `site_pages`, `tabs`, LocalSettings, the bot package) until you pass
+  `--maintainer-saw`; a bot that lives elsewhere, or a scheduled workflow, it cannot see, and
+  the rule holds for it all the same.
 
 ## 8. Merge, deploy, look
 
