@@ -25,6 +25,12 @@ TEXT = """{{קטלוג משחקים
 LINK = "[https://web.archive.org/web/2005/http://www.hamaccabi.com/sikor.asp?ID=1261 סיקור המשחק]"
 
 
+@pytest.fixture(autouse=True)
+def known_fields(monkeypatch):
+    fields = {"שופט ראשי", "גוף שידור", "כמות קהל", "במאי", *(f"כתבה{n}" for n in range(1, 11))}
+    monkeypatch.setattr(tool, "template_fields", lambda template: fields)
+
+
 def row(**changes):
     data = {"page": GAME, "field": "כמות קהל", "old": "13,000", "new": "12,000", "evidence": "מעריב 31-01-2005",
             "kind": "change-field", **changes}
@@ -51,6 +57,13 @@ def plan(*rows, text=TEXT, page=GAME):
     ({"field": "תוצאת משחק מכבי", "old": "1", "new": "2"}, "owner's call"),
     ({"field": "נקודות מכבי חצי2", "old": "28", "new": "26"}, "owner's call"),
     ({"field": "שעת המשחק", "old": "20:40", "new": "20:45"}, "owner's call"),
+    ({"field": "מערכה1 מכבי", "old": "25", "new": "23"}, "owner's call"),
+    ({"field": "מערכת זהב יריבה", "old": "15", "new": "13"}, "owner's call"),
+    ({"field": "פנדלים", "old": "כן", "new": "לא"}, "owner's call"),
+    ({"field": "הארכה", "old": "כן", "new": "לא"}, "owner's call"),
+    ({"field": "טכני", "old": "כן", "new": "לא"}, "owner's call"),
+    ({"kind": "article-link", "old": "", "field": "כתבה15", "new": LINK}, "only כתבה1 to כתבה10"),
+    ({"field": "1", "old": "", "new": "5", "kind": "empty-field"}, "no name"),
     ({"field": "סיכום משחק", "old": "", "new": "טקסט", "kind": "empty-field"}, "owner's call"),
 ])
 def test_a_bad_row_is_refused(changes, reason):
@@ -115,13 +128,15 @@ def test_a_value_already_on_the_page_is_skipped():
     ({"old": "10,000"}, TEXT, "the page has '13,000', the row expects '10,000'"),
     ({"old": "", "new": "9", "kind": "empty-field"}, TEXT, "the page has '13,000'"),
     ({"field": "אולם"}, TEXT, "not on the page"),
-    ({}, None, "does not exist"),
+    ({}, None, "no page has exactly this title"),
     ({}, "#הפניה [[משחק:אחר]]", "is a redirect"),
     ({}, TEXT.replace("|גוף שידור", "|כמות קהל=13,000\n|גוף שידור"), "written twice"),
     ({"new": "12,000|x=1"}, TEXT, "breaks the template"),
     ({"new": "12,000}}"}, TEXT, "breaks the template"),
     ({}, TEXT + "\n{{אחר|כמות קהל=13,000}}", "name one in template"),
     ({"page": "עונת 2004/05"}, "no template here", "no template on the page"),
+    ({"field": "כמות הקהל", "old": "", "new": "5", "kind": "empty-field"}, TEXT, "does not read a field of that name"),
+    ({"old": "", "new": "5", "kind": "empty-field"}, TEXT.replace("|כמות קהל", "|<!--x-->כמות קהל"), "the page has '13,000'"),
 ])
 def test_a_row_that_does_not_fit_the_page_is_refused(changes, text, reason):
     with pytest.raises(tool.Refused, match=reason):
@@ -138,6 +153,31 @@ def test_a_value_may_hold_a_link_and_a_template():
     assert f"|כמות קהל={new}\n" in plan(row(new=new)).new_text
 
 
+def test_the_diff_shows_every_changed_line_and_the_template():
+    text = TEXT.replace("13,000", "א\n-- ישן\n--- קו")
+    assert plan(row(old="א\n-- ישן\n--- קו", new="א\n++ חדש"), text=text).diff().split("\n") \
+        == ["    --- ישן", "    ---- קו", "    +++ חדש"]
+
+
+@pytest.mark.parametrize("stored, tree, objection", [
+    (None, None, None),
+    ("something else", None, "store this text differently"),
+    (None, "<root>{{קטלוג משחקים</root>", "breaks קטלוג משחקים"),
+])
+def test_what_the_wiki_objects_to(monkeypatch, stored, tree, objection):
+    text = "{{קטלוג משחקים\n|א=1\n| כמות קהל =13,000\n}}"
+    healthy = ("<root><template><title>קטלוג משחקים\n</title><part><name>א</name><equals>=</equals><value>1\n</value></part>"
+               "<part><name> כמות קהל <comment>x</comment></name><equals>=</equals><value>12,000\n</value></part></template></root>")
+
+    def fake_api(params):
+        if params["action"] == "parse":
+            return {"parse": {"text": stored or params["text"]}}
+        return {"expandtemplates": {"parsetree": tree or healthy}}
+    monkeypatch.setattr(tool, "api_get", fake_api)
+    answer = tool.server_objection(plan(row(), text=text))
+    assert answer is None if objection is None else objection in answer
+
+
 ALL_KINDS = [row(), row(field="שופט ראשי", old="", new="מאיר לוי", kind="empty-field"),
              row(field="גוף שידור", old="", new="ערוץ 5", kind="empty-field"),
              row(field="כתבה", old="", new=LINK, kind="article-link")]
@@ -148,6 +188,7 @@ def test_undo_restores_the_exact_text_through_the_log(tmp_path):
     assert len(done.changes) == 4
     log = tool.Log(tmp_path / "log.jsonl")
     log.write("start", GAME, changes=[tool.asdict(c) for c in done.changes])
+    log.write("saved", GAME, revision=5, why="a value with \u2028 and \x85 in it")
     logged = tool.read_log(log.path)
     assert tool.plan_undo(GAME, done.new_text, logged[GAME]).new_text == TEXT
     assert tool.plan_undo(GAME, TEXT, logged[GAME]).changes == []  # the save never happened
@@ -162,23 +203,38 @@ def test_undo_keeps_a_later_edit_elsewhere_and_refuses_one_on_the_same_field():
 
 
 class FakeWiki:
-    def __init__(self, monkeypatch, pages, right=True):
-        self.pages, self.saves, self.lost_answer, self.dead = dict(pages), [], False, False
-        monkeypatch.setattr(tool, "page_texts", lambda titles: {t: self.pages[t] for t in titles if t in self.pages})
-        monkeypatch.setattr(tool, "read_live", lambda page: (self.pages.get(page), len(self.saves)))
+    """Pages with a history, and the ways a save goes wrong."""
+
+    def __init__(self, monkeypatch, pages, wrong=lambda page, text: []):
+        self.history = {title: [("person", text)] for title, text in pages.items()}
+        self.saves, self.trouble = [], None
+        monkeypatch.setattr(tool, "page_texts", lambda titles: {x: self.pages[x] for x in titles if x in self.pages})
+        monkeypatch.setattr(tool, "read_live", lambda page: (self.pages.get(page), len(self.history.get(page, []))))
         monkeypatch.setattr(tool, "save_page", self.save)
-        monkeypatch.setattr(tool, "load_infos", lambda titles, bases: titles)
-        monkeypatch.setattr(tool, "verify", lambda infos: right)
+        monkeypatch.setattr(tool, "revision_after", self.revision_after)
+        monkeypatch.setattr(tool, "server_objection", lambda plan: "~~~~" if "~~~~" in plan.new_text else None)
+        monkeypatch.setattr(tool, "shows_wrong", lambda page, base: wrong(page, self.pages[page]))
         monkeypatch.setattr(tool.time, "sleep", lambda s: None)
 
+    @property
+    def pages(self):
+        return {title: revisions[-1][1] for title, revisions in self.history.items()}
+
+    def revision_after(self, page, base):
+        later = self.history[page][base:]
+        return (base + 1, *later[0]) if later else None
+
     def save(self, page, text, base, summary):
-        if self.dead:
+        if self.trouble == "refused":
+            raise tool.Refused("someone edited the page")
+        if self.trouble == "dead":
             raise tool.SaveFailed("HTTP 500")
-        self.pages[page] = text
+        if self.trouble == "raced":
+            self.history[page].append(("bot", self.pages[page] + "\nanother session's edit"))
+        self.history[page].append(("bot", text))
         self.saves.append((page, summary))
-        if self.lost_answer:
+        if self.trouble == "lost answer":
             raise tool.SaveFailed("timed out")
-        return len(self.saves)
 
 
 OTHER = "משחק:01-05-2004 מכבי תל אביב נגד הפועל חיפה - ליגת העל"
@@ -224,21 +280,74 @@ def test_one_refused_row_holds_back_its_whole_page(monkeypatch, rows_file):
     assert wiki.saves == []
 
 
-@pytest.mark.parametrize("trouble", ["not right", "dead"])
-def test_the_run_stops_at_the_first_page_that_is_not_right(monkeypatch, rows_file, capsys, trouble):
-    wiki = FakeWiki(monkeypatch, {GAME: TEXT, OTHER: TEXT}, right=trouble != "not right")
-    wiki.dead = trouble == "dead"
-    path = rows_file(row(), row(page=OTHER))
-    assert tool.main([str(path), "--apply", "--summary", "כמות קהל"]) == 1
-    assert len(wiki.saves) == (0 if wiki.dead else 1) and wiki.pages[OTHER] == TEXT
+APPLY = ["--apply", "--summary", "כמות קהל"]
+
+
+def only_log(path):
+    return str(next(path.parent.glob("rows.applied-*.jsonl")))
+
+
+def test_the_run_stops_at_the_first_page_the_edit_made_wrong(monkeypatch, rows_file, capsys):
+    wiki = FakeWiki(monkeypatch, {GAME: TEXT, OTHER: TEXT}, wrong=lambda p, text: ["new red link"] * ("12,000" in text))
+    assert tool.main([str(rows_file(row(), row(page=OTHER))), *APPLY]) == 1
+    assert [p for p, _ in wiki.saves] == [GAME]
     assert "STOPPED" in capsys.readouterr().out
+
+
+def test_what_was_wrong_before_the_edit_is_said_but_does_not_stop(monkeypatch, rows_file, capsys):
+    wiki = FakeWiki(monkeypatch, {GAME: TEXT, OTHER: TEXT}, wrong=lambda p, text: ["image HTTP 404: old.jpg"])
+    assert tool.main([str(rows_file(row(), row(page=OTHER))), *APPLY]) == 0
+    assert len(wiki.saves) == 2 and "wrong before this edit too: image HTTP 404" in capsys.readouterr().out
 
 
 def test_a_save_that_went_through_without_an_answer_counts(monkeypatch, rows_file):
     wiki = FakeWiki(monkeypatch, {GAME: TEXT})
-    wiki.lost_answer = True
-    assert tool.main([str(rows_file(row())), "--apply", "--summary", "כמות קהל"]) == 0
-    assert wiki.pages[GAME] == TEXT.replace("13,000", "12,000")
+    wiki.trouble = "lost answer"
+    path = rows_file(row())
+    assert tool.main([str(path), *APPLY]) == 0
+    wiki.trouble = None
+    assert tool.main(["--revert", only_log(path), "--apply"]) == 0
+    assert wiki.pages[GAME] == TEXT
+
+
+@pytest.mark.parametrize("trouble, code", [("dead", 1), ("refused", 2)])
+def test_undo_never_touches_an_edit_this_run_did_not_save(monkeypatch, rows_file, trouble, code):
+    wiki = FakeWiki(monkeypatch, {GAME: TEXT})
+    wiki.trouble = trouble
+    path = rows_file(row())
+    assert tool.main([str(path), *APPLY]) == code
+    wiki.trouble = None
+    by_hand = TEXT.replace("13,000", "12,000").replace("30-01-2005", "31-01-2005")
+    wiki.history[GAME].append(("editor", by_hand))
+    assert tool.main(["--revert", only_log(path), "--apply"]) == 0
+    assert wiki.pages[GAME] == by_hand and wiki.saves == []
+
+
+def test_an_edit_that_landed_in_between_stops_the_run(monkeypatch, rows_file, capsys):
+    wiki = FakeWiki(monkeypatch, {GAME: TEXT, OTHER: TEXT})
+    wiki.trouble = "raced"
+    assert tool.main([str(rows_file(row(), row(page=OTHER))), *APPLY]) == 1
+    assert len(wiki.saves) == 1 and "another edit landed" in capsys.readouterr().out
+
+
+def test_a_text_the_wiki_would_change_is_refused_in_the_dry_run(monkeypatch, rows_file):
+    FakeWiki(monkeypatch, {GAME: TEXT})
+    assert tool.main([str(rows_file(row(new="~~~~")))]) == 2
+
+
+def test_a_wiki_that_goes_down_mid_run_ends_with_the_undo_command(monkeypatch, rows_file, capsys):
+    FakeWiki(monkeypatch, {GAME: TEXT})
+    calls = []
+
+    def shows_wrong(page, base):
+        calls.append(page)
+        if len(calls) > 1:
+            raise RuntimeError("HTTP 508")
+        return []
+    monkeypatch.setattr(tool, "shows_wrong", shows_wrong)
+    assert tool.main([str(rows_file(row())), *APPLY]) == 1
+    out = capsys.readouterr().out
+    assert "NOT CHECKED" in out and "undo: --revert" in out
 
 
 def test_apply_needs_a_summary(rows_file):
