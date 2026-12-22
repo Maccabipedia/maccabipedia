@@ -49,7 +49,8 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
 - **When the paper's report is the opponent's celebration, upload only the match box**
   (line-ups, ratings, scorers). (2026-12-18)
 - **The celebration is one case of a wider one: a piece where content that is not about Maccabi
-  takes most of the space.** Any such piece goes to the owner before it is uploaded.
+  takes most of the space.** Any such piece goes to the owner before it is uploaded. For the
+  celebration, what you propose to them is the match box, as the ruling above says.
   (2026-12-22)
 - **Every text readers will see goes through the owner before it is uploaded**, shown next to its
   source. Clips that support an approved fix do not need this. (2026-12-21)
