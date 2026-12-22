@@ -77,8 +77,10 @@ Oren follows MaccabiPedia work in the "Maccabipedia Updates" Telegram group; Roe
 **When you finish work that changed pages on the live wiki (www.maccabipedia.co.il), announce it
 there right before `.claude/scripts/finish-session`**, through `.claude/scripts/notify_updates.py` — the
 `maccabipedia-add-feature` skill's last step says how. 2–3 lines in Hebrew on what changed, with
-links to the pages. Write plain text with bare URLs and no Markdown, because the group shows it
-raw. It sends at once, so send one message per thread, once the work is really done.
+links to the pages. Put each link on words already in the sentence, such as the page's name, by
+writing `[words](URL)`; never paste a raw URL, which reads badly in the group. That is the only
+markup the script knows, and any other Markdown shows raw. It sends at once, so send one message
+per thread, once the work is really done.
 
 Send nothing else there, whether a question, a progress note, or work that changed only the local
 test wiki or nothing at all, because it reaches a person outside this session. The one other
