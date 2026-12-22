@@ -52,6 +52,11 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   takes most of the space.** Any such piece goes to the owner before it is uploaded. For the
   celebration, what you propose to them is the match box, as the ruling above says.
   (2026-12-22)
+- **A story about our game written from the opponent's side** (their hotel, their ticket
+  sales, their build-up), where Maccabi is not the subject: for a local opponent it is not
+  uploaded. For a foreign opponent it goes up when the paper is old; when it is recent, mostly
+  not, so leave it out, and ask the owner about one you think is worth it. (2026-12-22. "Old"
+  is read here as the old-international tier, before 2000; the owner did not name a year.)
 - **Every text readers will see goes through the owner before it is uploaded**, shown next to its
   source. Clips that support an approved fix do not need this. (2026-12-21)
 - **A photo whose owner is unknown goes up with no credit line.** Add one if the owner gets in

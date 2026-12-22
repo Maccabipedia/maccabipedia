@@ -191,7 +191,9 @@ same params.
     report; one that runs under the report's banner in the same block stays with it;
   - every other story on the same page or spread: read them all, because a story
     written from the opponent's side (their hotel, their ticket sales) is still about
-    this game; check boxes right under your crop and items outside a frame;
+    this game; whether such a story goes up depends on the opponent and the paper's age
+    (`.claude/data_rulings.md`: a local opponent's does not, a foreign opponent's does when
+    the paper is old); check boxes right under your crop and items outside a frame;
   - a column that ends mid-word with no continuation note is unfinished: record it;
   - the rest of the issue: run the text-layer search over the day's pages
     (`search_newspaper_archive --date … --terms <opponent>`).
