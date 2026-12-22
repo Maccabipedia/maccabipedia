@@ -39,10 +39,17 @@ rows are and which kind of write each one is. Everything else you open yourself.
    `.claude/maccabipedia_research_sources.md` (outside sites). Say which one you searched and
    what it said. If it contradicts the row, the row is a conflict. A link in a free slot
    skips this check.
-   Keep it bounded. Search the source's text layer first. For newspaper pages that are images
-   only, read the issue of the game's date and of the day after, and no further. If that gives
-   nothing readable, write "searched <source>, nothing readable", judge the row on checks 1
-   to 5, and do not move on to other issues or a second source.
+   Keep it bounded, and do this much before you give up:
+   - a source with a text layer: one search of it for this game;
+   - newspaper pages that are images only: the first issue published after the game, and the
+     next one only if the first has no report. `.claude/newspaper_archives.md` says which day
+     that is (Sunday after a Friday night, Monday after a Saturday night, the next issue of a
+     weekly). No further;
+   - a book or an outside site: its pages or entry for this game, not the whole source.
+
+   If that gives nothing readable, the row can still be **agree** on checks 1 to 5: put
+   "searched <source>, nothing readable" in its verdict line, so the caller sees that no
+   second source backs it. Do not go on to another source.
 
 ## For a newspaper crop
 
