@@ -35,7 +35,7 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
     CropSpecError, before_after, check_edges, compose, kept_fraction, load_scan, load_spec,
 )
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap,
+    FOREIGN_PAPERS, GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap,
     game_page_title, counted_for_cap,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
@@ -323,7 +323,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"rename to: {rename_target(args.replace, clip, args.rename)}  (after the new version)")
         print(file_text(file_name) if args.replace else clip.page_text)
         cap_note = ("a table is outside the cap" if clip.is_table
-                    else f"{len(existing)} count toward the cap of {game_cap(args.tier)}; tables don't")
+                    else "the opponent's press is outside the cap" if clip.paper in FOREIGN_PAPERS
+                    else f"{len(existing)} count toward the cap of {game_cap(args.tier)}; tables and the opponent's press don't")
         print(f"linked:    {len(linked)} newspaper file(s) on this game ({cap_note})"
               f"{''.join(chr(10) + '           ' + f for f in linked)}")
         if not args.replace and len(existing) >= game_cap(args.tier):

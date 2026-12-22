@@ -136,6 +136,13 @@ def test_cap_skips_tables_and_never_caps_a_table():
     assert counted_for_cap(table(), ["קובץ:א.jpg", "קובץ:ב.jpg", "קובץ:ג.jpg"]) == []
 
 
+def test_foreign_press_is_outside_the_cap_both_ways():
+    full = [f"קובץ:{n}.jpg" for n in range(11)]
+    assert counted_for_cap(clip(paper="Thuner Tagblatt"), full) == []
+    linked = ["קובץ:א.jpg", "קובץ:Die Tat 31-07-1978 סיקור משחק פ.צ. ציריך (29.07.1978).jpg"]
+    assert counted_for_cap(clip(), linked) == ["קובץ:א.jpg"]
+
+
 def test_slash_in_a_team_name_is_written_as_a_dash():
     assert game_opponents("כדורעף:01-03-1990 הפועל מטה אשר/עכו נגד מכבי תל אביב - ליגה") == {"הפועל מטה אשר-עכו"}
 

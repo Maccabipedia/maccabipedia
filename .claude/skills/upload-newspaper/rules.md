@@ -26,6 +26,11 @@ same params.
     Intertoto, European or Asian cup). Press from those years is rare, so every clip that
     adds something goes up: the opponent's own papers, a photo, a line-up the other
     clips lack. Skip only a clip that repeats what the game already has, and stop at 10.
+  - **The opponent's own press** (`FOREIGN_PAPERS`: a Swiss paper on a game against a
+    Swiss club, and so on) is **outside the cap** both ways, like a league table: it goes
+    up even on a full game, and it never takes an Israeli clip's place. The maintainer
+    wants the opponent's view on every international game. Its file name keeps the
+    paper's own masthead name.
   The cap counts **every** newspaper file linked to the game, whatever its `סיווג`,
   whether it was already on the wiki or is newly uploaded. The tool counts them,
   including files linked through an old redirect title. Pick the most informative

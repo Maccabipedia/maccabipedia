@@ -27,9 +27,12 @@ KNOWN_PAPERS = (
     "למרחב", "פנדל", "זמנים", "ספורט ישראל", "חדשות", "ישראל היום", "קול העם", "עולם הספורט",
     "הדור", "ספורט הבקר", "אספקלריה של הספורט", "הצופה", "חדשות הערב", "שערים", "המשקיף", "דאר היום",
     "The Palestine Bulletin",
-    # Foreign papers from the opponent's country, under their own name as printed on the masthead
-    "Thuner Tagblatt", "Bieler Tagblatt", "Die Tat",
 )
+# Papers from the opponent's country, under their own name as printed on the masthead. They
+# sit outside the per-game cap both ways: the maintainer wants the opponent's view on every
+# international game (2026-12-22), and they never push out an Israeli clip.
+FOREIGN_PAPERS = ("Thuner Tagblatt", "Bieler Tagblatt", "Die Tat")
+KNOWN_PAPERS += FOREIGN_PAPERS
 
 # The values the tagging templates accept.
 CLASSIFICATIONS = (
@@ -277,11 +280,12 @@ def game_cap(tier: str) -> int:
 
 
 def counted_for_cap(clip: NewspaperClip, linked_files: list[str]) -> list[str]:
-    """The game's files the cap counts: tables named for their game are outside it, and a
-    table itself is never refused for it."""
-    if clip.is_table:
+    """The game's files the cap counts: tables named for their game and the opponent's
+    papers are outside it, and neither is ever refused for it."""
+    if clip.is_table or clip.paper in FOREIGN_PAPERS:
         return []
-    return [f for f in linked_files if not f.split(":", 1)[-1].startswith(tuple(TABLE_PREFIXES.values()))]
+    outside = tuple(TABLE_PREFIXES.values()) + tuple(f"{p} " for p in FOREIGN_PAPERS)
+    return [f for f in linked_files if not f.split(":", 1)[-1].startswith(outside)]
 
 
 def check_cap(existing_files: list[str], new_files: int, tier: str) -> None:
