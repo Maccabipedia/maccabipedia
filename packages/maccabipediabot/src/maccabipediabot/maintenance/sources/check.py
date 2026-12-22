@@ -99,8 +99,10 @@ def check(folder: Path, *, wiki_only: bool) -> tuple[list[dict], list[str], str]
     press = load_press(folder)
     pages = wiki_side.load_pages([r["game_page"] for r in rows if r["kind"] in _PAGE_KINDS])
     verdicts = compare_all(rows, pages)
-    other_score = {(r["url"], r["game_page"]) for r, v in zip(rows, verdicts)
-                   if r["kind"] == "field" and v.status == wiki_side.DIFFERS and wiki_side.is_score(r)}
+    scores = defaultdict(set)  # the scores the crawl read in an article: do they agree with the wiki?
+    for r, v in zip(rows, verdicts):
+        if r["kind"] == "field" and wiki_side.is_score(r):
+            scores[r["url"], r["game_page"]].add(v.status == wiki_side.ALREADY)
     web = reader_side.Web(folder / "web")
     heartbeat = findings.Heartbeat(folder / "check_progress.json", len(rows), "checked")
     checked, kept, blocked = [], set(), ""
@@ -111,8 +113,9 @@ def check(folder: Path, *, wiki_only: bool) -> tuple[list[dict], list[str], str]
         source = reader_side.Verdict(reader_side.CANNOT_TELL, blocked or "not opened")
         if not (wiki_only or blocked or twice or wiki.status == wiki_side.ALREADY):
             try:
-                source = reader_side.check(row, web, wiki_side.score_of(page))
-                if row["kind"] == "article_link" and source.status == reader_side.OK and (row["url"], row["game_page"]) in other_score:
+                agrees = scores.get((row["url"], row.get("game_page")), set())
+                source = reader_side.check(row, web, wiki_side.score_of(page), score_agrees=agrees == {True})
+                if row["kind"] == "article_link" and source.status == reader_side.OK and False in agrees:
                     source = reader_side.Verdict(reader_side.WEAK, "the crawl read another score there, is it about this game?", source.quote)
             except reader_side.Blocked as error:
                 blocked = str(error)

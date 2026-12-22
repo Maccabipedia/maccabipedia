@@ -23,7 +23,7 @@ def field(name, value, claim="", page=GAME, **more):
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
     monkeypatch.setattr(wiki_side, "load_pages", lambda titles: {t: wiki_side.Page(t, TEXT, ["קובץ:clip.jpg"]) for t in titles})
-    monkeypatch.setattr(reader_side, "check", lambda finding, web, score="": reader_side.Verdict(
+    monkeypatch.setattr(reader_side, "check", lambda finding, web, score="", **_: reader_side.Verdict(
         reader_side.WEAK if "weak" in finding["url"] else reader_side.FAIL if "dead" in finding["url"] else reader_side.OK, "", "הציטוט"))
     return tmp_path
 
@@ -171,7 +171,7 @@ def test_a_crawls_own_word_or_a_search_that_found_nothing_is_not_press_support(f
 def test_the_second_capture_counts_when_the_first_is_dead(folder, monkeypatch):
     dead = "https://web.archive.org/web/2005/http://old.co.il/7"  # one page, two captures
     alive = "https://web.archive.org/web/2006/http://old.co.il/7"
-    monkeypatch.setattr(reader_side, "check", lambda finding, web, score="": reader_side.Verdict(reader_side.FAIL if "/2005/" in finding["url"] else reader_side.OK))
+    monkeypatch.setattr(reader_side, "check", lambda finding, web, score="", **_: reader_side.Verdict(reader_side.FAIL if "/2005/" in finding["url"] else reader_side.OK))
     _, rows = run(folder, link(dead), link(alive), link(alive))
     assert [r["outcome"] for r in rows] == [check.DROP, check.DECIDE, check.DROP]
 
@@ -179,7 +179,7 @@ def test_the_second_capture_counts_when_the_first_is_dead(folder, monkeypatch):
 def test_a_block_keeps_what_was_checked_and_asks_no_more(folder, monkeypatch, capsys):
     asked = []
 
-    def blocks(finding, web, score):
+    def blocks(finding, web, score, **_):
         asked.append(finding["url"])
         if len(asked) == 2:
             raise reader_side.Blocked("HTTP 403")
@@ -224,8 +224,9 @@ def test_a_crawl_that_did_not_look_at_the_wiki_claims_nothing(folder):
     assert [r["false_claim"] for r in run(folder, looked)[1] + run(folder, silent)[1]] == [True, False]
 
 
-def test_a_link_is_doubted_when_the_same_article_gives_another_score(folder, monkeypatch):
+@pytest.mark.parametrize("score", ["3:0", "1:2"])  # another game, and the same numbers reversed
+def test_a_link_is_doubted_when_the_same_article_gives_another_score(folder, monkeypatch, score):
     text = TEXT.replace("|שעת", "|תוצאת משחק מכבי=2\n|תוצאת משחק יריבה=1\n|שעת")
     monkeypatch.setattr(wiki_side, "load_pages", lambda titles: {t: wiki_side.Page(t, text) for t in titles})
-    _, rows = run(folder, link("https://old.co.il/1"), field("score", "3:0"), link("https://old.co.il/2"))
+    _, rows = run(folder, link("https://old.co.il/1"), field("score", score), link("https://old.co.il/2"))
     assert [r["source"]["status"] for r in rows if r["finding"]["kind"] == "article_link"] == [reader_side.WEAK, reader_side.OK]
