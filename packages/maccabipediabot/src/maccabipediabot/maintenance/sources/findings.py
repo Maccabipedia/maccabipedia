@@ -36,7 +36,8 @@ KINDS = {
     "new_source": ("title", "what", "why_useful"),
     "other": ("title", "what", "why_useful"),
 }
-# May be absent or empty: the source may not say it.
+# May be absent or empty: the source may not say it. Leave wiki_value out unless the crawl looked at
+# the wiki: an empty one says "I looked, and the wiki has nothing".
 _MAY_BE_EMPTY = {"note", "wiki_value", "competition", "round", "home_away", "score", "venue", "on_wiki", "drive_path"}
 CONFIDENCE = ("high", "medium", "low")
 _HEARTBEAT_SECONDS = 30

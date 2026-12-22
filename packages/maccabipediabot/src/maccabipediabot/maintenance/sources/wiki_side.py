@@ -343,9 +343,9 @@ def compare(finding: dict, page: Page | None) -> Verdict:
 
 def claim_is_false(finding: dict, verdict: Verdict) -> bool:
     """The crawl said the wiki has nothing here, and it has something."""
-    if finding["kind"] != "field":
+    if finding["kind"] != "field" or finding.get("wiki_value") is None:  # it did not look
         return False
-    return bool(_SAYS_NOTHING.match(str(finding.get("wiki_value") or ""))) and bool(verdict.wiki_now)
+    return bool(_SAYS_NOTHING.match(str(finding["wiki_value"]))) and bool(verdict.wiki_now)
 
 
 _PREFIX = {"football": "משחק", "basketball": "כדורסל", "volleyball": "כדורעף"}
@@ -401,6 +401,16 @@ def first_link(text: str) -> str:
 # Fields whose value can go in as the source writes it. A score is two fields and its periods, an
 # event is a line in a list, a venue has the wiki's own spelling: those are not one plain edit.
 _WRITE_AS_IS = {"כמות קהל", "שעת המשחק", "שופט ראשי", "מאמן מכבי", "מאמן יריבה"}
+
+
+def is_score(finding: dict) -> bool:
+    return finding["field"].strip().lower() in ("score", _FIELD_NAMES["score"])
+
+
+def score_of(page: Page | None) -> str:
+    """The game's score on the wiki, Maccabi's first; empty when the page has none."""
+    sides = [digits(page.get(f"תוצאת משחק {side}")) for side in ("מכבי", "יריבה")] if page else []
+    return ":".join(sides) if sides and all(sides) else ""
 
 
 def template_field(finding: dict) -> str | None:

@@ -182,6 +182,10 @@ def _places(text: str, value: str) -> list[int]:
     return found[0] if found and all(found) else []
 
 
+def _states_score(text: str, score: str) -> bool:
+    return bool(score and (_places(text, score) or _places(text, _other_way_round(score))))
+
+
 def _name_and_number(value: str) -> bool:
     """Beside a name is not proof that the number is that player's: lists put the next one there too."""
     return bool(re.search(r"\d", value) and re.search("[א-תa-z]", value, re.I))
@@ -234,7 +238,8 @@ def _gallery(images: list[str], web: Web) -> Verdict:
     return Verdict(OK if good == len(tried) else WEAK if good else FAIL, said)
 
 
-def check(finding: dict, web: Web) -> Verdict:
+def check(finding: dict, web: Web, wiki_score: str = "") -> Verdict:
+    """``wiki_score`` is the game's score on the wiki: a report of the game states it."""
     body = web.get(as_captured(finding["url"]))
     if body is None:
         return Verdict(CANNOT_TELL, "the site did not answer")
@@ -263,6 +268,8 @@ def check(finding: dict, web: Web) -> Verdict:
     if not (dated or named):
         return Verdict(CANNOT_TELL, f"{seen}: another game, or another language?", quote)
     near = not value or any(names_opponent(text[max(p - _NEAR, 0):p + _NEAR], opponent) for p in places)
+    if finding["kind"] == "article_link" and photos.why == "" and not _states_score(text, wiki_score):
+        return Verdict(WEAK, f"it does not state the game's score, is it about this game? {seen}", quote)
     if _name_and_number(value):
         return Verdict(WEAK, f"the number is near the name, check that it belongs to it; {seen}", quote)
     if dated and named and near and not turned and photos.status == OK:

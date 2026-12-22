@@ -22,7 +22,7 @@ import argparse
 import hashlib
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
 
@@ -33,6 +33,7 @@ from maccabipediabot.maintenance.sources.names import squash
 DECIDE, NEEDS_PRESS, DROP, NOT_CHECKED = "decide", "needs press", "drop", "NOT CHECKED"
 PRESS_AGREES, PRESS_DIFFERS, PRESS_NOTHING = "agrees", "differs", "nothing"
 PRESS_VERDICTS = (PRESS_AGREES, PRESS_DIFFERS, PRESS_NOTHING)
+_SUSPICIOUS = 5  # this many conflicts in one field, and fewer that agree
 _VALUE_KINDS = ("field", "missing_game")
 _PAGE_KINDS = ("field", "article_link")
 
@@ -98,6 +99,8 @@ def check(folder: Path, *, wiki_only: bool) -> tuple[list[dict], list[str], str]
     press = load_press(folder)
     pages = wiki_side.load_pages([r["game_page"] for r in rows if r["kind"] in _PAGE_KINDS])
     verdicts = compare_all(rows, pages)
+    other_score = {(r["url"], r["game_page"]) for r, v in zip(rows, verdicts)
+                   if r["kind"] == "field" and v.status == wiki_side.DIFFERS and wiki_side.is_score(r)}
     web = reader_side.Web(folder / "web")
     heartbeat = findings.Heartbeat(folder / "check_progress.json", len(rows), "checked")
     checked, kept, blocked = [], set(), ""
@@ -108,7 +111,9 @@ def check(folder: Path, *, wiki_only: bool) -> tuple[list[dict], list[str], str]
         source = reader_side.Verdict(reader_side.CANNOT_TELL, blocked or "not opened")
         if not (wiki_only or blocked or twice or wiki.status == wiki_side.ALREADY):
             try:
-                source = reader_side.check(row, web)
+                source = reader_side.check(row, web, wiki_side.score_of(page))
+                if row["kind"] == "article_link" and source.status == reader_side.OK and (row["url"], row["game_page"]) in other_score:
+                    source = reader_side.Verdict(reader_side.WEAK, "the crawl read another score there, is it about this game?", source.quote)
             except reader_side.Blocked as error:
                 blocked = str(error)
                 source = reader_side.Verdict(reader_side.CANNOT_TELL, blocked)
@@ -125,6 +130,10 @@ def check(folder: Path, *, wiki_only: bool) -> tuple[list[dict], list[str], str]
     return checked, problems, blocked
 
 
+def _what(finding: dict) -> str:
+    return f"field {finding['field']}" if finding["kind"] == "field" else finding["kind"]
+
+
 def summary(folder: Path, checked: list[dict], problems: list[str]) -> tuple[str, bool]:
     """(what to say about the job, whether every item is accounted for)."""
     lines, complete = [], not problems
@@ -139,7 +148,15 @@ def summary(folder: Path, checked: list[dict], problems: list[str]) -> tuple[str
         lines.append("Items in the source: NOT CHECKED (no crawl.json, see findings.Crawl)")
     lines.append(f"{len(checked)} findings: " + ", ".join(f"{n} {k}" for k, n in Counter(r["outcome"] for r in checked).most_common()))
     lines += [f"  {n:4} {kind}: wiki {wiki}, source {source}" for (kind, wiki, source), n in
-              sorted(Counter((r["finding"]["kind"], r["wiki"]["status"], r["source"]["status"]) for r in checked).items())]
+              sorted(Counter((_what(r["finding"]), r["wiki"]["status"], r["source"]["status"]) for r in checked).items())]
+    values = defaultdict(Counter)
+    for r in checked:
+        if r["finding"]["kind"] == "field":
+            values[r["finding"]["field"]][r["wiki"]["status"]] += 1
+    for name, n in sorted(values.items()):
+        if n[wiki_side.DIFFERS] >= _SUSPICIOUS and n[wiki_side.DIFFERS] > n[wiki_side.ALREADY]:
+            lines.append(f"{name}: {n[wiki_side.DIFFERS]} values differ from the wiki and only {n[wiki_side.ALREADY]} agree: "
+                         "the parser probably reads the wrong thing. Read some of them before going on")
     false = [r for r in checked if r["false_claim"]]
     if false:
         quoted = sum('"' in r["finding"].get("game_page", "") for r in false)

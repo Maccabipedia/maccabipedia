@@ -31,7 +31,8 @@ approved ones are on the wiki, and the source itself is in our two lists (step 6
   `skipped` with a reason, `finish()` raises when some are unaccounted for, and a second run
   carries on where the first stopped. `progress.json` there is the heartbeat.
 - `findings.KINDS` is the format. Another site worth crawling is a `new_source` finding. Write
-  a score with Maccabi's points first, a value as the page words it, and list a gallery's photo addresses in `images`.
+  a score with Maccabi's points first, a value as the page words it, leave
+  `wiki_value` out unless you looked at the wiki, and list a gallery's photo addresses in `images`.
 - web.archive.org: call `wayback_gate.wait_turn()` before each request and `note_refusal()`
   after a refusal, with no sleeps of your own. Other sites: one request a second or slower.
 - A 403 or a captcha: stop and ask the owner. Never work around it.
@@ -44,7 +45,8 @@ uv run python -m maccabipediabot.maintenance.sources.check <folder>
 ```
 
 The first is quick: run it on the first fifty findings. Many rows that "say the wiki has
-nothing where it has something" mean your own lookup is broken; fix that before crawling on.
+nothing where it has something" mean your own lookup is broken; fix that before crawling on. Many values of one field that "differ" mean the parser reads the wrong
+thing, such as an older game's score in a preview: read them before you believe one.
 The second opens the sources. Exit 1 means something is unaccounted for: fix it, do not report
 around it.
 
@@ -57,7 +59,8 @@ Then, by outcome in `checked.jsonl`:
 - **decide**: what goes on.
 
 The script cannot tell whether an article is worth linking, or belongs on this page and not on
-the season's. Read the pieces, and see the articles rules in `.claude/data_rulings.md`.
+the season's. A round-up or a history piece can name the opponent, the date and even the score.
+Read the pieces, and see the articles rules in `.claude/data_rulings.md`.
 
 ## 4. Review, then hand over
 

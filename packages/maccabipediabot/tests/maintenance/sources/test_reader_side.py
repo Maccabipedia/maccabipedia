@@ -49,7 +49,10 @@ def test_a_value_that_does_not_hold_up(value, body, status):
 
 def test_a_link_that_does_not_name_the_game_is_neither_passed_nor_dropped():
     link = {"kind": "article_link", "url": URL, "game_page": GAME, "wikitext": f"[{URL} סיקור]"}
-    assert tool.check(link, FakeWeb({"game.asp": REPORT.encode()})).status == tool.OK
+    report = REPORT + " תוצאה 2:1"
+    assert tool.check(link, FakeWeb({"game.asp": report.encode()}), "1:2").status == tool.OK
+    for text, score in ((REPORT, "1:2"), (report, "3:0"), (report, "")):  # a round-up names the opponent and the date too
+        assert tool.check(link, FakeWeb({"game.asp": text.encode()}), score).status == tool.WEAK
     assert tool.check(link, FakeWeb({"game.asp": "הפועל באר שבע 1.1.2001".encode()})).status == tool.CANNOT_TELL
     assert tool.check(link, FakeWeb({})).status == tool.CANNOT_TELL
 
