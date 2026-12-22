@@ -107,8 +107,10 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
    on the page, the game needs a tier above regular (old-international needs no ask), or the
    piece is the opponent's celebration. Put those in one report; they
    answer by picture, not by reading text.
-3. `--apply` on **one** file. Open it on the wiki and check the image loads at the size the
-   game page shows it.
+3. `--apply` on **one** file. Open it on the wiki.
+   `--apply` ends with `verify_page` on the game page and the file. Exit 1 with `UPLOADED, BUT`
+   means the file is up and something shows wrong: fix what it names (a thumbnail that answers
+   404 comes with the fix) and run `verify_page` again, not the upload.
 4. Then the rest, one run per file. To fix a file the bot already uploaded, use
    `--replace "<existing name>"`, which uploads a new version under the same name.
 5. Tell Oren what changed (CLAUDE.md, "Telling the Updates Group What Changed").

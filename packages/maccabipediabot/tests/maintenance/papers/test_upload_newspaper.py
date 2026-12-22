@@ -199,8 +199,9 @@ def test_no_game_replace_apply_uploads_a_new_version_with_the_old_text(wiki, mon
     monkeypatch.setattr(tool, "image_problems", lambda *a: [])
     monkeypatch.setattr(tool, "new_file_problems", lambda *a: ["new_file_problems must not run on --replace"])
     monkeypatch.setattr(tool, "save_previews", lambda *a: None)
-    uploads, purges = [], []
+    uploads, purges, checked = [], [], []
     monkeypatch.setattr(wiki_login, "get_site", lambda: "site")
+    monkeypatch.setattr(tool, "verify_after", lambda page, name: checked.append((page, name)) or 0)
     monkeypatch.setattr(wiki_tickets, "upload_file", lambda *a: uploads.append(a))
     monkeypatch.setattr(wiki_purge, "purge_pages", lambda site, pages: purges.append(pages))
     argv = NO_GAME + ["--replace", NO_GAME_FILE, "--image", str(tmp_path / "x.jpg"),
@@ -209,6 +210,7 @@ def test_no_game_replace_apply_uploads_a_new_version_with_the_old_text(wiki, mon
     (_, name, _, text, comment), = uploads
     assert (name, text, comment) == (NO_GAME_FILE, NO_GAME_TEXT, "גרסה חדשה של הקטע")
     assert purges == [['מכבי "שמעון"', f"File:{NO_GAME_FILE}"]]
+    assert checked == [('מכבי "שמעון"', NO_GAME_FILE)]
 
 
 def test_new_upload_has_no_summary(wiki, monkeypatch, tmp_path, capsys):
@@ -223,8 +225,9 @@ def test_new_upload_has_no_summary(wiki, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(tool, "build_image", lambda a: (image, [], [], None))
     monkeypatch.setattr(tool, "new_file_problems", lambda *a: [])
     monkeypatch.setattr(tool, "save_previews", lambda *a: None)
-    uploads = []
+    uploads, checked = [], []
     monkeypatch.setattr(wiki_login, "get_site", lambda: "site")
+    monkeypatch.setattr(tool, "verify_after", lambda page, name: checked.append((page, name)) or 0)
     monkeypatch.setattr(wiki_tickets, "upload_file", lambda *a: uploads.append(a))
     monkeypatch.setattr(wiki_purge, "purge_pages", lambda site, pages: None)
     argv = NO_GAME + ["--image", str(tmp_path / "x.jpg"), "--no-edge-check-because", "test", "--apply"]
@@ -254,3 +257,27 @@ def test_no_game_dry_run_refuses_a_missing_about_page(monkeypatch, capsys):
     monkeypatch.setattr(tool, "api", lambda **p: {"query": {"pages": [{"missing": True}]}})
     assert tool.main(NO_GAME) == 2
     assert "--about page" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("answer, code, said", [
+    (True, 0, ""),
+    (False, 1, "UPLOADED, BUT THE PAGE IS NOT RIGHT"),
+    (RuntimeError("HTTP 508"), 1, "UPLOADED, NOT CHECKED"),
+])
+def test_the_page_is_checked_after_the_upload(monkeypatch, capsys, answer, code, said):
+    """A failed check is a non-zero exit that says the file is up, so nobody uploads it twice."""
+    from maccabipediabot.maintenance import verify_page
+    asked = []
+
+    def verify(titles, *, require_media):
+        asked.append((titles, require_media))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(verify_page, "verify_untouched", verify)
+    assert tool.verify_after(GAME, FILE, require_media=True) == code
+    assert asked == [([GAME, f"File:{FILE}"], True)]
+    out = capsys.readouterr().out
+    assert said in out
+    # The same strictness on the second look, or it would pass with nothing fixed.
+    assert ("verify_page --require-media" in out) is (answer is False)

@@ -20,12 +20,12 @@ _BATCH = 50
 _PAUSE_SECONDS = 1.0
 GAMES_TABLES = {"משחק": "Football_Games", "כדורסל": "Basketball_Games", "כדורעף": "Volleyball_Games"}
 
-_session = build_maccabipedia_session()
+session = build_maccabipedia_session()
 if os.environ.get("MACCABIPEDIA_UA_SCRIPT"):
-    _session.headers["User-Agent"] = os.environ["MACCABIPEDIA_UA_SCRIPT"]
+    session.headers["User-Agent"] = os.environ["MACCABIPEDIA_UA_SCRIPT"]
 
 
-_RETRY_STATUSES = {408, 415, 429, 500, 502, 503, 504, 508}
+RETRY_STATUSES = {408, 415, 429, 500, 502, 503, 504, 508}
 _TRIES = 4
 
 
@@ -34,8 +34,8 @@ def api_get(params: dict) -> dict:
     host's URL limit (HTTP 414). The shared session retries GETs only, so retry here."""
     payload = {**params, "format": "json", "formatversion": "2"}
     for attempt in range(_TRIES):
-        response = _session.post(API_URL, data=payload, timeout=90)
-        if response.status_code not in _RETRY_STATUSES or attempt == _TRIES - 1:
+        response = session.post(API_URL, data=payload, timeout=90)
+        if response.status_code not in RETRY_STATUSES or attempt == _TRIES - 1:
             break
         logger.info("HTTP %d from the wiki, retrying", response.status_code)
         time.sleep(3 * 2 ** attempt)
