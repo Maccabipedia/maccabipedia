@@ -172,6 +172,12 @@ def test_both_players_of_a_change_have_its_minute():
     assert field("substitution", "שינה / דגו - 88", text=text)[1].status == tool.DIFFERS
 
 
-@pytest.mark.parametrize("value, as_is", [("מאיר לוי", True), ("רן ויסמן", True), ("מאיר לוי ודן כץ", False), ("מאיר לוי, דן כץ", False)])
+@pytest.mark.parametrize("value, as_is", [("מאיר לוי", True), ("רן ויסמן", False), ("לוי וכץ", False), ("מאיר לוי ודן כץ", False), ("מאיר לוי, דן כץ", False)])
 def test_only_one_name_goes_in_the_main_referee_field(value, as_is):
     assert bool(tool.template_field({"field": "Refs", "site_value": value})) is as_is
+
+
+@pytest.mark.parametrize("value", ["רן ויסמן, דן כץ", "רן ויסמן ודן כץ", "רן ויסמן"])
+def test_a_surname_that_starts_with_vav_is_one_name(value):
+    text = FOOTBALL.replace("|שופט ראשי=מאיר לוי", "|שופט ראשי=רן ויסמן\n|עוזרי שופט=דן כץ")
+    assert field("Refs", value, text=text)[1].status == tool.ALREADY

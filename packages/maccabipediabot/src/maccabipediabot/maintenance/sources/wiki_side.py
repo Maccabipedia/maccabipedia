@@ -257,7 +257,11 @@ def _score(value: str, page: Page) -> Verdict:
 
 def _people(text: str) -> list[str]:
     """The names in a list. A ו joins two full names; in רן ויסמן it starts a surname."""
-    return [n.strip() for n in re.split(r"[,،/]|(?<=\w)\s+ו-?(?=[א-ת]\S*\s+[א-ת])", text) if n.strip()]
+    names = []
+    for part in re.split(r"[,،/]", text):
+        both = re.fullmatch(r"\s*(\S+\s.*?\S)\s+ו-?([א-ת]\S*\s+\S.*)", part)
+        names += both.groups() if both else [part]
+    return [n.strip() for n in names if n.strip()]
 
 
 def _referees(name: str, value: str, page: Page) -> Verdict:
@@ -402,5 +406,6 @@ _WRITE_AS_IS = {"כמות קהל", "שעת המשחק", "שופט ראשי", "מ
 def template_field(finding: dict) -> str | None:
     """The one template field a ``field`` finding would fill, when it can go in as it is."""
     name = _FIELD_NAMES.get(finding["field"].strip().lower(), finding["field"].strip())
-    several = name == "שופט ראשי" and len(_people(str(finding["site_value"]))) > 1
+    # לוי וכץ is two people and רן ויסמן is one: only a person can tell, so neither goes in as it is.
+    several = name == "שופט ראשי" and re.search(r"[,،/]|\sו", str(finding["site_value"]))
     return name if name in _WRITE_AS_IS and not several else None

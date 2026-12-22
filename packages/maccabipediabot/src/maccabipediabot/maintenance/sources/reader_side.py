@@ -27,6 +27,7 @@ CANNOT_TELL = "NOT CHECKED"  # no answer, or this script cannot see the claim th
 USER_AGENT = "Mozilla/5.0 (compatible; source link check)"
 _SITE_GAP_SECONDS = 1.0
 _TRIES = 3
+_COLOURS = {"צהוב", "אדום"}
 _BESIDE = 60  # characters between a player's name and their minute
 _SCORE = re.compile(r"\s*(\d+)\s*[:\-–]\s*(\d+)\s*")
 _DATE_OR_TIME = re.compile(r"\d{1,4}[-./]\d\d?[-./]\d{1,4}|\d\d?:\d\d|\d\d? ב?(?:ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)")
@@ -168,16 +169,22 @@ def _places(text: str, value: str) -> list[int]:
         return [0] if says_date(text, day, exactly=True) else []
     if score := _SCORE.fullmatch(value):
         a, b = score.groups()
-        return [m.start() for m in re.finditer(rf"(?<![\d:.\-]){a}\s*[:\-–]\s*{b}(?![\d:.\-])", text)]
+        return [m.start() for m in re.finditer(rf"(?<!\d)(?<!\d[:.\-]){a}\s*[:\-–]\s*{b}(?!\d|[:.\-]\d)", text)]
     text = _DATE_OR_TIME.sub(lambda m: " " * len(m[0]), text)  # the 30 of 30.1.2005 is not a minute
     numbers = [n.replace(",", "") for n in re.findall(r"\d{1,3}(?:,\d{3})+|\d+", value)]
     words = [w for w in re.findall(r"[א-תa-z][א-תa-z'\"׳״]*", value, re.I) if len(squash(w)) >= 2 and w not in _OUR_WORDS]
     spoken = [[m.start() for m in re.finditer(re.escape(w), text)] for w in words]
     counted = [[m.start() for m in re.finditer(_number(n), text)] for n in numbers]
-    if words:  # a number says something only beside the name it belongs to
-        counted = [[p for p in places if any(abs(p - w) <= _BESIDE for found in spoken for w in found)] for places in counted]
+    names = [found for word, found in zip(words, spoken) if word not in _COLOURS]
+    if names:  # a number says something only beside the name it belongs to
+        counted = [[p for p in places if any(abs(p - w) <= _BESIDE for found in names for w in found)] for places in counted]
     found = counted + spoken
     return found[0] if found and all(found) else []
+
+
+def _name_and_number(value: str) -> bool:
+    """Beside a name is not proof that the number is that player's: lists put the next one there too."""
+    return bool(re.search(r"\d", value) and re.search("[א-תa-z]", value, re.I))
 
 
 def _other_way_round(value: str) -> str:
@@ -256,6 +263,8 @@ def check(finding: dict, web: Web) -> Verdict:
     if not (dated or named):
         return Verdict(CANNOT_TELL, f"{seen}: another game, or another language?", quote)
     near = not value or any(names_opponent(text[max(p - _NEAR, 0):p + _NEAR], opponent) for p in places)
+    if _name_and_number(value):
+        return Verdict(WEAK, f"the number is near the name, check that it belongs to it; {seen}", quote)
     if dated and named and near and not turned and photos.status == OK:
         return Verdict(OK, seen, quote)
     return Verdict(WEAK, seen if near else f"{seen}; the value is far from the opponent's name", quote)

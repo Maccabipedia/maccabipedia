@@ -111,7 +111,7 @@ def test_web_tells_the_gate_about_a_refusal_and_stops_at_a_block(tmp_path, monke
 
 @pytest.mark.parametrize("value, says", [
     ("1:0", "תוצאה 1:0"), ("98:62", "98-62"), ("98:62", "98 : 62"), ("2005-01-30", ""), ("80", "80 צופים"), ("13000", "13,000"),
-    ("זיתוני - דקה 26", "זיתוני הבקיע (26)"),
+    ("1:0", "ניצחה 1:0. בדקה הראשונה פיגרה 0:1 ועוד"), ("1:0", "ניצחה 1:0."),
 ])
 def test_a_value_is_found_however_the_site_writes_it(value, says):
     assert field(value, f"הפועל חיפה 30.1.2005 {says}").status == tool.OK
@@ -139,3 +139,12 @@ def test_a_page_that_loads_a_captcha_script_is_not_a_block(tmp_path, monkeypatch
 def test_a_score_the_other_way_round_is_left_to_a_person():
     verdict = field("3:1", "הפועל חיפה 30.1.2005 מכבי הפסידה 1:3")
     assert verdict.status == tool.WEAK and "who won" in verdict.why
+
+
+@pytest.mark.parametrize("value, says, status", [
+    ("זיתוני - דקה 26", "זיתוני הבקיע (26)", tool.WEAK),
+    ("זיתוני - 30", "שערים: זיתוני 29, אלי כהן 30", tool.WEAK),  # the next player's minute
+    ("אורן זיתוני - צהוב 33", "אורן זיתוני הצטיין מאוד לאורך כל המשחק והיה השחקן הטוב על המגרש. ברוך דגו קיבל כרטיס צהוב בדקה 33", tool.CANNOT_TELL),
+])
+def test_a_number_beside_a_name_is_never_a_full_pass(value, says, status):
+    assert field(value, f"הפועל חיפה 30.1.2005 {says}").status == status
