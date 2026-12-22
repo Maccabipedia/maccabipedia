@@ -9,7 +9,8 @@ For each page it reads the HTML the wiki serves and fails the page on:
 * an image that does not load, at every width the page asks for
 * an error category (wrong template input or a missing file, ``.claude/tracking_categories.md``)
   or a red link that the edit added. On a new page, any of them
-* a new game page with no newspaper clip and no video
+* a new game page with no newspaper clip and no video, unless the game was played in the last
+  month: the bot adds those on the day, before there is any press
 
 Error text and broken images fail a page even when an older edit or a template caused them. Red
 links and error categories from before the edit, and the tracking categories, are only notes.
@@ -44,8 +45,9 @@ _IMAGE_TRIES = 3
 
 # The two category branches that hold wrong template input.
 _ERROR_CATEGORY_ROOTS = ("קטגוריה:עמודי מעקב לשגיאות", "קטגוריה:עמודי מעקב לתבניות")
+# Whole words for "error": שגיא alone is also a first name, in the categories of a coach.
 # Error categories filed elsewhere, e.g. "משחקים המכילים אירוע לא תקין", "... עם שיוך לא תקין למשחק".
-_ERROR_CATEGORY_WORDS = re.compile(r"שגיא|שגוי|לא תקי|לא חוקי|לא קיימ")
+_ERROR_CATEGORY_WORDS = re.compile(r"שגיא(?:ה|ת|ות)(?!\w)|שגוי|לא תקי|לא חוקי|לא קיימ")
 # MediaWiki's own. In a gallery a missing file is plain text, so this category is the only sign.
 _MISSING_FILE_CATEGORY = "דפים עם קישורים שבורים לקבצים"
 _ERROR_CLASSES = {"error", "scribunto-error", "MediaTransformError"}
@@ -57,7 +59,8 @@ _NAMESPACES_SHOWING_SYNTAX = {4, 10, 12, 828}
 _FILE_NAMESPACE = 6
 
 _GAME_PREFIXES = ("משחק:", "כדורסל:", "כדורעף:")
-_GAME_TITLE = re.compile(r"^(?:משחק|כדורסל|כדורעף):\s?\d\d-\d\d-\d{4} ")
+_GAME_TITLE = re.compile(r"^(?:משחק|כדורסל|כדורעף):\s?(\d\d-\d\d-\d{4}) ")
+_PRESS_ARRIVES_WITHIN = timedelta(days=30)
 _MEDIA_CATEGORY = re.compile(r"(?<!\S)עם (?:עיתו|תקציר|המשחק המלא|וידאו)")
 
 THUMB_HINT = ("a missing thumbnail is written by asking the API for that width: "
@@ -296,8 +299,17 @@ def check_page(info: PageInfo, images: ImageChecker, error_categories: set[str],
     if _GAME_TITLE.match(info.title):
         if not any(_MEDIA_CATEGORY.search(n) for n in categories):
             message = "no newspaper clip and no video"
-            (result.failures if require_media or info.base_revision == 0 else result.notes).append(message)
+            expected = require_media or (info.base_revision == 0 and not _played_lately(info.title))
+            (result.failures if expected else result.notes).append(message)
     return result
+
+
+def _played_lately(game_title: str) -> bool:
+    try:
+        played = datetime.strptime(_GAME_TITLE.match(game_title)[1], "%d-%m-%Y")
+    except ValueError:  # a title with an unknown day, such as 00-00-1930
+        return False
+    return datetime.now() - played < _PRESS_ARRIVES_WITHIN
 
 
 def _original_url(file_title: str) -> str:
