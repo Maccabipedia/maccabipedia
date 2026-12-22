@@ -1,0 +1,135 @@
+"""The wiki side of the source checker: what counts as already there, missing or different."""
+import pytest
+
+from maccabipediabot.maintenance.sources import wiki_side as tool
+
+BEITAR = 'משחק:30-01-2005 מכבי תל אביב נגד בית"ר ירושלים - ליגת העל'
+FOOTBALL = """{{קטלוג משחקים
+|תאריך המשחק=30-01-2005
+|שעת המשחק=
+|תוצאת משחק מכבי=1
+|תוצאת משחק יריבה=0
+|שופט ראשי=מאיר לוי
+|כמות קהל=13,000
+|תקציר וידאו=https://www.youtube.com/watch?v=FLsSQB6_vk8
+|כתבה1=[https://web.archive.org/web/20050209231347/http://www.hamaccabi.com:80/sikor.asp?ID=1261 סיקור המשחק]
+|אירועי שחקנים=
+גל ניר::אין-מספר::הרכב-שוער::0::מכבי
+,סאלם אבו סיאם::אין-מספר::הרכב::0::מכבי
+,ליאור ג'אן::אין-מספר::הרכב::0::מכבי
+
+,אורן זיתוני::אין-מספר::כרטיס צהוב::0::מכבי
+,תמיר כהן::אין-מספר::כרטיס צהוב::33::מכבי
+,ברוך דגו::אין-מספר::מוחלף::0::מכבי
+,יקיר שינה::אין-מספר::מחליף::0::מכבי
+,אנדראס פרוחננקובס::אין-מספר::גול-רגל::29::מכבי
+}}"""
+BASKET = "כדורסל:01-11-1968 מכבי תל אביב נגד הפועל ירושלים - הליגה הלאומית"
+BASKETBALL = """{{משחק כדורסל
+|נקודות מכבי חצי1=52
+|נקודות מכבי חצי2=46
+|נקודות יריבה חצי1=23
+|נקודות יריבה חצי2=39
+|תוצאת משחק מכבי=98
+|תוצאת משחק יריבה=62
+|שחקנים מכבי={{אירועי שחקן סל |שם=אלי קורן |נק=60}}, {{אירועי שחקן סל |שם=חיים שטרקמן |נק=38}}
+|שחקנים יריבה={{אירועי שחקן סל |שם=איציק נוימן |נק=62}}
+}}"""
+LINK = "https://web.archive.org/web/2006/http://hamaccabi.com/sikor.asp?ID=9"
+
+
+def field(name, value, claim="", title=BEITAR, text=FOOTBALL):
+    finding = {"kind": "field", "game_page": title, "field": name, "site_value": value, "wiki_value": claim}
+    return finding, tool.compare(finding, tool.Page(title, text))
+
+
+@pytest.mark.parametrize("name, value, status", [
+    ("card", "אורן זיתוני - צהוב", tool.ALREADY),
+    ("card", "א. זיתוני", tool.ALREADY),
+    ("card", "פבריציו בנטו - צהוב", tool.MISSING),
+    ("card", "לירן כהן - צהוב", tool.MISSING),  # another Cohen has the card
+    ("card", "אורן זיתוני - אדום", tool.DIFFERS),
+    ("scorer", "פרוחננקובס - דקה 29", tool.ALREADY),
+    ("goal minute", "פרוחננקובס - 30", tool.ALREADY),  # one off is skipped
+    ("goal minute", "פרוחננקובס - 32", tool.DIFFERS),
+    ("substitution", "שינה / דגו", tool.ALREADY),
+    ("substitution", "שינה / דגו - 91", tool.PARTLY),
+    ("substitution", "שינה / זיתוני", tool.DIFFERS),
+    ("substitution", "יקיר שינה-ברוך דגו", tool.ALREADY),
+    ("substitution", "דגו -> שינה", tool.ALREADY),
+    ("lineup", "ג. ניר, ס. אבו-סיאם, ל. ז'אן", tool.ALREADY),
+    ("lineup", "ג. ניר, ט. בן חיים", tool.DIFFERS),
+    ("Crowd", "13,000", tool.ALREADY),
+    ("Crowd", "12,900", tool.ALREADY),  # rounded
+    ("Crowd", "9,000", tool.DIFFERS),
+    ("Hour", "20:40", tool.MISSING),
+    ("Refs", "מאיר לוי", tool.ALREADY),
+    ("Refs", "אסף קינן", tool.DIFFERS),
+    ("date", "2005-01-30", tool.ALREADY),
+    ("date", "31/01/2005", tool.DIFFERS),
+    ("card", "Oren Zitoni", tool.CANNOT_TELL),
+    ("whole page", "two games", tool.CANNOT_TELL),
+])
+def test_football_field(name, value, status):
+    assert field(name, value)[1].status == status
+
+
+def test_a_false_the_wiki_lacks_it_claim_on_a_page_with_a_quote_is_flagged():
+    finding, verdict = field("card", "אורן זיתוני - צהוב", claim="0 cards on wiki")
+    assert tool.claim_is_false(finding, verdict)
+    finding, verdict = field("Hour", "20:40", claim="—")
+    assert not tool.claim_is_false(finding, verdict)
+
+
+@pytest.mark.parametrize("value, status, says", [
+    ("98:62", tool.ALREADY, ""),
+    ("98:63", tool.DIFFERS, "add up to the page's score"),
+    ("62:98", tool.CANNOT_TELL, "other way round"),
+    ("98", tool.CANNOT_TELL, "not one score"),
+])
+def test_score(value, status, says):
+    verdict = field("score", value, title=BASKET, text=BASKETBALL)[1]
+    assert verdict.status == status and says in verdict.why
+
+
+def test_a_score_the_page_itself_contradicts_is_not_called_settled():
+    text = BASKETBALL.replace("חצי2=39", "חצי2=40")
+    assert "do not settle" in field("score", "98:63", title=BASKET, text=text)[1].why
+
+
+@pytest.mark.parametrize("url, status", [
+    ("http://hamaccabi.com/sikor.asp?ID=1261", tool.ALREADY),
+    ("https://web.archive.org/web/2011/http://www.hamaccabi.com/sikor.asp?ID=1261", tool.ALREADY),
+    (LINK, tool.DIFFERS),  # a second article from one site
+    ("https://www.one.co.il/1", tool.MISSING),
+])
+def test_article_link(url, status):
+    finding = {"kind": "article_link", "game_page": BEITAR, "wikitext": f"|כתבהN=[{url} סיקור]"}
+    assert tool.compare(finding, tool.Page(BEITAR, FOOTBALL)).status == status
+
+
+def test_no_page_is_never_missing():
+    assert tool.compare({"kind": "field", "field": "Crowd", "site_value": "1"}, None).status == tool.NO_PAGE
+
+
+def test_page_sources_are_its_clips_videos_and_articles():
+    page = tool.Page(BEITAR, FOOTBALL, clips=["קובץ:clip.jpg"])
+    assert [s[:20] for s in page.sources()] == ["קובץ:clip.jpg", "https://www.youtube.", "https://web.archive."]
+
+
+def test_missing_game_is_looked_for_a_day_away_too(monkeypatch):
+    found = {"30-01-2005": [BEITAR]}
+    monkeypatch.setattr(tool, "_games_on", lambda sport, day: found.get(f"{day:%d-%m-%Y}", []))
+    game = {"sport": "כדורגל", "opponent": 'בית"ר ירושלים'}
+    assert tool.missing_game({**game, "date": "2005-01-30"}).status == tool.ALREADY
+    assert tool.missing_game({**game, "date": "2005-01-31"}).status == tool.CANNOT_TELL
+    assert tool.missing_game({**game, "date": "2005-01-30", "opponent": "הפועל חיפה"}).status == tool.CANNOT_TELL
+    assert tool.missing_game({**game, "date": "2005-02-05"}).status == tool.MISSING
+    assert tool.missing_game({**game, "date": "January 2005"}).status == tool.CANNOT_TELL
+
+
+def test_new_source():
+    listed = "* [https://web.archive.org/web/2005/http://www.hamaccabi.com/ המכבי]\n* [https://www.youtube.com/@one ONE]"
+    assert tool.new_source({"url": "http://hamaccabi.com"}, listed).status == tool.ALREADY
+    assert tool.new_source({"url": "https://youtube.com/@two"}, listed).status == tool.CANNOT_TELL
+    assert tool.new_source({"url": "https://new.example"}, listed).status == tool.MISSING

@@ -1,0 +1,175 @@
+"""Turn checked findings into cards on the decisions page, and the owner's answers into edits.
+
+    uv run python -m maccabipediabot.maintenance.sources.cards .claude/tmp/mysite
+    uv run python -m maccabipediabot.maintenance.sources.cards .claude/tmp/mysite --answers answers.jsonl
+
+The first form reads ``checked.jsonl`` and writes ``cards/<id>.json``, one card per wiki page and
+kind of change, plus one that accepts every addition whose source passed all the checks. Only
+``decide`` rows get a card. A card is a document of the page's ``decisions`` collection; its
+images are in ``cards/img/`` and go up with the page's files.
+
+The second form reads the ``answers`` collection as saved from the page and writes
+``approved.jsonl`` for ``wiki_apply``: the rows of the cards answered yes, no others. Rows that
+``wiki_apply`` cannot write (a new game page, an event line, a score) are listed, not dropped.
+"""
+import argparse
+import json
+import re
+import shutil
+import sys
+from collections import defaultdict
+from pathlib import Path
+from urllib.parse import quote
+
+from maccabipediabot.maintenance import wiki_apply
+from maccabipediabot.maintenance.sources import check, reader_side, wiki_side
+
+YES, NO = "כן", "לא"
+ACCEPT_ALL = "accept-all"
+_MAX_IMAGES = 3
+_SLOT = re.compile(r"^\|כתבה[N\d]*=")
+_ADD, _CHANGE = "add", "change"
+
+
+def _wiki_url(title: str) -> str:
+    return "https://www.maccabipedia.co.il/" + quote(title.replace(" ", "_"))
+
+
+def _claim(row: dict) -> str:
+    """What the row would do, in one line."""
+    finding = row["finding"]
+    match finding["kind"]:
+        case "article_link":
+            return f"קישור: {_SLOT.sub('', finding['wikitext'])}"
+        case "field":
+            return f"{finding['field']}: במקור {finding['site_value']}, בוויקי {row['wiki']['wiki_now'] or 'ריק'}"
+        case "missing_game":
+            return f"משחק חסר: {finding['date']} {finding['opponent']} {finding['score']}"
+    return f"{finding['title']}: {finding['what']}"
+
+
+def _proof(row: dict) -> str:
+    said = [f"במקור: {row['source']['quote']}" if row["source"]["quote"] else "",
+            f"בעיתונות: {row['press']['says']}" if row["press"]["says"] else "",
+            f"הערת הבדיקה: {row['wiki']['why']}" if row["wiki"]["status"] == wiki_side.DIFFERS else "",
+            f"המקור נבדק חלקית: {row['source']['why']}" if row["source"]["status"] != reader_side.OK else ""]
+    return " ".join(filter(None, said))
+
+
+def group(rows: list[dict]) -> dict[str, list[dict]]:
+    """Card id -> its rows: one card for each page and kind of change."""
+    groups = defaultdict(list)
+    for row in rows:
+        if row["outcome"] == check.DECIDE:
+            change = _CHANGE if row["wiki"]["status"] == wiki_side.DIFFERS else _ADD
+            groups[row["wiki_page"] or row["id"], change].append(row)
+    return {f"{found[0]['id']}-{change}": found for (_, change), found in groups.items()}
+
+
+def _safe(rows: list[dict]) -> bool:
+    return all(r["wiki"]["status"] != wiki_side.DIFFERS and r["source"]["status"] == reader_side.OK for r in rows)
+
+
+def make_card(card_id: str, rows: list[dict], order: float, folder: Path) -> dict:
+    page = rows[0]["wiki_page"]
+    images = [Path(i) for r in rows for i in r["press"]["images"]][:_MAX_IMAGES]
+    names = []
+    for number, image in enumerate(images, 1):
+        names.append(f"img/{card_id}-{number}{image.suffix.lower()}")
+        shutil.copyfile(folder / image, folder / "cards" / names[-1])
+    links = [{"t": page, "u": _wiki_url(page)}] if page else []
+    links += [{"t": f"המקור {n}", "u": r["finding"]["url"]} for n, r in enumerate(rows, 1)]
+    links += [{"t": "כבר בדף", "u": u if u.startswith("http") else _wiki_url(u)} for u in rows[0]["page_sources"]]
+    verb = "לתקן" if card_id.endswith(_CHANGE) else "להוסיף"
+    return {"title": f"{verb}: {page or _claim(rows[0])}", "why": " | ".join(f"{_claim(r)}. {_proof(r)}" for r in rows),
+            "options": [YES, NO], "links": links, "imgs": names, "order": order, "status": "open"}
+
+
+def write_cards(folder: Path, first_order: float) -> str:
+    rows = _read_rows(folder)
+    groups = group(rows)
+    out = folder / "cards"
+    if out.exists() and any(out.iterdir()):
+        raise SystemExit(f"{out} is not empty: move the earlier cards away first, they may already be on the page")
+    (out / "img").mkdir(parents=True)
+    cards = {card_id: make_card(card_id, found, first_order + n / 1000, folder)
+             for n, (card_id, found) in enumerate(groups.items(), 1)}
+    safe = [card_id for card_id, found in groups.items() if card_id.endswith(_ADD) and _safe(found)]
+    if len(safe) > 1:
+        site = rows[0]["finding"]["site"]
+        cards[ACCEPT_ALL] = {"title": f"לאשר יחד את {len(safe)} ההוספות מ-{site} שהמקור שלהן נבדק?",
+                             "why": "כל אחת מופיעה בכרטיס משלה למטה. תשובה \"לא\" בכרטיס של דף גוברת על האישור הזה.",
+                             "options": [YES, NO], "links": [], "imgs": [], "order": first_order, "status": "open", "covers": safe}
+    for card_id, card in cards.items():
+        (out / f"{card_id}.json").write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8")
+    left = sum(r["outcome"] != check.DECIDE for r in rows)
+    return f"{len(cards)} cards for {sum(map(len, groups.values()))} rows in {out}; {left} rows got no card (see checked.jsonl)"
+
+
+def _read_rows(folder: Path) -> list[dict]:
+    return [json.loads(line) for line in (folder / "checked.jsonl").read_text(encoding="utf-8").split("\n") if line]
+
+
+def approved_ids(answers: dict[str, dict], groups: dict[str, list[dict]], covers: list[str]) -> dict[str, str]:
+    """Card id -> when the owner said yes. A page's own answer beats the accept-all, and a page
+    with a note and no answer is not accepted for the owner: they had something to say."""
+    accept_all = answers.get(ACCEPT_ALL, {})
+    result = {}
+    for card_id in groups:
+        own = answers.get(card_id, {})
+        if own.get("choice") == YES:
+            result[card_id] = own["at"]
+        elif not own.get("choice") and not own.get("note") and accept_all.get("choice") == YES and card_id in covers:
+            result[card_id] = accept_all["at"]
+    return result
+
+
+def edit_row(row: dict, approval: str) -> dict | None:
+    """The row for ``wiki_apply``; None when that tool cannot write it."""
+    finding = row["finding"]
+    edit = {"page": row["wiki_page"], "evidence": " ; ".join(filter(None, (finding["url"], row["press"]["says"]))), "approval": approval}
+    if finding["kind"] == "article_link":
+        return {**edit, "field": "כתבה", "old": "", "new": _SLOT.sub("", finding["wikitext"]).strip(), "kind": wiki_apply.ARTICLE_LINK}
+    field = wiki_side.template_field(finding) if finding["kind"] == "field" else None
+    if not field:
+        return None
+    old = row["wiki"]["wiki_now"]
+    return {**edit, "field": field, "old": old, "new": str(finding["site_value"]).strip(),
+            "kind": wiki_apply.CHANGE_FIELD if old else wiki_apply.EMPTY_FIELD}
+
+
+def write_approved(folder: Path, answers_file: Path) -> str:
+    groups = group(_read_rows(folder))
+    on_page = {p.stem for p in (folder / "cards").glob("*.json")} - {ACCEPT_ALL}
+    if on_page != groups.keys():
+        raise SystemExit("checked.jsonl changed after the cards were made: an answer may be about something else. Make new cards")
+    documents = [json.loads(line) for line in answers_file.read_text(encoding="utf-8").split("\n") if line.strip()]
+    answers = {d["id"]: d["data"] for d in documents}
+    accept_all = folder / "cards" / f"{ACCEPT_ALL}.json"
+    covers = json.loads(accept_all.read_text(encoding="utf-8"))["covers"] if accept_all.exists() else []
+    yes = approved_ids(answers, groups, covers)
+    edits, by_hand = [], []
+    for card_id, at in yes.items():
+        for row in groups[card_id]:
+            edit = edit_row(row, f"the owner, decisions page card {card_id}, {at}")
+            edits.append(edit) if edit else by_hand.append(row)
+    path = folder / "approved.jsonl"
+    path.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in edits), encoding="utf-8")
+    lines = [f"{len(yes)} of {len(groups)} cards approved: {len(edits)} edits in {path}"]
+    lines += [f"  needs its own tool: {row['wiki_page'] or '-'} | {_claim(row)}" for row in by_hand]
+    lines += [f"  note on {i}: {a['note']}" for i, a in answers.items() if a.get("note") and (i in groups or i == ACCEPT_ALL)]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--answers", type=Path, help="the page's answers collection, one document per line")
+    parser.add_argument("--order", type=float, default=100, help="where the cards sit among the page's others")
+    args = parser.parse_args(argv)
+    print(write_approved(args.folder, args.answers) if args.answers else write_cards(args.folder, args.order))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
