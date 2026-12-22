@@ -30,12 +30,15 @@ def parsed():
     ("בישול-נגיחה", "4", "47"),
     ("הרכב-שוער", "1", "111"),
     ("ספסל-שוער", "2", "211"),
-    ("מחליף", "5", ""),
+    ("מחליף / מחליף-<other>", "5", ""),
     ("כרטיס צהוב-ראשון", "7", "74"),
     ("כרטיס צהוב-שני", "7", "72"),
-    ("כרטיס אדום", "7", "73"),         # subtype set directly, with no nested switch
+    ("כרטיס אדום / כרטיס אדום-<other>", "7", "73"),  # subtype set directly, with no nested switch
     ("פנדל-החמצה", "8", "82"),
-    ("קפטן", "9", ""),
+    ("קפטן / קפטן-<other>", "9", ""),
+    ("נבדל / נבדל-<other>", "20", ""),
+    ("הכרעה-החטאה", "12", "122"),
+    ("גול-חזה", "3", "39"),
     ("מבוטל-גול_עצמי", "13", "133"),
 ])
 def test_accepted_strings(parsed, typed, event_type, sub_type):
@@ -61,28 +64,37 @@ def test_penalty_strings_store_a_second_event(parsed):
     assert rows["גול-רגל"].also_stores == ""
 
 
-def test_render_names_each_number(parsed):
-    rows, unknown_category = parse_event_rows(TEMPLATE)
-    table = render_table(rows, unknown_category, {"33": "גול עצמי", "type:5": "החליף"})
-    assert "| `גול-עצמי` | 3 | 33 | גול עצמי |" in table
-    assert "| `מחליף` | 5 | – | החליף |" in table
+def test_render_table():
+    table = render_table(*parse_event_rows(TEMPLATE))
+    assert "| `גול-עצמי` | 3 | 33 |  |" in table
+    assert "| `גול-פנדל` | 3 | 35 | also stores a second event, 8 / 81 |" in table
+    assert "| `מחליף` / `מחליף-<other>` | 5 | – |  |" in table
+    assert "| `גול-<other>` | 3 | 30 | **invalid**, page lands in `קטגוריה:שחקנים עם תיוג שער לא חוקי` |" in table
     assert table.startswith(START_MARKER) and table.endswith(END_MARKER)
 
 
 @pytest.mark.parametrize("broken, message", [
     (TEMPLATE.replace("{{#בחר: {{#arrayindex: פירוק לתת אירוע|0}}", "{{#בחר: {{#arrayindex: X|0}}"),
-     "main event switch not found"),
+     "no switch on .*פירוק לתת אירוע"),
     (TEMPLATE.replace("{{#arrayindex: שכפול אירועים |2}}", "{{#arrayindex: X |2}}"),
-     "duplicate-event switch not found"),
+     "no switch on .*שכפול אירועים"),
     (TEMPLATE.replace("|מחליף={{#vardefine: סוג אירוע", "|מחליף={{#vardefine: X"),
-     "no event type set for 'מחליף'"),
+     "מחליף does not set סוג אירוע"),
     (TEMPLATE.replace("|עצמי={{#vardefine: תת אירוע", "|עצמי={{#vardefine: X"),
-     "no subtype set for גול-עצמי"),
+     "גול-עצמי does not set תת אירוע"),
     (TEMPLATE.replace("|גול-פנדל={{#vardefine: סוג אירוע משוכפל", "|גול-פנדלX={{#vardefine: סוג אירוע משוכפל"),
      "match no accepted string"),
     (TEMPLATE.replace("[[קטגוריה: משחקים המכילים אירוע לא תקין", "[[X"),
      "no default tracking category"),
-])
+    (TEMPLATE.replace("|קפטן={{#vardefine: סוג אירוע {{#var: לולאת הזנת אירועים}} |9}}",
+                      "|קפטן={{#vardefine: סוג אירוע {{#var: לולאת הזנת אירועים}} |X}}"),
+     "not a number"),
+    (TEMPLATE.replace("|111}}\n                }}", "|111}} |X }}"),
+     "not a plain"),
+    (TEMPLATE.replace("|133}}\n                }}", "|133}}\n |X }}"),
+     "no value after them"),
+], ids=["main switch gone", "second-event switch gone", "no event type", "no subtype", "second-event key unknown",
+        "no default category", "type not a number", "if-equal with an else", "key with no value"])
 def test_refuses_a_changed_template(broken, message):
     assert broken != TEMPLATE
     with pytest.raises(TemplateShapeError, match=message):
