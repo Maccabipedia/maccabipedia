@@ -76,6 +76,6 @@ def test_files_go_first_in_their_own_requests():
     """A file's purge deletes its thumbnails; the page that shows it has to be purged after."""
     site = StubSite()
     game = 'משחק:16-04-2006 מכבי תל אביב נגד בית"ר ירושלים - ליגת העל'
-    files = ["File:ב.jpg", "קובץ:א.jpg", "קובץ:ג.jpg"]
+    files = ["file:ב.jpg", "קובץ:א.jpg", "תמונה:ג.jpg"]
     assert purge_pages(site, [game, "2005/06", *files], chunk_size=2) == 5
-    assert [titles for titles, _ in site.calls] == [["File:ב.jpg", "קובץ:א.jpg"], ["קובץ:ג.jpg"], ["2005/06", game]]
+    assert [titles for titles, _ in site.calls] == [["file:ב.jpg", "קובץ:א.jpg"], ["תמונה:ג.jpg"], ["2005/06", game]]

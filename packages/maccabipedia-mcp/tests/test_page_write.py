@@ -1,3 +1,5 @@
+from urllib.parse import parse_qs
+
 import pytest
 import responses
 
@@ -118,6 +120,14 @@ def test_purge_pages(client):
     assert len(result) == 2
     assert result[0]["title"] == "A"
     assert result[0]["purged"] is True
+
+
+@responses.activate
+def test_purge_sends_files_before_the_pages_that_show_them(client):
+    responses.post(API_URL, json={"purge": []})
+    client.purge_pages(["משחק:16-04-2006", "קובץ:א.jpg", "File:ב.jpg"])
+    sent = [parse_qs(call.request.body)["titles"][0] for call in responses.calls]
+    assert sent == ["קובץ:א.jpg|File:ב.jpg", "משחק:16-04-2006"]
 
 
 @responses.activate

@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 # (50 for regular accounts, 500 for bots). Stay at 50 so the bulk call works
 # regardless of the account's rights.
 _PURGE_CHUNK_SIZE = 50
-_FILE_PREFIXES = ("File:", "קובץ:")
+_FILE_PREFIXES = ("file:", "image:", "קובץ:", "תמונה:")
 
 
 def purge_pages(
@@ -43,8 +43,8 @@ def purge_pages(
         return len(titles)
 
     logger.info("Purging %d pages with forcelinkupdate=true", len(titles))
-    files = [title for title in titles if title.startswith(_FILE_PREFIXES)]
-    others = [title for title in titles if not title.startswith(_FILE_PREFIXES)]
+    files = [title for title in titles if title.lower().startswith(_FILE_PREFIXES)]
+    others = [title for title in titles if title not in files]
     chunks = [group[start:start + chunk_size]
               for group in (files, others) for start in range(0, len(group), chunk_size)]
     for chunk in chunks:

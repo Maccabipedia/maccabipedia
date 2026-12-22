@@ -216,9 +216,13 @@ class WikiClient:
 
     def purge_pages(self, titles: list[str]) -> list[dict]:
         results = []
+        # Files first, in requests of their own: purging a file deletes its thumbnails, and
+        # purging a page that shows it writes them again. In one request the page went first
+        # and its image came out broken (same rule in maccabipediabot/common/wiki_purge.py).
+        files = [t for t in titles if t.lower().startswith(("file:", "image:", "קובץ:", "תמונה:"))]
+        others = [t for t in titles if t not in files]
         # Batch in groups of 50
-        for i in range(0, len(titles), 50):
-            batch = titles[i:i + 50]
+        for batch in (group[i:i + 50] for group in (files, others) for i in range(0, len(group), 50)):
             resp = self._post({
                 "action": "purge",
                 "titles": "|".join(batch),
