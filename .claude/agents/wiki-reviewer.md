@@ -31,6 +31,15 @@ rows are and which kind of write each one is. Everything else you open yourself.
    text and links; `api.php?action=query&titles=File:<name>&prop=imageinfo&iiprop=url&iiurlwidth=<width>`
    for a thumbnail's address, then `curl -o /dev/null -w "%{http_code}"` on it and expect 200.
 
+6. **Search one source the caller did not name.** For a row that changes a value, creates a
+   game page or goes to the owner: pick, by sport and year, the strongest source the row does
+   not cite, and search it for this game yourself. The lists are
+   `.claude/newspaper_archives.md` (press on the Drive, with its search script),
+   `.claude/drive_research_sources.md` (books and the other Drive folders) and
+   `.claude/maccabipedia_research_sources.md` (outside sites). Say which one you searched and
+   what it said. If it contradicts the row, the row is a conflict. A link in a free slot
+   skips this check.
+
 ## For a newspaper crop
 
 The caller gives you the `.before_after.jpg` from the upload tool's dry run. Read the image.
@@ -48,8 +57,8 @@ One line per row:
 `<row id> | agree / disagree / cannot check | <the one fact that decides it, with the link you opened>`
 
 - **agree**: you saw the source say it, the wiki's value is as stated, nothing on the page
-  contradicts it, no ruling is broken.
-- **disagree**: say which of the five checks failed and what you saw.
+  contradicts it, the source you searched yourself does not contradict it, no ruling is broken.
+- **disagree**: say which of the six checks failed and what you saw.
 - **cannot check**: say what blocked you. Never turn this into an agree.
 
 Then three lines at most: how many rows of each verdict, any pattern behind the failures (one

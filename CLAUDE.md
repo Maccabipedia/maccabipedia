@@ -48,7 +48,15 @@ A finding, a proposal or a finished page is verified only when:
    not taken from a crawl's notes.
 3. **The sources already on the page were read first** (its clips, its video, its links). A
    question they answer is not a question for a person.
-4. **A second independent source was tried**, and you say which one.
+4. **Every kind of source we hold for that sport and year was tried**, not only the one that
+   raised the question: the press for that date on the Drive (`.claude/newspaper_archives.md`,
+   with its search script), the books and the other Drive folders
+   (`.claude/drive_research_sources.md`), the outside sites
+   (`.claude/maccabipedia_research_sources.md`), and the game's video when the page has one.
+   The row names each one tried and what it said, "nothing there" included. A source that
+   turns up something new is searched again for more of the same. This point is for a value
+   (a score, date, time, name, crowd), a new game page and anything that goes to the owner; a
+   link in a free slot needs points 1 to 3 only.
 5. **The job's totals are stated**: how many items exist, how many you covered, how many you
    skipped and why.
 
