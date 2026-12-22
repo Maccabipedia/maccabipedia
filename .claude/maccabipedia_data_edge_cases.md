@@ -62,6 +62,15 @@ arrive raw (PHP 7.4 `htmlspecialchars` default), so `'` names were never hit.
 - Cargo rejects `REPLACE()` in a WHERE: normalise in the caller.
 - 11 `Stadiums.CanonicalName` rows are **double-encoded** (`אצטדיון ימק&amp;#34;א`)
   and cannot be matched at all; no game points at them.
+- The wiki's quote-choice pattern `{{#if:{{#pos: X|'|}}| "X" | 'X'}}` breaks when
+  X is `{{FULLPAGENAME}}`/`{{PAGENAME}}`: `#pos` looks for a raw `'` but gets
+  `&#39;`, takes the single-quote branch, and Cargo's entity decode closes the
+  literal early ("unclosed string literal"). Test the decoded value, quote the raw
+  one: `{{#pos: {{#replace: X|&#39;|'}}|'|}}`. Always-`"` (`"X"`) fails on `"`
+  titles the same way, and so does escaping with `#replaceset`. The error text is
+  non-empty, so a `#תנאי` on the result treats it as found. Measured 2026-12:
+  151 game pages with `'` showed the error under tickets/posters/scarves, hid 42
+  real tickets and sat in the wrong category (card 678).
 
 ## 2. Games with less than you expect
 
