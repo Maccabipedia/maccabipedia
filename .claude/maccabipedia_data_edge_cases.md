@@ -71,6 +71,14 @@ arrive raw (PHP 7.4 `htmlspecialchars` default), so `'` names were never hit. PH
   non-empty, so a `#תנאי` on the result treats it as found. Measured 2026-12:
   151 game pages with `'` showed the error under tickets/posters/scarves, hid 42
   real tickets and sat in the wrong category (card 678).
+- A template that **stores** a `{{PAGENAME}}` fallback stores the entity: `תבנית:שיר` stored
+  `ג&#39;וש ניבו` as `Songs.SongName` for 28 songs with no typed name, while typed names are raw.
+  An entity in a stored value breaks every later lookup by that value (Cargo refuses a `#` in a
+  WHERE). Decode before storing: `{{#replace: {{#replace: {{PAGENAME}}|&#39;|'}}|&#34;|"}}`.
+  Then re-store with a null edit (`page.touch()`); a purge does not re-store (fixed 2026-12-22).
+- A value read with `no html` and fed into a second query (`#arrayprint` chains like the songs
+  portal) arrives with `"` **double-encoded** (`&amp;quot;`). The second lookup then finds 0
+  rows with either quoting, and no error. `'` arrives raw and works. Look up by `_pageID` instead.
 
 ## 2. Games with less than you expect
 
