@@ -26,8 +26,8 @@ same params.
     Intertoto, European or Asian cup). Press from those years is rare, so every clip that
     adds something goes up: the opponent's own papers, a photo, a line-up the other
     clips lack. Skip only a clip that repeats what the game already has, and stop at 10.
-  - **The opponent's own press** (`FOREIGN_PAPERS`: a Swiss paper on a game against a
-    Swiss club, and so on) is **outside the cap** both ways, like a league table: it goes
+  - **The opponent's own press** (`FOREIGN_PAPERS`, up to **6** per game: a Swiss paper on a game against a
+    Swiss club, and so on) has its own cap, **outside the tier's** both ways: it goes
     up even on a full game, and it never takes an Israeli clip's place. The maintainer
     wants the opponent's view on every international game. Its file name keeps the
     paper's own masthead name.

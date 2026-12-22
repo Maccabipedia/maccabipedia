@@ -136,11 +136,14 @@ def test_cap_skips_tables_and_never_caps_a_table():
     assert counted_for_cap(table(), ["קובץ:א.jpg", "קובץ:ב.jpg", "קובץ:ג.jpg"]) == []
 
 
-def test_foreign_press_is_outside_the_cap_both_ways():
-    full = [f"קובץ:{n}.jpg" for n in range(11)]
-    assert counted_for_cap(clip(paper="Thuner Tagblatt"), full) == []
-    linked = ["קובץ:א.jpg", "קובץ:Die Tat 31-07-1978 סיקור משחק פ.צ. ציריך (29.07.1978).jpg"]
-    assert counted_for_cap(clip(), linked) == ["קובץ:א.jpg"]
+def test_foreign_press_has_its_own_cap_outside_the_tier():
+    swiss = "קובץ:Die Tat 31-07-1978 סיקור משחק פ.צ. ציריך (29.07.1978).jpg"
+    linked = [f"קובץ:{n}.jpg" for n in range(11)] + [swiss]
+    assert counted_for_cap(clip(paper="Thuner Tagblatt"), linked) == [swiss]
+    assert swiss not in counted_for_cap(clip(), linked)
+    check_cap([swiss] * 5, 1, "regular", foreign=True)
+    with pytest.raises(NewspaperClipError, match="opponent's press takes up to 6"):
+        check_cap([swiss] * 6, 1, "regular", foreign=True)
 
 
 def test_slash_in_a_team_name_is_written_as_a_dash():

@@ -29,9 +29,10 @@ KNOWN_PAPERS = (
     "The Palestine Bulletin",
 )
 # Papers from the opponent's country, under their own name as printed on the masthead. They
-# sit outside the per-game cap both ways: the maintainer wants the opponent's view on every
-# international game (2026-12-22), and they never push out an Israeli clip.
+# have a cap of their own, outside the tier's both ways: the maintainer wants the opponent's
+# view on every international game (2026-12-22), and they never push out an Israeli clip.
 FOREIGN_PAPERS = ("Thuner Tagblatt", "Bieler Tagblatt", "Die Tat")
+FOREIGN_CAP = 6
 KNOWN_PAPERS += FOREIGN_PAPERS
 
 # The values the tagging templates accept.
@@ -275,24 +276,36 @@ def game_page_title(cargo_page_name: str) -> str:
     return html.unescape(cargo_page_name)
 
 
-def game_cap(tier: str) -> int:
-    return GAME_CAPS[tier]
+def game_cap(tier: str, foreign: bool = False) -> int:
+    return FOREIGN_CAP if foreign else GAME_CAPS[tier]
+
+
+def is_foreign(clip: NewspaperClip) -> bool:
+    return clip.paper in FOREIGN_PAPERS
 
 
 def counted_for_cap(clip: NewspaperClip, linked_files: list[str]) -> list[str]:
-    """The game's files the cap counts: tables named for their game and the opponent's
-    papers are outside it, and neither is ever refused for it."""
-    if clip.is_table or clip.paper in FOREIGN_PAPERS:
+    """The game's files the clip's cap counts. Tables named for their game are outside every
+    cap. The opponent's press has a cap of its own (FOREIGN_CAP), outside the tier's."""
+    if clip.is_table:
         return []
-    outside = tuple(TABLE_PREFIXES.values()) + tuple(f"{p} " for p in FOREIGN_PAPERS)
-    return [f for f in linked_files if not f.split(":", 1)[-1].startswith(outside)]
+    foreign = tuple(f"{p} " for p in FOREIGN_PAPERS)
+    names = [(f, f.split(":", 1)[-1]) for f in linked_files]
+    if is_foreign(clip):
+        return [f for f, n in names if n.startswith(foreign)]
+    return [f for f, n in names if not n.startswith(tuple(TABLE_PREFIXES.values()) + foreign)]
 
 
-def check_cap(existing_files: list[str], new_files: int, tier: str) -> None:
-    cap = game_cap(tier)
-    if len(existing_files) + new_files > cap:
+def check_cap(existing_files: list[str], new_files: int, tier: str, foreign: bool = False) -> None:
+    cap = game_cap(tier, foreign)
+    if len(existing_files) + new_files <= cap:
+        return
+    if foreign:
         raise NewspaperClipError(
-            f"a {tier} game takes up to {cap} newspaper files; it has {len(existing_files)} "
-            f"({', '.join(existing_files) or 'none'}) and this adds {new_files}. Pick the most "
-            f"informative ones, or ask the maintainer whether the game is a higher --tier "
-            f"({', '.join(f'{t} {c}' for t, c in GAME_CAPS.items())})")
+            f"the opponent's press takes up to {cap} files per game; it has {len(existing_files)} "
+            f"({', '.join(existing_files)}) and this adds {new_files}. Pick the most informative ones")
+    raise NewspaperClipError(
+        f"a {tier} game takes up to {cap} newspaper files; it has {len(existing_files)} "
+        f"({', '.join(existing_files) or 'none'}) and this adds {new_files}. Pick the most "
+        f"informative ones, or ask the maintainer whether the game is a higher --tier "
+        f"({', '.join(f'{t} {c}' for t, c in GAME_CAPS.items())})")

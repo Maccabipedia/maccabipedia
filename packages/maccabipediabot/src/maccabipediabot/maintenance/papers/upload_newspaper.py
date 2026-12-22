@@ -35,7 +35,7 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
     CropSpecError, before_after, check_edges, compose, kept_fraction, load_scan, load_spec,
 )
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    FOREIGN_PAPERS, GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap,
+    GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap, is_foreign,
     game_page_title, counted_for_cap,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
@@ -322,12 +322,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.replace and not args.rename_only and rename_target(args.replace, clip, args.rename):
             print(f"rename to: {rename_target(args.replace, clip, args.rename)}  (after the new version)")
         print(file_text(file_name) if args.replace else clip.page_text)
+        foreign = is_foreign(clip)
+        cap = game_cap(args.tier, foreign)
         cap_note = ("a table is outside the cap" if clip.is_table
-                    else "the opponent's press is outside the cap" if clip.paper in FOREIGN_PAPERS
-                    else f"{len(existing)} count toward the cap of {game_cap(args.tier)}; tables and the opponent's press don't")
+                    else f"{len(existing)} of the opponent's press count toward its own cap of {cap}" if foreign
+                    else f"{len(existing)} count toward the cap of {cap}; tables and the opponent's press don't")
         print(f"linked:    {len(linked)} newspaper file(s) on this game ({cap_note})"
               f"{''.join(chr(10) + '           ' + f for f in linked)}")
-        if not args.replace and len(existing) >= game_cap(args.tier):
+        if not args.replace and not clip.is_table and len(existing) >= cap:
             print(f"AT CAP:    no room for a new file; a swap needs the maintainer's choice"
                   f" ({args.tier}; ask whether the game is a higher --tier)")
         if not args.replace and file_text(file_name) is not None:
@@ -508,7 +510,7 @@ def upload_problems(args: argparse.Namespace, clip: NewspaperClip, file_name: st
     if not args.replace:
         problems = new_file_problems(args, clip, file_name, image, data)
         try:
-            check_cap(existing, 1, args.tier)
+            check_cap(existing, 1, args.tier, is_foreign(clip))
         except NewspaperClipError as error:
             problems.append(str(error))
         return problems
