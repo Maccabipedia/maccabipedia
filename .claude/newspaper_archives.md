@@ -5,6 +5,34 @@ game dates, scores and venues against primary press coverage. The folder is
 `מכביפדיה_ראשי/ארכיונים/ארכיון עיתונים/` on the Drive; point
 `MACCABIPEDIA_NEWSPAPER_ARCHIVE` at your local mount of it for the search script.
 
+## Saving a downloaded page: `save_newspaper`, always
+
+A newspaper page or issue that you fetched, or that a maintainer downloaded, goes into this
+archive with one command, **before** you read or crop it. Never pick a folder or a name
+yourself, never leave it in a temp folder, and never put it in the general uploads folder.
+
+`uv run python -m maccabipediabot.maintenance.papers.save_newspaper <file> [<file> ...] --paper "דבר" --publish-date 27-11-1933 [--page N ...] [--apply]`
+
+- Dry run by default. `--apply` copies, compares the copy with the original, waits for the Drive
+  (usually under half a minute) and prints the Drive link. The path goes to stdout: work from it.
+- A maintainer's hand downloads are in the Windows `Downloads` folder; the tool copies and leaves
+  the download there.
+- **Read the paper, the date and the page number off the page.** The National Library names every
+  paper of a day alike: `19331120_01.pdf` was Doar HaYom, Haaretz and the Palestine Post.
+  timarit.is counts from 0, so `i1p7` is printed page 8.
+- `--page` for a single page, one number per file; none for a full issue. A page with no
+  number to read takes `--no-page-number` (filed as `_p0`); a one-page file that is the whole
+  issue takes `--whole-issue`. `--section sport` when a section numbers its own pages.
+- "Already there" is a success: use the path it prints. A refusal is a finding, not something to
+  route around. A different file under the same name has to be compared by eye.
+- A new paper is one line in `PAPERS` (`newspaper_names.py`), which `upload_newspaper` reads too:
+  its name, and for a foreign paper its country and `archive_name=ISO`.
+
+File names follow what each folder already has, and the papers differ. Yedioth and the foreign
+press start with the year (`YYYY-MM-DD`). The sports papers are `MM-DD-YYYY`. The other dailies
+are `MM-DD-YYYY_<paper>`, the most common form among them, so a paper with no folder yet gets it.
+A single page adds `_p<N>`, as Yedioth and the foreign press do.
+
 ## What's there
 
 | Folder | Coverage | Form | Text layer |
@@ -17,9 +45,11 @@ game dates, scores and venues against primary press coverage. The folder is
 | `ארכיון ספורט ישראל/<year>/` | 1949–1950 | issues | unverified |
 | `ארכיון מעריב/` | 1994 only | issues | unverified |
 | `מגזין גול/` | 3 files, undated | magazine | unverified |
-| `ארכיון דבר/<year>/` | 1.8.1928–31.7.1929, near-daily | **Full issues** (`MM-DD-YYYY_דבר.pdf`) | Yes, but noisy Hebrew OCR: check every hit and every miss on the image |
+| `ארכיון הארץ/<year>/`, `ארכיון דאר היום/<year>/` | 1920–1929 and 1933, selected days | **Full issues** (`MM-DD-YYYY_<paper>.pdf`) | Yes (checked on one 1933 issue of each) |
+| `ארכיון The Palestine Post/<year>/` | single issues, from 1933 | **Full issues** (`MM-DD-YYYY_The Palestine Post.pdf`) | Yes (checked on one 1933 issue of each) |
+| `ארכיון דבר/<year>/` | 1925–1929 and 1933; near-daily only 1.8.1928–31.7.1929 | **Full issues** (`MM-DD-YYYY_דבר.pdf`) | Yes, but noisy Hebrew OCR: check every hit and every miss on the image |
 | `ארכיון סייר …/<paper>/<year>/` (named after a collector) | a few single issues: Davar 1967, Zmanim 1954 | full issues (`YYYY-MM-DD.pdf`), from a private collection; `מקור.txt` names where they came from | Yes |
-| `ארכיון עיתונות זרה/<country>/<paper>/<year>/` | pages on Maccabi games from the opponent's country: Austria, Iceland, the Netherlands | **Single pages** (`YYYY-MM-DD_p<N>`, printed page number; `.pdf`, `.jpg` or `.jp2` as downloaded). Every foreign page we download goes here in full, not only the crop | PDFs yes, images no. The search script does not cover this folder |
+| `ארכיון עיתונות זרה/<country>/<paper>/<year>/` | pages on Maccabi games from the opponent's country: Austria, Iceland, the Netherlands, Romania, Switzerland | **Single pages**, rarely an issue with no `_p` (`YYYY-MM-DD_p<N>`, printed page number; `.pdf`, `.jpg` or `.jp2` as downloaded). Every foreign page we download goes here in full, not only the crop | PDFs yes, images no. The search script does not cover this folder |
 
 Full issue vs single page matters: in Yedioth only the pages someone chose to scan
 exist, so a story may live on a page that is simply not in the archive. Hadashot

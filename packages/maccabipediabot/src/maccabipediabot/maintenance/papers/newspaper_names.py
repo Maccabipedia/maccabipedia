@@ -20,20 +20,81 @@ from datetime import date
 
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
-# Papers the main uploaders use, by file count. A new paper is added here on purpose,
-# so a typo ("ידיעות אחרונת") cannot create a new spelling on the wiki.
-KNOWN_PAPERS = (
-    "מעריב", "דבר", "ידיעות אחרונות", "חדשות הספורט", "על המשמר", "הארץ", "הבקר", "חרות",
-    "למרחב", "פנדל", "זמנים", "ספורט ישראל", "חדשות", "ישראל היום", "קול העם", "עולם הספורט",
-    "הדור", "ספורט הבקר", "אספקלריה של הספורט", "הצופה", "חדשות הערב", "שערים", "המשקיף", "דאר היום",
-    "The Palestine Bulletin",
+# How a paper's files in the newspaper archive on the Drive start. Each paper keeps the form its
+# folder already has; the date-and-name form is the one most of the daily papers there use.
+ISO = "{date:%Y-%m-%d}"
+MONTH_FIRST = "{date:%m-%d-%Y}"
+MONTH_FIRST_AND_NAME = "{date:%m-%d-%Y}_{paper}"
+
+
+@dataclass(frozen=True)
+class Paper:
+    """One paper: its name on the wiki, and where its scans go in the newspaper archive.
+
+    ``country`` marks a paper from abroad: the archive files it under that country, and on
+    the wiki it counts as the opponent's press. ``pages_folder`` and ``issues_folder`` are for a
+    paper whose archive keeps single pages apart from full issues. ``not_archived_because``
+    is set when its scans are not filed by date, so ``save_newspaper`` refuses it.
+    """
+    name: str
+    country: str = ""
+    archive_name: str = MONTH_FIRST_AND_NAME
+    pages_folder: str = ""
+    issues_folder: str = ""
+    not_archived_because: str = ""
+
+
+# Every paper the tools know. A new paper is one line here, added on purpose, so a typo
+# ("ידיעות אחרונת") cannot create a new spelling on the wiki or a new folder in the archive.
+# upload_newspaper takes the name; save_newspaper also takes the archive folder from it.
+PAPERS = (
+    Paper("מעריב"),
+    Paper("דבר"),
+    Paper("ידיעות אחרונות", archive_name=ISO, pages_folder="עמודים בודדים", issues_folder="עיתונים מלאים"),
+    Paper("חדשות הספורט", archive_name=MONTH_FIRST),
+    Paper("על המשמר"),
+    Paper("הארץ"),
+    Paper("הבקר"),
+    Paper("חרות"),
+    Paper("למרחב"),
+    Paper("פנדל", not_archived_because="its archive (ארכיונים/מגזין פנדל) is by issue number, not by date"),
+    Paper("זמנים"),
+    Paper("ספורט ישראל", archive_name=MONTH_FIRST),
+    Paper("חדשות"),
+    Paper("ישראל היום"),
+    Paper("קול העם"),
+    Paper("עולם הספורט"),
+    Paper("הדור"),
+    Paper("ספורט הבקר", archive_name=MONTH_FIRST),
+    Paper("אספקלריה של הספורט", archive_name=MONTH_FIRST),
+    Paper("הצופה"),
+    Paper("חדשות הערב"),
+    Paper("שערים"),
+    Paper("המשקיף"),
+    Paper("דאר היום"),
+    Paper("The Palestine Bulletin"),
+    Paper("The Palestine Post"),
+    # Papers from the opponent's country, under their own name as printed on the masthead.
+    Paper("Thuner Tagblatt", country="שווייץ", archive_name=ISO),
+    Paper("Bieler Tagblatt", country="שווייץ", archive_name=ISO),
+    Paper("Die Tat", country="שווייץ", archive_name=ISO),
+    Paper("Berner Tagwacht", country="שווייץ", archive_name=ISO),
+    Paper("Arbeiter-Zeitung", country="אוסטריה", archive_name=ISO),
+    Paper("Alþýðublaðið", country="איסלנד", archive_name=ISO),
+    Paper("DV", country="איסלנד", archive_name=ISO),
+    Paper("Morgunblaðið", country="איסלנד", archive_name=ISO),
+    Paper("Tíminn", country="איסלנד", archive_name=ISO),
+    Paper("De Telegraaf", country="הולנד", archive_name=ISO),
+    Paper("De Waarheid", country="הולנד", archive_name=ISO),
+    Paper("Trouw", country="הולנד", archive_name=ISO),
+    Paper("Deli Hírlap", country="רומניה", archive_name=ISO),
 )
-# Papers from the opponent's country, under their own name as printed on the masthead. They
-# have a cap of their own, outside the tier's both ways: the maintainer wants the opponent's
-# view on every international game (2026-12-22), and they never push out an Israeli clip.
-FOREIGN_PAPERS = ("Thuner Tagblatt", "Bieler Tagblatt", "Die Tat")
+KNOWN_PAPERS = tuple(p.name for p in PAPERS)
+# The opponent's press has a cap of its own, outside the tier's both ways: the maintainer wants
+# the opponent's view on every international game (2026-12-22), and it never pushes out an
+# Israeli clip.
+FOREIGN_PAPERS = tuple(p.name for p in PAPERS if p.country)
 FOREIGN_CAP = 6
-KNOWN_PAPERS += FOREIGN_PAPERS
 
 # The values the tagging templates accept.
 CLASSIFICATIONS = (
@@ -174,7 +235,7 @@ NO_GAME_SPORTS = (Sport.FOOTBALL,)
 def _check_paper(paper: str) -> None:
     if paper not in KNOWN_PAPERS:
         raise NewspaperClipError(f"unknown paper {paper!r}; known: {', '.join(KNOWN_PAPERS)} "
-                                 f"(a genuinely new paper is added to KNOWN_PAPERS on purpose)")
+                                 f"(a genuinely new paper is a line in PAPERS, added on purpose)")
 
 
 def _check_description(description: str, required: bool = False) -> None:
