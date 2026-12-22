@@ -13,7 +13,7 @@ game dates, scores and venues against primary press coverage. The folder is
 | `ארכיון ידיעות אחרונות/עיתונים מלאים/<year>/` | 1940–2019 | **Full issues** (`YYYY-MM-DD.pdf`, ~9 pages) | Yes — search this when the single-page folder lacks the day |
 | `ארכיון חדשות הספורט/<year>/` | 10-1954–1984, near-daily (1954 starts 10-10) | **Full issues** (`MM-DD-YYYY.pdf`, 4–6 pages, daily sports paper) | **No** — image-only scans |
 | `ארכיון ספורט הבקר/<year>/` | 1936, 1939–1946 (**no 1937–38**) | **Full weekly issues** (`MM-DD-YYYY.pdf`, Sunday) | **No** — image-only; search with OCR (see "How to search") |
-| `ארכיון אספקלריה של הספורט/<year>/` | 1947–1948 | issues | unverified |
+| `ארכיון אספקלריה של הספורט/<year>/` | 1947–8.2.1948 | **Full weekly issues** (`MM-DD-YYYY.pdf`, Sunday, 4 pages on 2 sheets: sheet 1 = pages 4+1, sheet 2 = 2+3) | **No** — image-only, 400 dpi. Football reports with line-ups and goal minutes; second-half minutes restart at 1, so add 45 |
 | `ארכיון ספורט ישראל/<year>/` | 1949–1950 | issues | unverified |
 | `ארכיון מעריב/` | 1994 only | issues | unverified |
 | `מגזין גול/` | 3 files, undated | magazine | unverified |

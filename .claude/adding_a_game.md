@@ -163,7 +163,8 @@ opponent name, a player's identity.
   are in `.claude/maccabipedia_structure_knowledge.md` §7c.
 - Save it with one pywikibot script that refuses to overwrite an existing page,
   then check the games-table row and the player-event rows in Cargo.
-- Show the maintainer the live page before touching anything else.
+- Open the live page yourself and run the checks in `CLAUDE.md` section 0.1 before touching
+  anything else. Who has to see a new game page first is in that section's table.
 
 ## 6. Newspapers: upload new scans, link existing ones
 
@@ -186,4 +187,4 @@ Maccabi article, file names for one or several pieces, the `{{תיוג עיתו�
   has no lineups or events. Then check that every newspaper thumbnail on it
   loads. Both traps and their fixes are in the structure-knowledge file.
 - Trello: comment the page link, the sources, the names left unclear and the fields
-  left blank. Move the card only once the maintainer says so.
+  left blank. Move the card once the page has passed its review (`CLAUDE.md` section 0.3).

@@ -1,6 +1,4 @@
 """verify_page against a fake wiki: each thing it must fail on, and what must only be a note."""
-from datetime import datetime, timedelta
-
 import pytest
 import requests
 
@@ -90,6 +88,17 @@ def test_red_link_to_a_missing_file_is_named(check):
     assert check(link, base=0).failures == ["new red link: My clip.jpg"]
 
 
+@pytest.mark.parametrize("link, fails", [
+    ("קובץ:תוכניית משחק 12-08-1966 - חלק0.jpg", False),
+    ("קובץ:תוכניית משחק 12-08-1966 - חלק-3.jpg", False),
+    ("קובץ:תוכניית משחק 13-08-1966 - חלק-3.jpg", True),
+    ("משה בק", True),
+])
+def test_the_page_after_the_last_part_of_a_programme_is_not_a_red_link(check, link, fails):
+    result = check(red(link), title="קובץ:תוכניית משחק 12-08-1966 - חלק-1.jpg", base=0)
+    assert any("red link" in f for f in result.failures) is fails
+
+
 def test_a_broken_thumbnail_fails_at_each_width(check):
     double = "/images/thumb/a/ab/Clip.jpg/106px-Clip.jpg"
     result = check(f'<img src="{THUMB}" srcset="{double} 2x">', broken=[double])
@@ -114,17 +123,6 @@ def test_an_error_category_fails(check, category):
 
 def test_a_coach_named_sagi_is_not_an_error(check):
     assert check("", categories=[{"category": "משחקי_כדורסל_שגיא_גודס_אימן_את_מכבי"}]).failures == []
-
-
-@pytest.mark.parametrize("days_ago, fails", [(2, False), (60, True)])
-def test_a_new_page_of_a_game_just_played_may_have_no_press_yet(check, days_ago, fails):
-    played = datetime.now() - timedelta(days=days_ago)
-    result = check("", title=f"כדורעף:{played:%d-%m-%Y} מכבי תל אביב נגד הפועל מטה אשר - ליגת העל", base=0)
-    assert bool(result.failures) is fails
-
-
-def test_a_game_with_an_unknown_day_is_checked_like_an_old_one(check):
-    assert check("", title="משחק:00-00-1930 מכבי תל אביב נגד הפועל חיפה - ידידות", base=0).failures
 
 
 def test_an_error_category_from_before_the_edit_is_a_note(check):
@@ -159,12 +157,17 @@ def test_tracking_categories_are_a_note(check):
     ("משחקי_כדורסל_ללא_עיתונות", False), ("משחקים_ללא_וידאו_המשחק_המלא", False), ("משחקי_כדורסל_עם_כרזה", False),
 ])
 def test_media_of_a_game_page(check, category, has_media):
-    result = check("", title=GAME, base=0, categories=[{"category": category}])
+    result = check("", title=GAME, require_media=True, categories=[{"category": category}])
     assert (result.failures == []) is has_media
 
 
-def test_an_old_game_without_media_is_a_note_unless_required(check):
-    assert check("", title=GAME).failures == []
+@pytest.mark.parametrize("base", [0, 5])
+def test_a_game_without_media_is_a_note(check, base):
+    result = check("", title=GAME, base=base)
+    assert result.failures == [] and result.notes == ["no newspaper clip and no video"]
+
+
+def test_a_game_without_media_fails_when_media_is_required(check):
     assert check("", title=GAME, require_media=True).failures == ["no newspaper clip and no video"]
     assert check("", title=GAME, require_media=True, categories=WITH_PRESS).failures == []
     assert check("", title="כדורסל:יד אליהו (אולם)", require_media=True).failures == []
