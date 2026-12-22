@@ -443,7 +443,7 @@ this table is stale).
 
 - `גול-עצמי`: the name is the player who scored into their own net, and the team field is that player's own team.
 - **Yellow cards:** 71 is the plain `כרטיס צהוב`, and `כרטיס צהוב-ראשון` is 74, although the wiki's `Games_Sub_Events_Mapping` names 71 "כרטיס צהוב ראשון". maccabistats' `parse/maccabipedia/maccabipedia_parser.py` maps 71 / 74 / 72 / 73 to `YELLOW_CARD` / `FIRST_YELLOW_CARD` / `SECOND_YELLOW_CARD` / `RED_CARD`.
-- `Games_Events_Mapping` / `Games_Sub_Events_Mapping` hold only descriptions of the numbers, and not for all of them. The template's edit guide has wrong numbers for `נבדל` and `הכרעה`. Trust this table.
+- `Games_Events_Mapping` / `Games_Sub_Events_Mapping` hold only descriptions of the numbers, and not for all of them. Trust this table.
 
 **Two-yellows sending-off:** written as `כרטיס צהוב-ראשון` + `כרטיס צהוב-שני`, with **no** separate `כרטיס אדום`. The club site shows it as one `yellow-red.png` icon on the squad page plus a `secondyellow` event on the events page (which lists events **newest first**); its parser maps both to `FIRST/SECOND_YELLOW_CARD`.
 
