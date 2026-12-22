@@ -384,9 +384,10 @@ Each event is one pipe-separated entry in the `|אירועי שחקנים=` para
 - `team` — `מכבי` or `יריבה`
 
 **Valid event types:** exported from the wiki's `#בחר` switch that turns each string into Cargo
-`Games_Events` numbers. `<other>` is any subtype not listed;
-where its row is not marked invalid, a typo there is stored with no tracking category. After a change to that template, re-run
-the command in the comment (without `--write` it only checks, and exits 1 when this table is stale).
+`Games_Events` numbers. `<other>` is any subtype not listed; where
+its row is not marked invalid, a typo there is stored with no tracking category. After a change to
+that template, re-run the command in the comment (without `--write` it only checks, and exits 1 when
+this table is stale).
 
 <!-- event-types:start -->
 <!-- Generated from [[תבנית:קטלוג משחקים/הזנת אירועי משחק לטבלת אירועי משחק]]. Do not edit by hand, run: uv run python -m maccabipediabot.maintenance.events.export_event_types --write -->
@@ -448,7 +449,7 @@ the command in the comment (without `--write` it only checks, and exits 1 when t
 
 **Common invalid/legacy types and their correct replacements:**
 
-(Hand-written. `גול`, `בישול` and `גול-חופשית` are accepted, see the table above: `גול` and `בישול` mean the kind is not known, so replace them only when a source shows it.)
+(Hand-written. `גול`, `בישול` and `גול-חופשית` are accepted, see the table above: `גול` and `בישול` mean the kind is not known, so replace them only when a source shows it, and `גול-חופשית` is a free-kick goal: leave it.)
 
 | Invalid (found in old pages) | Replace with |
 |-----------------------------|-------------|

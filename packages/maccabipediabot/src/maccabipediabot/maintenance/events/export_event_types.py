@@ -29,8 +29,13 @@ END_MARKER = "<!-- event-types:end -->"
 
 SWITCH = "#בחר"
 IF_EQUAL = "#שווה"
+IF = "#תנאי"
+# What the switch is built from today. Anything else (say, the English #switch) could hide a case, so it is refused.
+KNOWN_FUNCTIONS = {SWITCH, IF_EQUAL, IF, "#var", "#vardefine", "#arrayindex", "#arraydefine", "#arrayprint"}
 DEFAULT_KEY = "#ברירת מחדל"
 MAIN_SWITCH_SUBJECT = "{{#arrayindex: פירוק לתת אירוע|0}}"
+SUB_EVENT_SUBJECT = "{{#arrayindex: פירוק לתת אירוע |1}}"
+SECOND_EVENT_ARRAY = "שכפול אירועים"
 DUPLICATE_SWITCH_SUBJECT = "{{#arrayindex: שכפול אירועים |2}}"
 OTHER = "<other>"
 
@@ -75,12 +80,18 @@ def _switch_cases(switch: Template) -> list[tuple[str, Wikicode]]:
         pending = []
     if pending:
         raise TemplateShapeError(f"switch keys with no value after them: {pending}")
+    keys = [key for key, _ in cases]
+    if len(keys) != len(set(keys)):
+        raise TemplateShapeError(f"a switch key appears twice: {keys}")
+    unknown = [key for key in keys if key.startswith("#") and key != DEFAULT_KEY]
+    if unknown:
+        raise TemplateShapeError(f"unknown special switch keys: {unknown}")
     return cases
 
 
 def _assigned(value: Wikicode, variable: str) -> str:
-    """The number `value` puts in `variable` with #vardefine (the loop index in its name is ignored), or ""."""
-    for function in value.filter_templates():
+    """The number `value` itself (not a nested function) puts in `variable`, or "". The loop index in the name is ignored."""
+    for function in value.filter_templates(recursive=False):
         name, subject = _split_name(function)
         if name == "#vardefine" and re.sub(r"\{\{.*\}\}", "", subject).strip() == variable:
             number = str(function.params[0].value).strip()
@@ -102,10 +113,33 @@ def _category(value: Wikicode) -> str:
     return match.group(1) if match else ""
 
 
+def _refuse_category(value: Wikicode, where: str) -> None:
+    if _category(value):
+        raise TemplateShapeError(f"{where} sets a tracking category, only a default is expected to")
+
+
+def _unknown_subtype_category(value: Wikicode, main: str) -> str:
+    """The category of a default subtype case; it must apply only when a subtype was typed."""
+    category = _category(value)
+    guards = [f for f in value.filter_templates(recursive=False) if _split_name(f) == (IF, SUB_EVENT_SUBJECT)]
+    if category and not (len(guards) == 1 and len(guards[0].params) == 1 and _category(guards[0].params[0].value)):
+        raise TemplateShapeError(f"the tracking category of {main} is not limited to a typed subtype")
+    return category
+
+
+def _stores_second_event(value: Wikicode) -> bool:
+    return any(_split_name(f) == ("#arraydefine", SECOND_EVENT_ARRAY) for f in value.filter_templates())
+
+
 def _sub_cases(main: str, value: Wikicode) -> list[tuple[str, Wikicode]] | None:
     """The (subtype key, value) pairs of a main event, or None when it does not look at the subtype."""
-    for function in value.filter_templates():
-        name, _ = _split_name(function)
+    nested = [f for f in value.filter_templates(recursive=False) if _split_name(f)[0] in (SWITCH, IF_EQUAL, IF)]
+    if len(nested) > 1:
+        raise TemplateShapeError(f"{main} has more than one condition")
+    for function in nested:
+        name, subject = _split_name(function)
+        if name == IF or subject != SUB_EVENT_SUBJECT:
+            raise TemplateShapeError(f"{main} has a condition that is not on the subtype")
         if name == SWITCH:
             return _switch_cases(function)
         if name == IF_EQUAL:
@@ -116,19 +150,29 @@ def _sub_cases(main: str, value: Wikicode) -> list[tuple[str, Wikicode]] | None:
     return None
 
 
-def _main_rows(main: str, value: Wikicode) -> list[EventRow]:
+def _main_rows(main: str, value: Wikicode, second_events: dict[str, str]) -> list[EventRow]:
+    unknown = {_split_name(f)[0] for f in value.filter_templates()} - KNOWN_FUNCTIONS
+    if unknown:
+        raise TemplateShapeError(f"{main} uses unknown functions: {sorted(unknown)}")
     event_type = _required(value, "סוג אירוע", main)
     sub_cases = _sub_cases(main, value)
+    direct_sub = _assigned(value, "תת אירוע")
     if sub_cases is None:
-        return [EventRow(f"{main} / {main}-{OTHER}", event_type, _assigned(value, "תת אירוע"))]
+        _refuse_category(value, main)
+        return [EventRow(f"{main} / {main}-{OTHER}", event_type, direct_sub)]
+    if direct_sub:
+        raise TemplateShapeError(f"{main} sets a subtype outside its subtype cases")
 
     default_sub, default_category = "", ""
     rows = []
     for key, sub_value in sub_cases:
         sub_type = _required(sub_value, "תת אירוע", f"{main}-{key}")
+        if _stores_second_event(sub_value) != (f"{main}-{key}" in second_events):
+            raise TemplateShapeError(f"{main}-{key}: the second-event trigger and the second-event switch disagree")
         if key == DEFAULT_KEY:
-            default_sub, default_category = sub_type, _category(sub_value)
+            default_sub, default_category = sub_type, _unknown_subtype_category(sub_value, main)
         else:
+            _refuse_category(sub_value, f"{main}-{key}")
             rows.append(EventRow(f"{main}-{key}", event_type, sub_type))
 
     if default_category:  # the plain string is fine, an unknown subtype is not
@@ -154,7 +198,7 @@ def parse_event_rows(template_text: str) -> tuple[list[EventRow], str]:
         if main == DEFAULT_KEY:
             unknown_category = _category(value)
         else:
-            rows.extend(_main_rows(main, value))
+            rows.extend(_main_rows(main, value, second_events))
     if not unknown_category:
         raise TemplateShapeError("the main switch has no default tracking category")
 
