@@ -15,6 +15,23 @@ is involved — a table is wikitext someone wrote.
 To add a table to a season: create the per-season template. To remove it: delete that
 page. The season template never changes. After either, purge the season page.
 
+**A table always gets its own template page, never rows pasted into an article.** That holds
+for a table on a competition's page too: pasted there, it never reaches the season page. Make
+the template, then show the same one in both places. Before adding a table, decide which slot
+it takes:
+
+| The table is | Football | Basketball |
+|---|---|---|
+| the season's regular league | `טבלת ליגת כדורגל <season>` | `טבלת ליגת כדורסל <season>` |
+| a European group or league phase | `טבלת בית בינלאומי כדורגל <season>` | the Euroleague names below, or `טבלה משתנה` |
+| anything else (a second league in the same season) | **no slot yet**: `תבנית:עונת כדורגל` needs basketball's `טבלה משתנה` first | `טבלה משתנה1..3` |
+
+Example: 1947/48 had two football leagues, ליגה א (stopped 3.1.1948) and ליגת החירום. The
+regular slot belongs to ליגה א, so ליגת החירום must not take it.
+
+**A league that was stopped has no champion, but the football renderer colours row 1 as one.**
+`תבנית:טבלת ליגת כדורגל` adds the `champion` class to position 1 with no way to turn it off.
+
 ## What exists per sport (September 2026)
 
 | Sport | Template per season | Count | Section title |
