@@ -1,6 +1,6 @@
 ---
 name: upload-newspaper
-description: Use whenever a newspaper scan goes up on MaccabiPedia, in any sport. That covers a new clip for a game, a new version of an uploaded file (a better crop), several pieces for one game, or a piece with no game page (a youth team's title, a club piece). You crop the Maccabi article by eye, never a whole page. The upload_newspaper tool builds the name and page text from strict params and refuses a cut edge, a broken cap or a bad date. Nothing goes up before the maintainer has seen the before/after.
+description: Use whenever a newspaper scan goes up on MaccabiPedia, in any sport. That covers a new clip for a game, a new version of an uploaded file (a better crop), several pieces for one game, or a piece with no game page (a youth team's title, a club piece). You crop the Maccabi article by eye, never a whole page. The upload_newspaper tool builds the name and page text from strict params and refuses a cut edge, a broken cap or a bad date. Nothing goes up before the `wiki-reviewer` agent has seen the before/after; a person sees it only for the cases step 5 names.
 ---
 
 # Upload a newspaper clip
@@ -97,12 +97,18 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
     clip that keeps over half of itself (`rules.md`, "Volleyball").
 - Open the `.preview.jpg` and read it zoomed in: all four sides, and every blank.
 
-## 5. Show the maintainer, then upload
+## 5. Have it reviewed, then upload
 
-1. Show the maintainer the `.before_after.jpg` from each dry run: the scan with the
-   kept area outlined, with the crop next to it. For several clips, put them in one
-   report. They answer by picture, not by reading text.
-2. After their OK: `--apply` on **one** file. Open it on the wiki.
-3. Then the rest, one run per file. To fix a file the bot already uploaded, use
+1. Give the `wiki-reviewer` agent the `.before_after.jpg` from each dry run: the scan with
+   the kept area outlined, with the crop next to it. It checks the crop against `rules.md`
+   and the game it is filed under. Fix what it finds.
+2. A person sees the before/after first only when: you used an override flag
+   (`--accept-edge`, `--blanks-read`, `--whole-page-because`), the clip replaces one already
+   on the page, the game needs a tier above regular (old-international needs no ask), or the
+   piece is the opponent's celebration. Put those in one report; they
+   answer by picture, not by reading text.
+3. `--apply` on **one** file. Open it on the wiki and check the image loads at the size the
+   game page shows it.
+4. Then the rest, one run per file. To fix a file the bot already uploaded, use
    `--replace "<existing name>"`, which uploads a new version under the same name.
-4. Tell Oren what changed (CLAUDE.md, "Telling the Updates Group What Changed").
+5. Tell Oren what changed (CLAUDE.md, "Telling the Updates Group What Changed").

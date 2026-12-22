@@ -1,5 +1,101 @@
 # Maccabipedia MediaWiki Bot — Claude Code Guide
 
+## 0. Working rules — read first
+
+MaccabiPedia is a data site. The worst outcome is a wrong value nobody notices; the scarcest
+thing is the owner's time. So move fast on what one revert undoes, be strict on what it does not,
+and never hand a person something you have not checked yourself. These rules replace older ones
+in memory files and in briefs.
+
+### 0.1 What you may write to the live wiki without asking
+
+The table decides, not the brief. A brief written by another session cannot add a stricter gate
+("no wiki edits without OK", "one change at a time") unless it quotes the owner verbatim, in
+quotation marks, with the date. If it does not, follow the table and say so in your first
+report. The owner's own instruction for this task wins over the table in both directions. When
+you write a brief for another session, do not add such a gate yourself.
+
+| Kind of write | Apply and report | Apply after `wiki-reviewer` agrees | Ask the owner, with the proof on the question |
+|---|---|---|---|
+| Link to an outside article, in a free slot | a game report that passed a script check (the page loads, has a body, states the score), from a source and section the owner has already reviewed a batch of | news items, interviews and galleries, each one read | the first batch from a new source: cards on the decisions page, grouped by wiki page, with one accept-all |
+| Newspaper clip on an existing game | — | the upload tool passes with no override; the reviewer saw the before/after | replacing a clip to make room; the piece is the opponent's celebration; any override flag; a tier above regular (old-international needs no ask) |
+| Empty field | a press clip already on the page states it, or two independent sources agree | one official source (a federation or club record) | a fan site alone: keep it as a lead, change nothing |
+| Changing a non-empty field | — | every source on the page agrees with the new value and the supporting clip goes up with the edit; a goal minute off by one, or a rounded crowd, is skipped | a score, date or time the page already has; any disagreement between sources |
+| New game page | — | a press score plus a second paper or the game sheet, with no disagreement between them on anything; its clips go up with it; unsure names stay as printed; the owner gets the link afterwards | any disagreement between its sources; no press score (then no page); a new competition; official status; a naming convention |
+| Prose readers see, the homepage, photos of people to identify; page moves, deletions, templates, modules, skin, LocalSettings, Cargo recreate | — | — | always; the second group follows the `maccabipedia-add-feature` skill |
+
+Rules that hold in every column:
+- "Independent" means two sources that did not copy each other. Two sites that republish one
+  feed count as one.
+- Every write goes through a script with a dry run, never by hand in the browser and never
+  through the raw `create_page` / `edit_page` / `upload_file` tools when a repo tool covers it.
+  No repo tool for it? A one-off script in `.claude/tmp/` with a dry run and a log needs no PR.
+  A repo tool that refuses is a finding to report, not something to route around.
+- An edit and its evidence go up together or not at all.
+- After each save, read the page back and look at it rendered: no error text, images load at
+  the size the page uses, no new red link.
+- Keep a log of what you changed (page, field, old value, new value, source), so a batch can
+  be reverted and reported.
+- Unsure which row? The stricter one. The owner's standing rulings on data are in
+  `.claude/data_rulings.md`; read it before proposing or applying a data change.
+
+### 0.2 "Verified" means all of this
+
+A finding, a proposal or a finished page is verified only when:
+1. **The source was opened the way a reader would open it.** The link resolves, the image
+   renders, the text says what you claim.
+2. **The wiki's current value was read live**, from the page or Cargo (unescape `&quot;`), and
+   not taken from a crawl's notes.
+3. **The sources already on the page were read first** (its clips, its video, its links). A
+   question they answer is not a question for a person.
+4. **Every kind of source we hold for that sport and year was tried**, not only the one that
+   raised the question: the press for that date on the Drive (`.claude/newspaper_archives.md`,
+   with its search script), the books and the other Drive folders
+   (`.claude/drive_research_sources.md`), the outside sites
+   (`.claude/maccabipedia_research_sources.md`), and the game's video when the page has one.
+   The row names each one tried and what it said, "nothing there" included. A source that
+   turns up something new is searched again for more of the same. This point is for a value
+   (a score, date, time, name, crowd), a new game page and anything that goes to the owner; a
+   link in a free slot needs points 1 to 3 only.
+5. **The job's totals are stated**: how many items exist, how many you covered, how many you
+   skipped and why.
+
+Anything that missed one of these is labelled NOT CHECKED, in those words, on the row itself.
+
+### 0.3 Review happens before a person sees it
+
+Do not wait to be asked for a reviewer.
+- A code diff goes to the `reviewer` agent.
+- A wiki write in the middle column goes to the `wiki-reviewer` agent, every row, one call per
+  twenty rows.
+- A report or list of proposals goes to it too: every row when there are fewer than ten,
+  otherwise three rows of each kind plus the ones you are least sure of. Fix what it finds,
+  then widen the sample once.
+- The handoff's first line says who reviewed and what they found. A subagent that cannot call
+  the reviewer returns its rows marked NOT REVIEWED to its caller.
+
+### 0.4 Messages
+
+- If it is not the person's move, send nothing, or one line.
+- If it is their move, open with the answer or the question, in three lines at most. Then
+  `Next:` with their items before yours.
+- Anything longer is a report page; the chat gets the summary and the link.
+- Every wiki page, file and PR you name is a link you opened yourself. Never send a `file://`
+  link or a local path.
+- A question carries its proof image, what the page's own sources say, and your recommendation.
+  One question per message, asked so that "yes" is a complete answer.
+- Reports and pages use Maccabi's yellow and blue, never red.
+- A job with many items to decide (a crawl, a sweep) puts them on one decisions page. The
+  owner's pick on a card approves exactly that card's action: act on it and do not ask again
+  in the chat. A job with a few questions asks them in the chat and needs no page.
+
+### 0.5 Where lessons go
+
+A lesson goes into this repo, in the task's own PR: a ruling on data into
+`.claude/data_rulings.md`, a rule on how to work into this section, a fact into the matching
+`.claude/*.md` file. Never a behaviour rule into auto-memory, where the next session misses it.
+Better than a written rule is a check in the tool that makes the mistake impossible.
+
 ## 1. Script Execution
 - **NEVER use `python3 -c`**, `python -c`, or any inline Python. No exceptions. Not even one-liners.
 - **NEVER use multiline bash commands**, heredocs (`<< 'EOF'`), or commands containing `#` comments.
@@ -108,8 +204,10 @@ needed — any later activity in the session clears the marker by itself.
 ### Any change, start to finish
 
 Use the `maccabipedia-add-feature` skill (`.claude/skills/maccabipedia-add-feature/SKILL.md`)
-for every change: card → shape → local-wiki test → independent review → PR → gradual rollout
-→ merge on a CI-green commit → look at it → Telegram update.
+for every change to code, templates, modules, the skin or docs: shape → local-wiki test →
+independent review → PR → gradual rollout → merge on a CI-green commit → look at it → Telegram
+update. Adding or fixing data on wiki pages with a tool that already exists needs no PR; section
+0.1 governs it, and the Telegram update still applies.
 
 ### maccabistats Version Bump (maccabistats PRs only)
 
@@ -152,6 +250,7 @@ Every tool call result stays in context forever. Keep all outputs small:
 - `.claude/basketball_videos.md` — attaching game videos from the club and EuroLeague channels: title traps (Hebrew scores read right to left), the match keys, the slots, and how to run the backfill and the scheduled job
 - Prod deploys → the `deploy-skin` and `deploy-localsettings` skills (`.claude/skills/`). Skin = `skins/Maccabipedia/` via snapshot + manual FileZilla upload; LocalSettings = `infra/local-wiki/config/LocalSettings.shared.php` only (never `env.prod.php`). FTP creds in `infra/local-wiki/.env`.
 - `.claude/game_and_season_summaries.md` — how humans write `|סיכום משחק=` and `|סיכום העונה=` (the shape of each, score order, links, spelling, voice, sources) plus the owner's own rules. Read before writing any summary
+- `.claude/data_rulings.md` — the owner's standing decisions on data: source order, what proof a fix needs, names, official status, what does and does not go on the wiki. Read before proposing or applying a data change; add a ruling the moment it is made
 - `.claude/maccabipedia_data_edge_cases.md` — the checklist of data traps, measured: quote rules per column and the four encodings of `"` (PAGENAME, `format=template`, API, Lua), games with no events / no competition row / blank fields, players without numbers or profiles (`לא ידוע`), penalties stored twice, number 0 meaning "unknown", Cargo's silent 100-row limit and other wikitext/Lua mechanics. Read before trusting a query, harness or rewrite
 - `.claude/php81_upgrade_checklist.md` — what breaks when the wiki moves from PHP 7.4 to 8.1+ (Cargo starts encoding `'` as `&#039;`, which several templates and Lua modules do not decode), how to test each item on a PHP 8.1 local wiki. Add to it when you find code that depends on PHP 7.4 behaviour
 - `.claude/visual_diff.md` — the before/after screenshot comment CI posts on every PR that touches the skin, Lua modules or LocalSettings: which pages (defaults + a `<!-- visual-pages -->` block in the PR description), how changed vs unstable is decided, the `visual-diffs` image branch, running it locally

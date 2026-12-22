@@ -1,0 +1,60 @@
+# The owner's rulings on data
+
+Decisions the owner made about what MaccabiPedia records and how. They are not measured facts
+about the wiki (those are in `maccabipedia_data_edge_cases.md`); they are choices, and a session
+cannot derive them. Read this before proposing or applying a data change.
+
+Add a ruling the moment it is made, in the task's own PR, with its date and the case it came
+from. One ruling per bullet. If a new ruling overrides an old one, replace the old one.
+
+## Sources and proof
+
+- **A book against a newspaper has no general winner.** It depends on which book, which paper
+  and when. A collision goes to the owner with both sources named. (2026-12-22)
+- **A game page needs a source of our own that states the score** before it is created.
+  (2026-12-18)
+- **Everything handed to the owner to decide carries press support**: at least one clipping that
+  states the fact, with paper and date; two is better. A historian's word, a database or an
+  inference alone is a lead, not a fix. (2026-12-11)
+- **A big batch of additions from a new source is reviewed by the owner first.** Asked about 165
+  article links at once: "I can't trust addition of such huge bulk, I need to review it."
+  (2026-12-19)
+- **A score is never changed on one newspaper.** Open the links already on the game page, and
+  check the result against the halves and the players' points. (2026-12-19; a batch in 2026-09
+  overwrote seven correct scores this way.)
+- **A game's video settles a disputed score.** Check the page's video before asking anyone.
+  (2026-11-21)
+- **An empty kick-off time with two agreeing sources is filled without asking.** A disagreement,
+  or a page that already has a time, is still the owner's call. (2026-12-21)
+- **A goal minute that differs by exactly one is skipped.** Do not propose it or show it.
+  (2026-12-18)
+
+## Names and status
+
+- **A name you are not sure of stays as the paper printed it** ("פוקס א'"), not mapped to the
+  likeliest player. An unlinked name is an error someone can find later. (2026-11-21)
+- **Nothing before 1928 is official.** Any competition before the football association was
+  founded gets Official=לא, whatever it was called. (2026-12-15)
+- **A title belongs to a season**: "אלופת עונת 2002/03", never "אלופת 2003". A cup final may be
+  named by its year. (2026-12-14)
+- **Kiryat Shmona**: the opponent is "הפועל קרית שמונה" before the 2000 merger and
+  "עירוני קריית שמונה" from 2000. (2026-12-09)
+
+## What goes on the wiki
+
+- **A new game page goes up with its newspaper clips**, in the same job. No "המקור:" line in the
+  summary; the linked clips are the source. (2026-12-10)
+- **MaccabiPedia does not glorify other clubs.** Intros, summaries and posts tell Maccabi's part.
+  Leave out who else won, even when the press supports it. (2026-12-15)
+- **When the paper's report is the opponent's celebration, upload only the match box**
+  (line-ups, ratings, scorers). (2026-12-18)
+- **Every text readers will see goes through the owner before it is uploaded**, shown next to its
+  source. Clips that support an approved fix do not need this. (2026-12-21)
+- **A photo whose owner is unknown goes up with no credit line.** Add one if the owner gets in
+  touch. (2026-12-14)
+- **A second video is compared by length with the ones already on the page** before it is
+  proposed; equal length is a duplicate. (2026-12-10)
+- **A clip of a single goal by the opponent is not proposed.** A clip of a Maccabi goal counts.
+  (2026-12-22)
+- **Outside articles: one per player, season and game, two at most.** A "do not add" reason
+  names what is wrong with that piece. (2026-12-21)
