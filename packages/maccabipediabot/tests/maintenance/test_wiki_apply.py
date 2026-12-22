@@ -1,5 +1,6 @@
 """wiki_apply: what it refuses, the exact text it writes, and that an undo is byte for byte."""
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -187,9 +188,10 @@ def test_undo_restores_the_exact_text_through_the_log(tmp_path):
     done = plan(*ALL_KINDS)
     assert len(done.changes) == 4
     log = tool.Log(tmp_path / "log.jsonl")
-    log.write("start", GAME, changes=[tool.asdict(c) for c in done.changes])
+    log.write("start", GAME, base_revision=1, changes=[tool.asdict(c) for c in done.changes])
     log.write("saved", GAME, revision=5, why="a value with \u2028 and \x85 in it")
-    logged = tool.read_log(log.path)
+    logged, unclear = tool.read_log(log.path)
+    assert unclear == []
     assert tool.plan_undo(GAME, done.new_text, logged[GAME]).new_text == TEXT
     assert tool.plan_undo(GAME, TEXT, logged[GAME]).changes == []  # the save never happened
 
@@ -206,7 +208,9 @@ class FakeWiki:
     """Pages with a history, and the ways a save goes wrong."""
 
     def __init__(self, monkeypatch, pages, wrong=lambda page, text: []):
-        self.history = {title: [("person", text)] for title, text in pages.items()}
+        self.history = {}
+        for title, text in pages.items():
+            self.edit(title, "person", text)
         self.saves, self.trouble = [], None
         monkeypatch.setattr(tool, "page_texts", lambda titles: {x: self.pages[x] for x in titles if x in self.pages})
         monkeypatch.setattr(tool, "read_live", lambda page: (self.pages.get(page), len(self.history.get(page, []))))
@@ -216,13 +220,17 @@ class FakeWiki:
         monkeypatch.setattr(tool, "shows_wrong", lambda page, base: wrong(page, self.pages[page]))
         monkeypatch.setattr(tool.time, "sleep", lambda s: None)
 
+    def edit(self, page, account, text, summary="", later=timedelta(0)):
+        revisions = self.history.setdefault(page, [])
+        revisions.append(tool.Revision(len(revisions) + 1, account, summary, datetime.now(timezone.utc) + later, text))
+
     @property
     def pages(self):
-        return {title: revisions[-1][1] for title, revisions in self.history.items()}
+        return {title: revisions[-1].text for title, revisions in self.history.items()}
 
     def revision_after(self, page, base):
         later = self.history[page][base:]
-        return (base + 1, *later[0]) if later else None
+        return later[0] if later else None
 
     def save(self, page, text, base, summary):
         if self.trouble == "refused":
@@ -230,8 +238,8 @@ class FakeWiki:
         if self.trouble == "dead":
             raise tool.SaveFailed("HTTP 500")
         if self.trouble == "raced":
-            self.history[page].append(("bot", self.pages[page] + "\nanother session's edit"))
-        self.history[page].append(("bot", text))
+            self.edit(page, "MaccabiBot", self.pages[page] + "\nanother session's edit")
+        self.edit(page, "MaccabiBot", text, summary)
         self.saves.append((page, summary))
         if self.trouble == "lost answer":
             raise tool.SaveFailed("timed out")
@@ -311,14 +319,19 @@ def test_a_save_that_went_through_without_an_answer_counts(monkeypatch, rows_fil
 
 
 @pytest.mark.parametrize("trouble, code", [("dead", 1), ("refused", 2)])
-def test_undo_never_touches_an_edit_this_run_did_not_save(monkeypatch, rows_file, trouble, code):
+@pytest.mark.parametrize("account, summary, later", [
+    ("editor", "כמות קהל", timedelta(0)),
+    ("MaccabiBot", "עריכה אחרת", timedelta(0)),
+    ("MaccabiBot", "כמות קהל", timedelta(minutes=10)),  # a second run of the same file
+])
+def test_undo_never_touches_an_edit_this_run_did_not_save(monkeypatch, rows_file, trouble, code, account, summary, later):
     wiki = FakeWiki(monkeypatch, {GAME: TEXT})
     wiki.trouble = trouble
     path = rows_file(row())
     assert tool.main([str(path), *APPLY]) == code
     wiki.trouble = None
-    by_hand = TEXT.replace("13,000", "12,000").replace("30-01-2005", "31-01-2005")
-    wiki.history[GAME].append(("editor", by_hand))
+    by_hand = TEXT.replace("13,000", "12,000")  # the very same text this run wanted to save
+    wiki.edit(GAME, account, by_hand, summary, later)
     assert tool.main(["--revert", only_log(path), "--apply"]) == 0
     assert wiki.pages[GAME] == by_hand and wiki.saves == []
 
@@ -326,8 +339,11 @@ def test_undo_never_touches_an_edit_this_run_did_not_save(monkeypatch, rows_file
 def test_an_edit_that_landed_in_between_stops_the_run(monkeypatch, rows_file, capsys):
     wiki = FakeWiki(monkeypatch, {GAME: TEXT, OTHER: TEXT})
     wiki.trouble = "raced"
-    assert tool.main([str(rows_file(row(), row(page=OTHER))), *APPLY]) == 1
-    assert len(wiki.saves) == 1 and "another edit landed" in capsys.readouterr().out
+    path = rows_file(row(), row(page=OTHER))
+    assert tool.main([str(path), *APPLY]) == 1
+    assert len(wiki.saves) == 1 and "saved over another edit" in capsys.readouterr().out
+    assert tool.main(["--revert", only_log(path), "--apply"]) == 2
+    assert len(wiki.saves) == 1 and f"LOOK BY HAND {GAME}" in capsys.readouterr().out
 
 
 def test_a_text_the_wiki_would_change_is_refused_in_the_dry_run(monkeypatch, rows_file):
@@ -347,7 +363,7 @@ def test_a_wiki_that_goes_down_mid_run_ends_with_the_undo_command(monkeypatch, r
     monkeypatch.setattr(tool, "shows_wrong", shows_wrong)
     assert tool.main([str(rows_file(row())), *APPLY]) == 1
     out = capsys.readouterr().out
-    assert "NOT CHECKED" in out and "undo: --revert" in out
+    assert "NOT CHECKED" in out and "maintenance.verify_page" in out and "undo: --revert" in out
 
 
 def test_apply_needs_a_summary(rows_file):

@@ -36,12 +36,13 @@ import difflib
 import hashlib
 import json
 import re
+import shlex
 import sys
 import time
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -54,12 +55,14 @@ from mwparserfromhell.nodes.extras import Parameter
 from maccabipediabot.common.wiki_login import get_site
 from maccabipediabot.maintenance.media_links import wiki_api
 from maccabipediabot.maintenance.media_links.wiki_api import api_get, page_texts
-from maccabipediabot.maintenance.verify_page import ImageChecker, check_page, error_category_names, load_infos
+from maccabipediabot.maintenance.verify_page import BOT_ACCOUNT, ImageChecker, check_page, error_category_names, load_infos
 from maccabipediabot.maintenance.videos.sport_templates import SPORT_TEMPLATES, sport_for_page
 
 # The host answers 508 when saves come back to back.
 SAVE_PAUSE_SECONDS = 3
 _READ_BACK_TRIES = 4
+# A save with no answer landed within this time of being sent, or it is somebody else's edit.
+_LANDS_WITHIN = timedelta(minutes=2)
 
 ARTICLE_LINK, EMPTY_FIELD, CHANGE_FIELD = "article-link", "empty-field", "change-field"
 KINDS = (ARTICLE_LINK, EMPTY_FIELD, CHANGE_FIELD)
@@ -255,7 +258,8 @@ def plan_row(text: str, row: Row) -> Change | None:
     if row.old:
         raise Refused(f"{field}: not on the page, the row expects {row.old!r}")
     if field not in template_fields(name):
-        raise Refused(f"{field}: not on the page, and {name} does not read a field of that name")
+        raise Refused(f"{field}: not on the page, and {name} does not read a field of that name "
+                      f"in its own text (a template that reads it through Lua needs its own script)")
     if index is None:
         index = len(template.params)
     return Change(name, field, index, None, row.new + _line_end(template, index))
@@ -430,14 +434,26 @@ def save_page(page: str, new_text: str, base_revision: int, summary: str) -> Non
         pw.config.max_retries = retries
 
 
-def revision_after(page: str, base_revision: int) -> tuple[int, str, str] | None:
-    """(revision, account, wikitext) of the first edit after ``base_revision``, if there is one."""
-    found = api_get({"action": "query", "titles": page, "prop": "revisions", "rvprop": "ids|user|content",
-                     "rvslots": "main", "rvstartid": str(base_revision), "rvdir": "newer",
+@dataclass(frozen=True)
+class Revision:
+    id: int
+    account: str
+    summary: str
+    time: datetime
+    text: str
+
+
+def revision_after(page: str, base_revision: int) -> Revision | None:
+    """The first edit after ``base_revision``, if there is one."""
+    found = api_get({"action": "query", "titles": page, "prop": "revisions",
+                     "rvprop": "ids|user|comment|timestamp|content", "rvslots": "main",
+                     "rvstartid": str(base_revision), "rvdir": "newer",
                      "rvlimit": "2"})["query"]["pages"][0].get("revisions", [])
-    for revision in found:
-        if revision["parentid"] == base_revision:
-            return revision["revid"], revision.get("user", ""), revision["slots"]["main"]["content"]
+    for r in found:
+        if r["parentid"] == base_revision:
+            return Revision(r["revid"], r.get("user", ""), r.get("comment", ""),
+                            datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00")),
+                            r["slots"]["main"]["content"])
     return None
 
 
@@ -452,22 +468,23 @@ def shows_wrong(page: str, base_revision: int | None) -> list[str]:
 
 class Log:
     """JSON lines. ``start`` is written before the save, so an edit whose answer never came back
-    is not lost; then ``saved`` or ``not saved``, and ``checked``."""
+    is not lost; then ``saved``, ``not saved`` or ``saved over another edit``, and ``checked``."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
 
     def write(self, event: str, page: str, **data: object) -> None:
-        entry = {"event": event, "page": page, "time": datetime.now().isoformat(timespec="seconds"), **data}
+        entry = {"event": event, "page": page, "time": datetime.now(timezone.utc).isoformat(timespec="seconds"), **data}
         with self.path.open("a", encoding="utf-8") as log:
             log.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
-def read_log(path: Path) -> dict[str, list[Change]]:
-    """{page: every change the run saved on it}, the last page first. A page with no recorded
-    outcome counts only if the page's history shows exactly this edit."""
+def read_log(path: Path) -> tuple[dict[str, list[Change]], list[str]]:
+    """({page: every change the run saved on it}, pages a person must look at), the last page
+    first. A page with no recorded outcome counts as saved only if its history shows this edit."""
     started: dict[str, dict] = {}
     saved: dict[str, list[Change]] = {}
+    unclear: list[str] = []
     for line in path.read_text(encoding="utf-8").split("\n"):  # splitlines() would cut inside a value
         if not line:
             continue
@@ -475,17 +492,30 @@ def read_log(path: Path) -> dict[str, list[Change]]:
         page = entry["page"]
         if entry["event"] == "start":
             started[page] = entry
-        elif entry["event"] in ("saved", "not saved") and page in started:
+        elif entry["event"] in ("saved", "not saved", "saved over another edit") and page in started:
             start = started.pop(page)
             if entry["event"] == "saved":
                 saved[page] = _logged_changes(start)
+            elif entry["event"] == "saved over another edit":
+                unclear.append(page)
     for page, start in started.items():
-        after = revision_after(page, start["base_revision"])
-        if after and _digest(after[2]) == start["new_text_sha1"]:
+        try:
+            after = revision_after(page, start["base_revision"])
+        except RuntimeError:  # the revision is gone, or the wiki does not answer
+            unclear.append(page)
+            continue
+        if after and _is_this_edit(after, start):
             saved[page] = _logged_changes(start)
         else:
             print(f"not saved by this run, left alone: {page}")
-    return dict(reversed(saved.items()))
+    return dict(reversed(saved.items())), unclear
+
+
+def _is_this_edit(revision: Revision, start: dict) -> bool:
+    """The same text can be somebody else's edit, so the account, summary and time must fit too."""
+    waited = revision.time - datetime.fromisoformat(start["time"])
+    return (_digest(revision.text) == start["new_text_sha1"] and revision.account == BOT_ACCOUNT
+            and revision.summary == start["summary"] and timedelta(seconds=-5) <= waited <= _LANDS_WITHIN)
 
 
 def _logged_changes(start: dict) -> list[Change]:
@@ -540,21 +570,28 @@ def apply_plan(plan: Plan, planner, summary: str, log: Log) -> bool:
     except SaveFailed as error:
         # A save that timed out has often gone through, so the page decides, not the answer.
         if not _reads_back(plan.page, fresh.new_text):
-            raise NotRight(f"{plan.page}: the save failed ({error}) and the page is not changed") from error
+            raise NotRight(f"{plan.page}: the save failed ({error}) and the page does not show it; "
+                           f"look at the page's history") from error
     else:
         if not _reads_back(plan.page, fresh.new_text):
             log.write("saved", plan.page)
             raise NotRight(f"{plan.page}: saved, but the page does not read back as written")
     after = revision_after(plan.page, base)
-    if after is None or _digest(after[2]) != _digest(fresh.new_text):
-        raise NotRight(f"{plan.page}: another edit landed between reading and saving; look at the page's history")
-    log.write("saved", plan.page, revision=after[0])
+    if after is None or _digest(after.text) != _digest(fresh.new_text):
+        log.write("saved over another edit", plan.page, base_revision=base, other_revision=after and after.id)
+        raise NotRight(f"{plan.page}: saved over another edit that landed meanwhile; compare the last two "
+                       f"revisions in the page's history and put that edit back by hand")
+    log.write("saved", plan.page, revision=after.id)
     _check_after(plan.page, base, wrong_before, log)
     return True
 
 
 def _check_after(page: str, base: int, wrong_before: set[str], log: Log) -> None:
-    wrong = shows_wrong(page, base)
+    try:
+        wrong = shows_wrong(page, base)
+    except (requests.RequestException, RuntimeError) as error:
+        raise NotRight(f"{page}: saved, NOT CHECKED: the wiki did not answer ({error}). Check it with\n"
+                       f"  uv run python -m maccabipediabot.maintenance.verify_page {shlex.quote(page)}") from error
     added = [w for w in wrong if w not in wrong_before]
     log.write("checked", page, right=not added, wrong=wrong)
     print(f"{'FAIL' if added else 'ok  '} {page}" + "".join(f"\n    {w}" for w in added)
@@ -626,10 +663,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit is not None and args.limit < 1:
         parser.error("--limit starts at 1")
     if args.revert:
-        logged = read_log(args.revert)
-        return run(list(logged), lambda page, text: plan_undo(page, text, logged[page]), apply=args.apply,
+        logged, unclear = read_log(args.revert)
+        for page in unclear:
+            print(f"LOOK BY HAND {page}\n    this run may have saved over another edit; its history shows both")
+        code = run(list(logged), lambda page, text: plan_undo(page, text, logged[page]), apply=args.apply,
                    limit=args.limit, summary=args.summary or "ביטול עריכה קודמת", log=new_log(args.revert, "reverted"),
                    ask_server=False)  # it puts back text the wiki already held
+        return code or (2 if unclear else 0)
     if args.apply and not args.summary:
         parser.error("--apply needs --summary")
     rows, refused = load_rows(args.rows)
@@ -643,5 +683,6 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except requests.RequestException as error:
-        sys.exit(f"the wiki did not answer: {error}")
+    except (requests.RequestException, RuntimeError) as error:
+        print(f"the wiki did not answer: {error}", file=sys.stderr)
+        sys.exit(2)
