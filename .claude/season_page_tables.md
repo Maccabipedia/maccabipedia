@@ -29,8 +29,9 @@ it takes:
 Example: 1947/48 had two football leagues, ליגה א (stopped 3.1.1948) and ליגת החירום. The
 regular slot belongs to ליגה א, so ליגת החירום must not take it.
 
-**A league that was stopped has no champion, but the football renderer colours row 1 as one.**
-`תבנית:טבלת ליגת כדורגל` adds the `champion` class to position 1 with no way to turn it off.
+**A league that was stopped has no champion.** `תבנית:טבלת ליגת כדורגל` colours row 1 as the
+champion; pass `|ללא אלופה=כן` to leave it plain (added 2026-12-22, every existing table
+rendered the same before and after). Football only: the basketball and volleyball renderers do not have it.
 
 ## What exists per sport (September 2026)
 
