@@ -9,6 +9,8 @@ Every source sits in both. Add or remove a source in one, and do the same in the
   `uv run python .claude/scripts/research_sources_sync.py`
   It compares the two lists by source and prints whatever is on one side only.
 
+**Crawling a whole site?** Use the `add-source` skill: the shared scripts do everything after the parsing.
+
 ## Tips for searching a source for MaccabiPedia
 
 Prefer slow and complete over fast. A search that finds everything beats a quick one
@@ -41,7 +43,7 @@ that misses items.
 
 **Old Maccabi websites (Wayback Machine):**
 
-Pace for every Wayback source in this file, whatever its section: all sessions on one machine share one IP and Wayback refuses connections when they go too fast together, so send every request through one shared gate that slows down after a refusal, and never crawl beside another session without it. A 503 is usually a broken capture, not a refusal: retry it once later.
+Pace for every Wayback source in this file, whatever its section: all sessions on one machine share one IP and Wayback refuses connections when they go too fast together, so send every request through the shared gate (`maccabipediabot.maintenance.sources.wayback_gate`), which slows down after a refusal, and never crawl beside another session without it. A 503 is usually a broken capture, not a refusal: retry it once later.
 
 - maccabita.co.il, "תחיית המתים" (later "השחקן ה-13"), 2001–2004: https://web.archive.org/web/20021201114805/http://www.maccabita.co.il/default.asp — a football fan site, not the club's. Holds news and game reports (`news-open.asp?IDNews=`, or `print.asp`/`print_n.asp` for the same id), columns (`read_tur.asp?IDNews=`), fan-culture pages (`sitectr.asp?category=`: `listogames2000_2001`/`2001_2002` game lists, `sikom_*` season summaries, `history/*`, `songs`, `protokol/*` chat transcripts with players, `players/*`), player galleries (`gallery2/`, `gallery3/`) and one photo gallery per 2003/04 round (`gallery4/mahzorN.asp`, with score, round and photographers; round 13's header has a wrong score). Archived article ids run 170–2118, covering March 2002 to June 2004 with holes (ids 834–1045, summer 2002; most of 1259–1538, Dec 2002–Apr 2003); some ids survive only as an empty print page. Print pages date as M/D/YYYY or D/M/YYYY; ids grow with time, so neighbours settle it. Many game reports are reprints credited to Sportline or Maariv in a `[...]` line at the end. Forums (`forum/`, `mforum/`) are mostly noise. All rights reserved: link to it, never copy its photos without the owner's OK. A fan site is a lead below the press. The domain was reused by unrelated sites from 2007, so ignore captures from 2007 on. List captures with the CDX API (`url=maccabita.co.il/*`) and fetch raw pages as `web.archive.org/web/<ts>id_/<url>`; pages are UTF-8 or windows-1255. Wayback counts every crawl from one machine together: keep their combined rate under one request every 8 s, or it refuses connections
 - maccabifans.co.il — **הלב הצהוב**, the official fan club of Maccabi Tel Aviv **basketball**, 2003–2013 (Wayback only; from about 2020 the domain is an unrelated WordPress site, so ignore captures after 2013). Home: https://web.archive.org/web/20070508213837/http://www.maccabifans.co.il/. A fan-club site, so a lead below the press (press > sheet > book; fan site sits with the book). What it holds, by URL:
