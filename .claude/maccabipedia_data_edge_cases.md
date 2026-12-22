@@ -218,12 +218,12 @@ constrain `Team` - a career total hides the leak, a per-side count shows it.
 - `action=cargoquery` accepts `COUNT(DISTINCT CONCAT(a, "@@", b))` as a field:
   the row count of a grouped query, to check a paged export against.
 
+## basket.co.il quotes player nicknames inconsistently across competition types
+
+League game pages render a nicknamed player's box-score name with a doubled apostrophe (`''`), but cup pages (e.g. Israeli Super Cup) use a straight `"`. `_PLAYER_NAME_NORMALIZE` in `basketball/translations.py` needs both quote-style variants per nicknamed player, or a future new page type will upload the raw, unnormalized name again.
+
 ## Adding to this file
 
 Add an edge case when it has cost a wrong number, with the count, the date
 and what it breaks. Measure it on production (read-only, paced through
 `infra/season_pages/season_api.py`) rather than recalling it.
-
-## basket.co.il quotes player nicknames inconsistently across competition types
-
-League game pages render a nicknamed player's box-score name with a doubled apostrophe (`''`), but cup pages (e.g. Israeli Super Cup) use a straight `"`. `_PLAYER_NAME_NORMALIZE` in `basketball/translations.py` needs both quote-style variants per nicknamed player, or a future new page type will upload the raw, unnormalized name again.

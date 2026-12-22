@@ -67,6 +67,9 @@ Note: the league folder is `ליגה לאומית` in every season, also after 1
 - Score digits away-first, the same reversal as the YouTube titles: a 3-0 home win is `0-3`. The archive's `עונת 2003-04 ליגת העל מחזור 20 מכבי תל אביב 0-3 הפועל תל אביב משחק מלא.mp4` is that game.
 - A `"` in a name is written `''` (Windows file names cannot hold `"`).
 
+Two football folders hold videos that belong to no single game: `כדורגל/שחקנים/` (player
+compilations) and `כדורגל/עונות/מיוחדים/` (special moments and general compilations).
+
 ### Basketball (כדורסל) and Volleyball (כדורעף)
 New backups (what `upload_game_video` writes) mirror the football tree, with the wiki's competition and stage names as folders and the same file name:
 ```

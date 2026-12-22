@@ -103,8 +103,10 @@ Better than a written rule is a check in the tool that makes the mistake impossi
 
 Auto-memory is for what the repo cannot hold: facts about the owner's machine and accounts, and
 the state of a job that is still open (what was done, what is left, where its files are). A
-memory note says what is open, never who must approve it: section 0.1 decides that on the day
-the work is picked up. If a memory note and this file disagree, this file wins; fix the note.
+memory note says what is open, not who must approve it: section 0.1 decides that on the day
+the work is picked up. The one exception is the owner's own instruction about that job, which
+the note quotes verbatim, in quotation marks, with the date. A note that carries a gate with no
+such quote loses to this file; fix the note.
 
 ## 1. Script Execution
 Inline and multiline commands raise a permission prompt every time, and a prompt stops a session
@@ -226,7 +228,7 @@ Tool results fill the context window, so keep outputs small:
 - **Write vs Edit**: never use Write to modify an existing file — Edit sends only the diff. Only use Write for new files.
 - **Bash outputs**: if a script produces more than ~50 lines, redirect verbose output to a temp file and print only the final result.
 - **Trello reads vs writes**: writes use the MCP (`add_card`, `add_comment`, `move_card`, …); reads use the `.claude/scripts/trello_*.py` helpers, never the MCP read tools. MCP output can't be redirected to a file, so `get_cards_by_list_id`/`get_card` dump full card JSON (~40K chars) straight into context. The scripts save full JSON to `.claude/tmp/` and print a trimmed view. See `.claude/trello.md`.
-- **Knowledge files** (`.claude/*.md`): for a long one, Grep for the relevant section and Read only those lines. A file this guide says to read before a task (`data_rulings.md`, a skill's `rules.md`) is read whole.
+- **Knowledge files** (`.claude/*.md`): for a long one, Grep for the relevant section and Read only those lines. The one exception is `data_rulings.md`: it is short, and it is read whole before a data change.
 
 ## 7. Reference Files
 - `.claude/maccabipedia_structure_knowledge.md` — Game pages, player pages, templates, Cargo API, (§7b) **renaming a game page: use `move_game_page.py`, never a bare `page.move()`, or its media drop off the gallery**, and (§16) what looks unused but is not: read before any cleanup
@@ -243,7 +245,7 @@ Tool results fill the context window, so keep outputs small:
 - Prod deploys → the `deploy-skin` and `deploy-localsettings` skills (`.claude/skills/`). Skin = `skins/Maccabipedia/` via snapshot + manual FileZilla upload; LocalSettings = `infra/local-wiki/config/LocalSettings.shared.php` only (never `env.prod.php`). FTP creds in `infra/local-wiki/.env`.
 - `.claude/game_and_season_summaries.md` — how humans write `|סיכום משחק=` and `|סיכום העונה=` (the shape of each, score order, links, spelling, voice, sources) plus the owner's own rules. Read before writing any summary
 - `.claude/data_rulings.md` — the owner's standing decisions on data: source order, what proof a fix needs, names, official status, what does and does not go on the wiki. Read before proposing or applying a data change; add a ruling the moment it is made
-- `.claude/maccabipedia_data_edge_cases.md` — the checklist of data traps, measured: quote rules per column and the four encodings of `"` (PAGENAME, `format=template`, API, Lua), games with no events / no competition row / blank fields, players without numbers or profiles (`לא ידוע`), penalties stored twice, number 0 meaning "unknown", Cargo's silent 100-row limit and other wikitext/Lua mechanics. Read before trusting a query, harness or rewrite
+- `.claude/maccabipedia_data_edge_cases.md` — the checklist of data traps, measured: the two ways basket.co.il quotes a player's nickname (read before adding a name to `_PLAYER_NAME_NORMALIZE`), quote rules per column and the four encodings of `"` (PAGENAME, `format=template`, API, Lua), games with no events / no competition row / blank fields, players without numbers or profiles (`לא ידוע`), penalties stored twice, number 0 meaning "unknown", Cargo's silent 100-row limit and other wikitext/Lua mechanics. Read before trusting a query, harness or rewrite
 - `.claude/php81_upgrade_checklist.md` — what breaks when the wiki moves from PHP 7.4 to 8.1+ (Cargo starts encoding `'` as `&#039;`, which several templates and Lua modules do not decode), how to test each item on a PHP 8.1 local wiki. Add to it when you find code that depends on PHP 7.4 behaviour
 - `.claude/visual_diff.md` — the before/after screenshot comment CI posts on every PR that touches the skin, Lua modules or LocalSettings: which pages (defaults + a `<!-- visual-pages -->` block in the PR description), how changed vs unstable is decided, the `visual-diffs` image branch, running it locally
 - `.claude/season_page_tables.md` — the tables on season pages in every sport (league, Euroleague, the football international group table): the one-template-per-season pattern, which slot a table takes (read before adding any league table, on a competition page too), the renderers and their row format, `מיקום ראשון` for a partial table, and the press-table scans that game pages already carry in `|טבלת ליגה=` (a primary source that beats Wikipedia/RSSSF/wildstat)
