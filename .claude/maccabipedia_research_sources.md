@@ -79,6 +79,14 @@ Pace for every Wayback source in this file, whatever its section: all sessions o
 - NLI — Jrayed (enhanced search, Arabic+Hebrew): https://jrayed.org/en/newspapers/home
 - NLI — Ephemera/posters: http://primo.nli.org.il/primo-explore/search?query=any,contains,%D7%9E%D7%9B%D7%91%D7%99%20%D7%AA%22%D7%90&tab=default_tab&search_scope=Ephemera1&vid=NNL_Ephemera&sortby=rank&lang=iw_IL
 - NLI — Hadashot newspaper (color): https://www.nli.org.il/he/newspapers/
+- NLI photos, posters and documents (Dan Hadani press photos from the late 1960s to the 1990s, Boaz Lanir, match posters): the site and the Rosetta delivery server (`rosetta.nli.org.il/delivery/DeliveryManagerServlet?dps_pid=IE…`) refuse scripts with a Cloudflare 403, and we don't work around it. Two other public services answer scripts, so go through them:
+  - **Find items in the catalogue**: `https://nli.alma.exlibrisgroup.com/view/sru/972NNL_INST?version=1.2&operation=searchRetrieve&recordSchema=marcxml&maximumRecords=50&query=…` (50 records a page at most; the total is in `<numberOfRecords>`, and `&startRecord=51` gets the next page). `alma.all_for_ui=IE175322222` finds the record behind a Rosetta link. Never guess IE or FL numbers.
+  - **Read the record**: `907 $c` = IE (the item), `$d` = FL (one picture file), `$k` = `AR_EVERYONE` (open) or `AR_IP_RANGE` (only inside the library), and treat any other value as not open. No `907` means the record gives no picture number. `245 $a` = title; `773 $t` = the film or album it belongs to; `093 $d` = the archive; `520` = caption (often missing); `903 $c` = copyright status; `939 $a` = licence.
+  - **Get the picture**: `https://iiif.nli.org.il/IIIFv21/<FL>/full/full/0/default.jpg` for full size, `/full/600,/0/default.jpg` for a thumbnail, `/info.json` for the dimensions. A few files answer 500.
+  - **Search traps**: an archive's full name can return nothing or only a few of its items, so combine single words: `alma.all_for_ui="הדני" and alma.all_for_ui="כדורסל"`. Titles are vague ("Maccabi – Hapoel, 1987") and "Maccabi" may be Jaffa or Haifa, so open the pictures before matching a game. A film often mixes events.
+  - **Dates**: poster records often swap day and month and sometimes have the wrong year. Read the date printed on the poster.
+  - **Rights differ per record** (`903`, `939`): Hadani photos over 50 years old are public domain and newer ones carry a "free use license"; Lanir's are non-commercial only. Most posters are "Copyright status not determined" with "no license subject to copyright"; some records are "privacy restricted access".
+  - **Link for people**: `https://nli.primo.exlibrisgroup.com/nde/fulldisplay?vid=972NNL_INST:NLI&lang=he&docid=alma<record id>`.
 - Israeli Museums Portal: https://museums.gov.il/he/items/Pages/default.aspx
 - Harvard Digital Collections: https://digitalcollections.library.harvard.edu/catalog
 - Israeli Film Archive: https://jfc.org.il/
