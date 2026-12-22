@@ -77,6 +77,9 @@ Do not wait to be asked for a reviewer.
 - A question carries its proof image, what the page's own sources say, and your recommendation.
   One question per message, asked so that "yes" is a complete answer.
 - Reports and pages use Maccabi's yellow and blue, never red.
+- A job with many items to decide (a crawl, a sweep) puts them on one decisions page. The
+  owner's pick on a card approves exactly that card's action: act on it and do not ask again
+  in the chat. A job with a few questions asks them in the chat and needs no page.
 
 ### 0.5 Where lessons go
 
