@@ -44,13 +44,13 @@ def test_hebrew_urls(path, href):
 
 
 def test_everything_but_the_link_is_escaped():
-    assert first_line(f'<b>x</b> & [ת"א <i>]({SITE}/a) <a href="{SITE}">y</a>') == (
+    assert first_line(f'<b>x</b> & [ת"א <i>]({SITE}/a) <a href="x">y</a>') == (
         f'{RLM}&lt;b&gt;x&lt;/b&gt; &amp; <a href="{SITE}/a">ת&quot;א &lt;i&gt;</a>{ZWSP}'
-        f" &lt;a href=&quot;{SITE}&quot;&gt;y&lt;/a&gt;")
+        f" &lt;a href=&quot;x&quot;&gt;y&lt;/a&gt;")
 
 
-def test_plain_brackets_and_bare_urls_stay_text():
-    assert first_line(f"[הערה] (סוגריים) {SITE}/a") == f"{RLM}[הערה] (סוגריים) {SITE}/a"
+def test_plain_brackets_stay_text():
+    assert first_line("[הערה] (סוגריים)") == f"{RLM}[הערה] (סוגריים)"
 
 
 @pytest.mark.parametrize("text", [
@@ -63,6 +63,15 @@ def test_plain_brackets_and_bare_urls_stay_text():
     f"[עמוד]({SITE}/a",
     f"[עמוד] ({SITE}/a)",
     f"[עמוד\nראשי]({SITE}/a)",
+    f"ראו {SITE}/a",
+    f"[{SITE}/a עמוד]",
+    f"(עמוד)[{SITE}/a]",
+    "[עמוד] (www.maccabipedia.co.il/a)",
+    f"[עמוד]{RLM}({SITE}/a)",
+    f"[עמוד]({SITE}/a{RLM})",
+    f"[{RLM}]({SITE}/a)",
+    f"([א]({SITE}/a,ו[ב]({SITE}/b))",
+    f"[עמוד]({SITE}/a_(b_(c)))",
 ])
 def test_broken_link_is_refused(text):
     with pytest.raises(notify_updates.LinkError):

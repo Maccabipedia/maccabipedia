@@ -4,8 +4,8 @@ The `maccabipedia-add-feature` skill runs `--check` before any work and sends th
 its last step. The text is 2-3 lines of Hebrew. A link goes on words already in the
 sentence, written `[words](https://...)`; Hebrew URLs may be pasted as they are. Everything
 else is HTML-escaped, each line is prefixed with a right-to-left mark so it reads the same
-on every Telegram client, and the note ends with who made the change. A broken link stops
-the script before anything is sent.
+on every Telegram client, and the note ends with who made the change. A broken link or a
+raw URL stops the script before anything is sent.
 
 Setup, once per clone: copy `.env.example` to `.env` at the repo root (gitignored; the
 worktree hook copies it into every worktree) and fill in:
@@ -34,9 +34,15 @@ from maccabipediabot.maintenance.tickets.telegram_api import TelegramApi
 REPO = pathlib.Path(__file__).resolve().parents[2]
 RIGHT_TO_LEFT_MARK = "‏"
 ZERO_WIDTH_SPACE = "\u200b"  # after a link, or Telegram adds a dot when it ends the line
-# [words](url); the url may hold balanced parentheses, as wiki titles often do.
-LINK = re.compile(r"\[([^\[\]]*[^\[\]\s][^\[\]]*)\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)")
-BROKEN_LINK = re.compile(r"\]\(|\]\s+\(https?:")
+# Direction marks that come along when text is copied; inside a URL they change the address.
+INVISIBLE = r"\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff"
+URL_CHARACTER = rf"[^\s()\[\]{INVISIBLE}]"
+# [words](url); the url may hold (one level of) parentheses, as wiki titles often do.
+LINK = re.compile(
+    rf"\[([^\[\]]*[^\[\]\s{INVISIBLE}][^\[\]]*)\]"
+    rf"\((https?://(?:{URL_CHARACTER}|\({URL_CHARACTER}*\))+)\)", re.IGNORECASE)
+# What a mistyped link leaves behind once the good links are taken out.
+BROKEN_LINK = re.compile(r"\]\(|https?://|www\.", re.IGNORECASE)
 URL_CHARACTERS_TO_KEEP = "%:/?#[]@!$&'()*+,;=~"
 REQUIRED = ("TELEGRAM_UPDATES_BOT_TOKEN", "TELEGRAM_UPDATES_CHAT_ID", "MACCABIPEDIA_AUTHOR")
 
@@ -52,7 +58,8 @@ class LinkError(Exception):
 def format_line(line: str) -> str:
     """The line as Telegram HTML: `[words](url)` becomes an anchor, the rest is escaped."""
     if BROKEN_LINK.search(LINK.sub(" ", line)):
-        raise LinkError(f"broken link, write [words](https://...) with no spaces in the URL: {line}")
+        raise LinkError("broken link or raw URL. Write [words](https://...), with no spaces, brackets or "
+                        f"invisible marks in the URL and nested parentheses as %28 %29: {line}")
     parts = []
     end = 0
     for link in LINK.finditer(line):
