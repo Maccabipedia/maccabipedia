@@ -9,11 +9,12 @@ For each page it reads the HTML the wiki serves and fails the page on:
 * an image that does not load, at every width the page asks for
 * an error category (wrong template input or a missing file, ``.claude/tracking_categories.md``)
   or a red link that the edit added. On a new page, any of them
-* a new game page with no newspaper clip and no video, unless the game was played in the last
-  month: the bot adds those on the day, before there is any press
+* with ``--require-media``, a game page with no newspaper clip and no video. The upload tool asks
+  for it, because its clip should show there. Otherwise that is only a note
 
 Error text and broken images fail a page even when an older edit or a template caused them. Red
 links and error categories from before the edit, and the tracking categories, are only notes.
+The "next page" link past the last part of a match programme is left out.
 With titles, "the edit" is the page's last revision; with ``--hours``, all of the account's edits
 in that time. One line per page, then a summary line. Exit code: 0 all fine, 1 a page failed or
 could not be checked, 2 the run could not start.
@@ -59,8 +60,9 @@ _NAMESPACES_SHOWING_SYNTAX = {4, 10, 12, 828}
 _FILE_NAMESPACE = 6
 
 _GAME_PREFIXES = ("משחק:", "כדורסל:", "כדורעף:")
-_GAME_TITLE = re.compile(r"^(?:משחק|כדורסל|כדורעף):\s?(\d\d-\d\d-\d{4}) ")
-_PRESS_ARRIVES_WITHIN = timedelta(days=30)
+_GAME_TITLE = re.compile(r"^(?:משחק|כדורסל|כדורעף):\s?\d\d-\d\d-\d{4} ")
+# The parts of one scan link to the part before and after, also when there is none.
+_PART_NUMBER = re.compile(r"(?<=חלק)\s?-?\d+(?=\.\w+$)")
 _MEDIA_CATEGORY = re.compile(r"(?<!\S)עם (?:עיתו|תקציר|המשחק המלא|וידאו)")
 
 THUMB_HINT = ("a missing thumbnail is written by asking the API for that width: "
@@ -282,7 +284,7 @@ def check_page(info: PageInfo, images: ImageChecker, error_categories: set[str],
 
     categories = _category_names(parsed)
     wrong = [n for n in categories if n in error_categories or _ERROR_CATEGORY_WORDS.search(n)]
-    _add_what_the_edit_added(result, info.base_revision, list(dict.fromkeys(html.red_links)), wrong)
+    _add_what_the_edit_added(result, info.base_revision, _red_links(info.title, html), wrong)
     # Hidden categories are the tracking ones; the extensions add a few of their own.
     tracking = [n for n, hidden in categories.items() if hidden and n not in wrong
                 and not n.startswith(("Pages ", "דפים המשתמשים"))]
@@ -299,17 +301,16 @@ def check_page(info: PageInfo, images: ImageChecker, error_categories: set[str],
     if _GAME_TITLE.match(info.title):
         if not any(_MEDIA_CATEGORY.search(n) for n in categories):
             message = "no newspaper clip and no video"
-            expected = require_media or (info.base_revision == 0 and not _played_lately(info.title))
-            (result.failures if expected else result.notes).append(message)
+            (result.failures if require_media else result.notes).append(message)
     return result
 
 
-def _played_lately(game_title: str) -> bool:
-    try:
-        played = datetime.strptime(_GAME_TITLE.match(game_title)[1], "%d-%m-%Y")
-    except ValueError:  # a title with an unknown day, such as 00-00-1930
-        return False
-    return datetime.now() - played < _PRESS_ARRIVES_WITHIN
+def _red_links(title: str, html: _PageHtml) -> list[str]:
+    """Without links from one part of a scan to a part that does not exist."""
+    links = list(dict.fromkeys(html.red_links))
+    if not _PART_NUMBER.search(title):
+        return links
+    return [link for link in links if _PART_NUMBER.sub("", link) != _PART_NUMBER.sub("", title)]
 
 
 def _original_url(file_title: str) -> str:
