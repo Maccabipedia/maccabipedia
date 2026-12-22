@@ -359,6 +359,7 @@ The result may be empty (`גביע המדינה^`) while the competition is stil
   different place each season, depending on the round Maccabi went out in. The game tables
   hold only Maccabi's games, so the date of a competition's real final isn't available for any
   competition Maccabi was knocked out of.
+- **The tables on a season page follow the same order**: `.claude/season_page_tables.md`.
 - **A competition that starts later goes in at its rank, not at the end.** That's how pages
   fall out of order: the cups played early in the season are entered first, and the league is
   then appended after them.

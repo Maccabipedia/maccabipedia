@@ -29,6 +29,12 @@ it takes:
 Example: 1947/48 had two football leagues, ליגה א (stopped 3.1.1948) and ליגת החירום. The
 regular slot belongs to ליגה א, so ליגת החירום must not take it.
 
+**The order of the tables on a season page is the order of the titles** (the owner, 2026-12-22):
+the importance order in `.claude/maccabipedia_structure_knowledge.md` §8b (league, State Cup,
+league cup, Super Cup, other domestic cups, Europe by tier, other international), in every sport.
+A second league in the same season comes right after the regular league. Two stages of one
+competition go in the order they were played.
+
 **A league that was stopped has no champion.** `תבנית:טבלת ליגת כדורגל` colours row 1 as the
 champion; pass `|ללא אלופה=כן` to leave it plain (added 2026-12-22, every existing table
 rendered the same before and after). Football only: the basketball and volleyball renderers do not have it.
