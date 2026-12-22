@@ -193,3 +193,21 @@ def test_a_block_keeps_what_was_checked_and_asks_no_more(folder, monkeypatch, ca
 def test_two_sports_on_one_day_are_two_rows():
     game = {"kind": "missing_game", "url": "https://x.co", "date": "1970-01-01", "opponent": "הפועל חיפה"}
     assert check.row_id({**game, "sport": "כדורגל"}) != check.row_id({**game, "sport": "כדורסל"})
+
+
+def test_a_missing_game_with_no_score_gets_a_card(folder):
+    row = {"id": "a", "outcome": check.DECIDE, "wiki_page": "", "page_sources": [], "wiki": {"status": wiki_side.MISSING, "wiki_now": "", "why": ""},
+           "source": {"status": reader_side.OK, "why": "", "quote": ""}, "press": paper("מעריב"),
+           "finding": {**COMMON, "kind": "missing_game", "url": "https://x.co", "date": "1970-01-01", "opponent": "הפועל חיפה"}}
+    (folder / "clip.jpg").write_bytes(b"x")
+    (folder / "checked.jsonl").write_text(json.dumps(row))
+    cards.main([str(folder)])
+    card = json.loads(next((folder / "cards" / "decisions").glob("*.json")).read_text())
+    assert card["title"] == "להוסיף: משחק חסר: 1970-01-01 הפועל חיפה"
+
+
+def test_a_failure_leaves_no_half_made_cards(folder):
+    (folder / "checked.jsonl").write_text(json.dumps({"id": "a", "outcome": check.DECIDE, "wiki_page": "x"}))
+    with pytest.raises(KeyError):
+        cards.main([str(folder)])
+    assert not (folder / "cards").exists()

@@ -6,6 +6,7 @@ from maccabipediabot.maintenance.sources.names import day_in, maybe_same_person,
 @pytest.mark.parametrize("theirs, ours", [
     ("מישאלוף", "משה מישאלוב"), ("ל. ז'אן", "ליאור ג'אן"), ("ס. אבו-סיים", "סאלם אבו סיאם"), ("מ'במבה", "אמיל אמבמבה"),
     ("גיורגי שמיטרדזה", "גיורגי דמיטרדזה"), ("ד. יווריץ'", "דראגוסלב יבריץ'"), ("ייני", "שרן ייני"), ("א. נימני", "אבי נמני"),
+    ("סהר", "בן סהר"), ("ב. סהר", "בן סהר"), ("ט. בן חיים", "טל בן חיים"), ("בן חיים", "טל בן-חיים"),
 ])
 def test_same_person(theirs, ours):
     assert same_person(theirs, ours)
@@ -13,6 +14,7 @@ def test_same_person(theirs, ours):
 
 @pytest.mark.parametrize("theirs, ours", [
     ("לירן כהן", "תמיר כהן"), ("ת. כהן", "לירן כהן"), ("אבי סטרול", "אורן זיתוני"), ("", "אבי נמני"), ("אבי כהן", "אלי כהן"), ("יוסי כהן", "יעקב כהן"), ("לוי", "אלי ביטון"), ("א. לוי", "אלי ביטון"), ("בנטו", "ברוך דגו"),
+    ("א. לוי", "אבי לוין"), ("אבי לוי", "אבי לוין"), ("אבי כהן", "אביב כהן"), ("בן סהר", "טל בן חיים"),
 ])
 def test_other_person(theirs, ours):
     assert not same_person(theirs, ours)
@@ -38,3 +40,8 @@ def test_entities_go_and_addresses_stay():
 
 def test_a_day_that_is_not_a_date():
     assert day_in("1968-00-00") is None and day_in("30.1.2005") == day_in("2005-01-30")
+
+
+@pytest.mark.parametrize("theirs, ours", [("א. לוי", "אבי לוין"), ("אבי כהן", "אביב כהן")])
+def test_a_near_match_of_a_short_name_is_left_to_a_person(theirs, ours):
+    assert maybe_same_person(theirs, ours)

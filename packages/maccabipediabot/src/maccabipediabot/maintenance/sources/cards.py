@@ -46,7 +46,7 @@ def _claim(row: dict) -> str:
         case "field":
             return f"{finding['field']}: במקור {finding['site_value']}, בוויקי {row['wiki']['wiki_now'] or 'ריק'}"
         case "missing_game":
-            return f"משחק חסר: {finding['date']} {finding['opponent']} {finding['score']}"
+            return f"משחק חסר: {finding['date']} {finding['opponent']} {finding.get('score') or ''}".rstrip()
     return f"{finding['title']}: {finding['what']}"
 
 
@@ -80,19 +80,20 @@ def _safe(row: dict) -> bool:
             and row["press"]["verdict"] != check.PRESS_DIFFERS)
 
 
-def make_card(card_id: str, rows: list[dict], order: float, folder: Path) -> dict:
+def images_of(card_id: str, rows: list[dict]) -> dict[str, str]:
+    """The name each proof image gets on the page -> the file in the crawl's folder."""
+    images = [i for r in rows for i in r["press"]["images"]]
+    return {f"img/{card_id}-{n}{Path(i).suffix.lower()}": i for n, i in enumerate(images, 1)}
+
+
+def make_card(card_id: str, rows: list[dict], order: float) -> dict:
     page = rows[0]["wiki_page"]
-    images = [Path(i) for r in rows for i in r["press"]["images"]]
-    names = []
-    for number, image in enumerate(images, 1):
-        names.append(f"img/{card_id}-{number}{image.suffix.lower()}")
-        shutil.copyfile(folder / image, folder / "cards" / names[-1])
     links = [{"t": page, "u": _wiki_url(page)}] if page else []
     links += [{"t": f"המקור {n}", "u": r["finding"]["url"]} for n, r in enumerate(rows, 1)]
     links += [{"t": "כבר בדף", "u": u if u.startswith("http") else _wiki_url(u)} for u in rows[0]["page_sources"]]
     verb = "לתקן" if card_id.endswith(_CHANGE) else "להוסיף"
     return {"title": f"{verb}: {page or _claim(rows[0])}", "why": " | ".join(f"{_claim(r)}. {_proof(r)}" for r in rows),
-            "options": [YES, NO], "links": links, "imgs": names, "order": order, "status": "open"}
+            "options": [YES, NO], "links": links, "imgs": list(images_of(card_id, rows)), "order": order, "status": "open"}
 
 
 def write_cards(folder: Path, first_order: float) -> str:
@@ -101,9 +102,7 @@ def write_cards(folder: Path, first_order: float) -> str:
     out = folder / "cards"
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} is not empty: rename it first, its cards may already be on the page")
-    for part in ("img", "decisions"):
-        (out / part).mkdir(parents=True)
-    cards = {card_id: make_card(card_id, found, first_order + n / 1000, folder)
+    cards = {card_id: make_card(card_id, found, first_order + n / 1000)
              for n, (card_id, found) in enumerate(groups.items(), 1)}
     safe = [card_id for card_id, found in groups.items() if all(map(_safe, found))]
     accept_all = f"{ACCEPT_ALL}-{_digest(safe)}"
@@ -112,6 +111,11 @@ def write_cards(folder: Path, first_order: float) -> str:
         cards[accept_all] = {"title": f"לאשר יחד את {len(safe)} ההוספות מ-{site} שהמקור שלהן נבדק?",
                              "why": "כל אחת מופיעה בכרטיס משלה למטה. תשובה או הערה בכרטיס של דף גוברת על האישור הזה.",
                              "options": [YES, NO], "links": [], "imgs": [], "order": first_order, "status": "open"}
+    for part in ("img", "decisions"):
+        (out / part).mkdir(parents=True)
+    for card_id, found in groups.items():
+        for name, image in images_of(card_id, found).items():
+            shutil.copyfile(folder / image, out / name)
     for card_id, card in cards.items():
         (out / "decisions" / f"{card_id}.json").write_text(json.dumps(card, ensure_ascii=False, indent=1), encoding="utf-8")
     # The rows as the owner sees them: answers are read against this copy, not against a later check.

@@ -110,14 +110,14 @@ def test_web_tells_the_gate_about_a_refusal_and_stops_at_a_block(tmp_path, monke
 
 
 @pytest.mark.parametrize("value, says", [
-    ("1:0", "תוצאה 1:0"), ("98:62", "98-62"), ("98:62", "98 : 62"), ("98:62", "62:98"), ("2005-01-30", ""), ("80", "80 צופים"), ("13000", "13,000"),
+    ("1:0", "תוצאה 1:0"), ("98:62", "98-62"), ("98:62", "98 : 62"), ("2005-01-30", ""), ("80", "80 צופים"), ("13000", "13,000"),
     ("זיתוני - דקה 26", "זיתוני הבקיע (26)"),
 ])
 def test_a_value_is_found_however_the_site_writes_it(value, says):
     assert field(value, f"הפועל חיפה 30.1.2005 {says}").status == tool.OK
 
 
-@pytest.mark.parametrize("value, says", [("1:0", "11:0"), ("1:0", "21:00"), ("80", "1980"), ("2005-01-30", "31.1.2005"), ("זיתוני - דקה 32", "זיתוני 29")])
+@pytest.mark.parametrize("value, says", [("1:0", "11:0"), ("1:0", "21:00"), ("80", "1980"), ("2005-01-30", "31.1.2005"), ("זיתוני - דקה 32", "זיתוני 29"), ("זיתוני - דקה 30", "זיתוני 29"), ("זיתוני - דקה 45", "זיתוני 29, בשעה 20:45")])
 def test_a_value_that_only_looks_like_it(value, says):
     text = f"הפועל חיפה {says}" + ("" if value.startswith("2005") else " 30.1.2005")
     assert field(value, text).status == tool.CANNOT_TELL
@@ -134,3 +134,8 @@ def test_a_page_that_loads_a_captcha_script_is_not_a_block(tmp_path, monkeypatch
     assert web.get(URL) == real
     with pytest.raises(tool.Blocked):
         web.get(URL + "2")
+
+
+def test_a_score_the_other_way_round_is_left_to_a_person():
+    verdict = field("3:1", "הפועל חיפה 30.1.2005 מכבי הפסידה 1:3")
+    assert verdict.status == tool.WEAK and "who won" in verdict.why

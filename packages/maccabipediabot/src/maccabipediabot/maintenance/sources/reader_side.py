@@ -27,6 +27,9 @@ CANNOT_TELL = "NOT CHECKED"  # no answer, or this script cannot see the claim th
 USER_AGENT = "Mozilla/5.0 (compatible; source link check)"
 _SITE_GAP_SECONDS = 1.0
 _TRIES = 3
+_BESIDE = 60  # characters between a player's name and their minute
+_SCORE = re.compile(r"\s*(\d+)\s*[:\-–]\s*(\d+)\s*")
+_DATE_OR_TIME = re.compile(r"\d{1,4}[-./]\d\d?[-./]\d{1,4}|\d\d?:\d\d|\d\d? ב?(?:ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)")
 _NEAR = 300  # characters between a value and the opponent's name
 _MIN_PHOTO_SIDE = 200
 _CAPTCHA_PAGE_TEXT = 600
@@ -163,15 +166,23 @@ def _places(text: str, value: str) -> list[int]:
     """Where the page states the value; empty when this script cannot see all of it there."""
     if day := day_in(value):
         return [0] if says_date(text, day, exactly=True) else []
-    if score := re.fullmatch(r"\s*(\d+)\s*[:\-–]\s*(\d+)\s*", value):
-        a, b = score.groups()  # a site may write the home side first
-        return [m.start() for x, y in ((a, b), (b, a)) for m in re.finditer(rf"(?<![\d:.\-]){x}\s*[:\-–]\s*{y}(?![\d:.\-])", text)]
+    if score := _SCORE.fullmatch(value):
+        a, b = score.groups()
+        return [m.start() for m in re.finditer(rf"(?<![\d:.\-]){a}\s*[:\-–]\s*{b}(?![\d:.\-])", text)]
+    text = _DATE_OR_TIME.sub(lambda m: " " * len(m[0]), text)  # the 30 of 30.1.2005 is not a minute
     numbers = [n.replace(",", "") for n in re.findall(r"\d{1,3}(?:,\d{3})+|\d+", value)]
     words = [w for w in re.findall(r"[א-תa-z][א-תa-z'\"׳״]*", value, re.I) if len(squash(w)) >= 2 and w not in _OUR_WORDS]
-    found = [re.search(_number(n), text) for n in numbers] + [re.search(re.escape(w), text) for w in words]
-    if not found or not all(found):
-        return []
-    return [m.start() for m in re.finditer(_number(numbers[0]) if numbers else re.escape(words[0]), text)]
+    spoken = [[m.start() for m in re.finditer(re.escape(w), text)] for w in words]
+    counted = [[m.start() for m in re.finditer(_number(n), text)] for n in numbers]
+    if words:  # a number says something only beside the name it belongs to
+        counted = [[p for p in places if any(abs(p - w) <= _BESIDE for found in spoken for w in found)] for places in counted]
+    found = counted + spoken
+    return found[0] if found and all(found) else []
+
+
+def _other_way_round(value: str) -> str:
+    score = _SCORE.fullmatch(value)
+    return f"{score[2]}:{score[1]}" if score else ""
 
 
 def _quote(text: str, place: int) -> str:
@@ -236,12 +247,15 @@ def check(finding: dict, web: Web) -> Verdict:
     seen = "; ".join(filter(None, (seen, photos.why)))
     value = str(finding.get("site_value") or finding.get("score") or "")
     places = _places(text, value) if value else []
+    turned = not places and _places(text, _other_way_round(value)) if value else []
+    if turned:
+        places, seen = turned, f"the page writes the score the other way round: check who won; {seen}"
     if value and not places:
         return Verdict(CANNOT_TELL, f"{value!r} was not found on the page, look by eye; {seen}")
     quote = _quote(text, places[0]) if places else text[:200]
     if not (dated or named):
         return Verdict(CANNOT_TELL, f"{seen}: another game, or another language?", quote)
     near = not value or any(names_opponent(text[max(p - _NEAR, 0):p + _NEAR], opponent) for p in places)
-    if dated and named and near and photos.status == OK:
+    if dated and named and near and not turned and photos.status == OK:
         return Verdict(OK, seen, quote)
     return Verdict(WEAK, seen if near else f"{seen}; the value is far from the opponent's name", quote)

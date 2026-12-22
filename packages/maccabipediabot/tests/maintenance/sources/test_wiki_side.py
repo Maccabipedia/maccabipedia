@@ -152,3 +152,26 @@ def test_the_main_referee_is_not_an_assistant(value, main, assistants, status, n
 
 def test_a_page_with_an_unknown_template_is_not_an_empty_page():
     assert field("Crowd", "5,000", text="{{תבנית אחרת|כמות קהל=7000}}")[1].status == tool.CANNOT_TELL
+
+
+TWO = FOOTBALL.replace("כרטיס צהוב::0", "כרטיס צהוב::10").replace("}}", ",ברוך דגו::1::כרטיס אדום::70::מכבי\n,ברוך דגו::1::גול-רגל::60::מכבי\n}}")
+
+
+@pytest.mark.parametrize("name, value, status", [
+    ("scorer", "פרוחננקובס 60, ברוך דגו 29", tool.CANNOT_TELL),  # the page has them the other way round
+    ("card", "אורן זיתוני אדום, ברוך דגו צהוב", tool.CANNOT_TELL),
+    ("card", "אורן זיתוני, ברוך דגו - אדום", tool.DIFFERS),
+    ("scorer", "פרוחננקובס, ברוך דגו", tool.ALREADY),
+])
+def test_one_player_does_not_answer_for_another(name, value, status):
+    assert field(name, value, text=TWO)[1].status == status
+
+
+def test_both_players_of_a_change_have_its_minute():
+    text = FOOTBALL.replace("מוחלף::0", "מוחלף::75").replace("מחליף::0", "מחליף::88")
+    assert field("substitution", "שינה / דגו - 88", text=text)[1].status == tool.DIFFERS
+
+
+@pytest.mark.parametrize("value, as_is", [("מאיר לוי", True), ("רן ויסמן", True), ("מאיר לוי ודן כץ", False), ("מאיר לוי, דן כץ", False)])
+def test_only_one_name_goes_in_the_main_referee_field(value, as_is):
+    assert bool(tool.template_field({"field": "Refs", "site_value": value})) is as_is

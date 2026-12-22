@@ -44,6 +44,7 @@ _EVENT_FIELDS = {
     "lineup": _LINEUP, "הרכב": _LINEUP, "אירועי שחקנים (הרכב)": _LINEUP,
 }
 _EVENT_TYPES = {_CARD: ("כרטיס",), _GOAL: ("גול",), _SUB: ("מחליף", "מוחלף"), _LINEUP: ("הרכב",)}
+_COLOURS = ("אדום", "צהוב")
 _NOT_A_NAME = re.compile(r"\d+|דקה|שניות|פנדל|צהובים|צהוב|אדום|שני\b|כרטיסים|כרטיס|[:?]")
 _NAME_BREAK = re.compile(r"[/\\\[\],←]|-+>|\s[-–]\s|\s[-–](?=\S)|(?<=\S)[-–]\s")
 _ARTICLE = re.compile(r"כתבה(\d+)")
@@ -187,11 +188,20 @@ def _event(kind: str, value: str, page: Page) -> Verdict:
     now = "; ".join(f"{n} {t} {m}'" for n, t, m in hits)
     if absent:
         return Verdict(DIFFERS, now, f"no {kind} event by {', '.join(absent)}")
-    shown = " ".join(t for _, t, _ in hits) + (" אדום" if any("צהוב-שני" in t for _, t, _ in hits) else "")
-    for colour in ("אדום", "צהוב"):
+    pair = kind == _SUB and len(players) == 2  # one change: the minute belongs to both
+    if len(players) > 1 and (all(c in value for c in _COLOURS) or (minutes_in(value) and not pair)):
+        return Verdict(CANNOT_TELL, now, "several players with their own minutes or colours: write one finding for each")
+    verdicts = [_player(kind, value, [e for e in ours if same_person(p, e[0])], now) for p in players]
+    return min(verdicts, key=lambda v: (DIFFERS, PARTLY, ALREADY).index(v.status))
+
+
+def _player(kind: str, value: str, events: list[tuple], now: str) -> Verdict:
+    """The value against one player's own events."""
+    shown = " ".join(t for _, t, _ in events) + (" אדום" if any("צהוב-שני" in t for _, t, _ in events) else "")
+    for colour in _COLOURS:
         if kind == _CARD and colour in value and colour not in shown:
             return Verdict(DIFFERS, now, f"the source says {colour}")
-    return _minutes(kind, minutes_in(value), [m for _, _, m in hits], now)
+    return _minutes(kind, minutes_in(value), [m for _, _, m in events], now)
 
 
 def _unsure(absent: list[str], ours: list[str]) -> str:
@@ -246,7 +256,8 @@ def _score(value: str, page: Page) -> Verdict:
 
 
 def _people(text: str) -> list[str]:
-    return [n.strip() for n in re.split(r"[,،/]|\sו(?=[א-ת])", text) if n.strip()]
+    """The names in a list. A ו joins two full names; in רן ויסמן it starts a surname."""
+    return [n.strip() for n in re.split(r"[,،/]|(?<=\w)\s+ו-?(?=[א-ת]\S*\s+[א-ת])", text) if n.strip()]
 
 
 def _referees(name: str, value: str, page: Page) -> Verdict:
@@ -391,5 +402,5 @@ _WRITE_AS_IS = {"כמות קהל", "שעת המשחק", "שופט ראשי", "מ
 def template_field(finding: dict) -> str | None:
     """The one template field a ``field`` finding would fill, when it can go in as it is."""
     name = _FIELD_NAMES.get(finding["field"].strip().lower(), finding["field"].strip())
-    several = name == "שופט ראשי" and re.search(r"[,/]", str(finding["site_value"]))
+    several = name == "שופט ראשי" and len(_people(str(finding["site_value"]))) > 1
     return name if name in _WRITE_AS_IS and not several else None

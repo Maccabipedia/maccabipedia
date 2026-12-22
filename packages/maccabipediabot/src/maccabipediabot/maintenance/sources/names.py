@@ -8,6 +8,7 @@ from html import unescape
 _SAME_SOUND = str.maketrans({"ף": "ב", "פ": "ב", "ך": "כ", "ק": "כ", "ם": "מ", "ן": "נ", "ץ": "צ", "ט": "ת", "ז": "ס"})
 _SAME_START = str.maketrans({"ע": "א", "ו": "ב", "ש": "ס"})
 _QUOTES = "\"'׳״`´’"
+_PREFIX = "אבו|בן|אל|דה"
 _ALIKE = 0.75
 _ROUNDING = 0.02
 
@@ -25,18 +26,21 @@ def _folded(word: str) -> str:
     return re.sub(rf"[{_QUOTES}.\-–־()]", "", word.translate(_SAME_SOUND))
 
 
-def _alike(theirs: str, ours: str) -> bool:
+def _alike(theirs: str, ours: str, *, loosely: bool = False) -> bool:
     a, b = _folded(theirs), _folded(ours)
     x, y = (re.sub("[ויאה]", "", w) for w in (a, b))
     if min(len(x), len(y)) >= 3:
         return SequenceMatcher(None, x, y).ratio() >= _ALIKE
-    # Too few consonants to tell לוי from אלי: the vowel letters count too.
-    return SequenceMatcher(None, a, b).ratio() > _ALIKE
+    # Too few consonants for a near match to prove anything: לוי and לוין, אבי and אביב.
+    return a == b or (loosely and SequenceMatcher(None, a, b).ratio() > _ALIKE)
 
 
-def _words(name: str) -> list[str]:
-    name = re.sub(r"(?<!\w)(אבו|בן|אל|דה)[\s\-–־]+(?=\w)", r"\1", name)  # part of the surname
-    return [w for w in re.split(r"[\s\-–־]+|(?<=\.)", name) if re.search(r"\w", w)]
+def _readings(name: str) -> list[list[str]]:
+    """The name's words, with בן and the like joined to the surname. A name that starts with one is
+    read both ways: בן is a first name in בן סהר and part of the surname in בן חיים."""
+    name = re.sub(rf"(?<=[\s\-–־.])({_PREFIX})[\s\-–־]+(?=\w)", r"\1", name.strip())
+    joined = re.sub(rf"^({_PREFIX})[\s\-–־]+(?=\w)", r"\1", name)
+    return [[w for w in re.split(r"[\s\-–־]+|(?<=\.)", n) if re.search(r"\w", w)] for n in dict.fromkeys((name, joined))]
 
 
 def _same_first_name(theirs: str, ours: str) -> bool:
@@ -48,7 +52,10 @@ def _same_first_name(theirs: str, ours: str) -> bool:
 
 def same_person(theirs: str, ours: str) -> bool:
     """The surnames sound alike, and so do the first names when both are there."""
-    a, b = _words(theirs), _words(ours)
+    return any(_same_words(a, b) for a in _readings(theirs) for b in _readings(ours))
+
+
+def _same_words(a: list[str], b: list[str]) -> bool:
     if not a or not b:
         return False
     if len(a) > 1 and len(b) > 1 and not _same_first_name(a[0], b[0]):
@@ -58,8 +65,7 @@ def same_person(theirs: str, ours: str) -> bool:
 
 def maybe_same_person(theirs: str, ours: str) -> bool:
     """They share a name, but not enough to call them one person: a nickname, or a brother."""
-    a, b = _words(theirs), _words(ours)
-    return bool(a and b) and any(_alike(a[-1], w) for w in b)
+    return any(_alike(a[-1], w, loosely=True) for a in _readings(theirs) if a for b in _readings(ours) for w in b)
 
 
 def unescape_entities(text: str) -> str:
