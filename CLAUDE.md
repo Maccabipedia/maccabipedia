@@ -32,8 +32,12 @@ Rules that hold in every column:
   No repo tool for it? A one-off script in `.claude/tmp/` with a dry run and a log needs no PR.
   A repo tool that refuses is a finding to report, not something to route around.
 - An edit and its evidence go up together or not at all.
-- After each save, read the page back and look at it rendered: no error text, images load at
-  the size the page uses, no new red link.
+- After each save, check the page: `uv run python -m maccabipediabot.maintenance.verify_page
+  "<title>"` (no error text, images load at the size the page uses, no new red link), or
+  `--hours N` for everything the bot edited. Exit 1 means fix it before the next save.
+  `upload_newspaper` and `wiki_apply` already end with it.
+- Several field edits go through `python -m maccabipediabot.maintenance.wiki_apply`, from a list
+  that names each row's evidence. Its log is the log below, and `--revert <log>` undoes the batch.
 - Keep a log of what you changed (page, field, old value, new value, source), so a batch can
   be reverted and reported.
 - Unsure which row? The stricter one. The owner's standing rulings on data are in
