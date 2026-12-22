@@ -9,8 +9,8 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
 
 ## Sources and proof
 
-- **A book loses to a newspaper and the game sheet when they collide.** Where the press is
-  silent the book counts, with the book named as the source. (2026-12-11)
+- **A book against a newspaper has no general winner.** It depends on which book, which paper
+  and when. A collision goes to the owner with both sources named. (2026-12-22)
 - **A game page needs a source of our own that states the score** before it is created.
   (2026-12-18)
 - **Everything handed to the owner to decide carries press support**: at least one clipping that
@@ -54,7 +54,7 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   touch. (2026-12-14)
 - **A second video is compared by length with the ones already on the page** before it is
   proposed; equal length is a duplicate. (2026-12-10)
-- **A clip of a single goal is not a game video** and is not proposed for the highlights slots.
-  (2026-12, every such clip in the old-videos review was rejected)
+- **A clip of a single goal by the opponent is not proposed.** A clip of a Maccabi goal counts.
+  (2026-12-22)
 - **Outside articles: one per player, season and game, two at most.** A "do not add" reason
   names what is wrong with that piece. (2026-12-21)

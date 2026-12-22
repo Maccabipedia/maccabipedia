@@ -101,7 +101,8 @@ touched. Do not use `/code-review`; it fans out dozens of agents for a one-line 
 - Page moves and deletions: ask once, with the full list of pages. That yes covers the canary
   and the batch, provided the canary passes your own checks.
 - The author merges their own CI-green PR. A PR that changes a template, a module, the skin
-  or LocalSettings needs a maintainer's eye first.
+  or LocalSettings, or that adds or changes a bot that writes to the wiki, needs a
+  maintainer's eye first.
 
 ## 8. Merge, deploy, look
 

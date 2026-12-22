@@ -21,7 +21,7 @@ you write a brief for another session, do not add such a gate yourself.
 | Newspaper clip on an existing game | — | the upload tool passes with no override; the reviewer saw the before/after | replacing a clip to make room; the piece is the opponent's celebration; any override flag; a tier above regular (old-international needs no ask) |
 | Empty field | a press clip already on the page states it, or two independent sources agree | one official source (a federation or club record) | a fan site alone: keep it as a lead, change nothing |
 | Changing a non-empty field | — | every source on the page agrees with the new value and the supporting clip goes up with the edit; a goal minute off by one, or a rounded crowd, is skipped | a score, date or time the page already has; any disagreement between sources |
-| New game page | — | a press score plus a second paper or the game sheet; its clips go up with it; unsure names stay as printed | no press score (then no page); a new competition; official status; a naming convention |
+| New game page | — | a press score plus a second paper or the game sheet, with no disagreement between them on anything; its clips go up with it; unsure names stay as printed; the owner gets the link afterwards | any disagreement between its sources; no press score (then no page); a new competition; official status; a naming convention |
 | Prose readers see, the homepage, photos of people to identify; page moves, deletions, templates, modules, skin, LocalSettings, Cargo recreate | — | — | always; the second group follows the `maccabipedia-add-feature` skill |
 
 Rules that hold in every column:
