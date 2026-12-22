@@ -1,6 +1,6 @@
 ---
 name: maccabipedia-add-feature
-description: Use for ANY change to this repo — a feature, a bug fix, a data fix on the wiki, a template or Lua module, the skin, docs. One path from "someone wants X" to "X is merged, live, and announced". Every change is reviewed by an agent that did not write it, tested on the local wiki before it touches prod, and rolled out one page first.
+description: Use for any change to this repo's code or to how the wiki works — a feature, a bug fix, a bot, a template or Lua module, the skin, docs. One path from "someone wants X" to "X is merged, live, and announced". Every change is reviewed by an agent that did not write it, tested on the local wiki before it touches prod, and rolled out one page first. Adding or fixing data on wiki pages with an existing tool is not this skill: CLAUDE.md section 0.1 says what may be written and who checks it.
 ---
 
 # Add a feature to MaccabiPedia
@@ -9,14 +9,16 @@ Follow the steps in order. Each has a check; do not skip to the next without it.
 `CLAUDE.md` holds the rules this skill assumes (script execution, `uv run`, commit scopes,
 version bumps) and, in its "Lessons Learned", why most of them exist.
 
-## 1. Start from a card
+## 1. Start
 
-- **Setup gate:** `uv run python .claude/scripts/notify_updates.py --check`. It must print
-  `ok`. On `STOP`, stop here and tell the person what it names: `.env` at the repo root
-  needs the Updates bot token, chat id, and their name (`.env.example`; a maintainer
-  has the token). No work starts on a clone that cannot announce it.
-- A Trello card describes the task (`.claude/trello.md`). None? Add one, then start.
-  Move it to the in-progress list. Anyone may start; nobody waits for permission.
+- **Will this change pages on the live wiki?** Then check now that you can announce it:
+  `uv run python .claude/scripts/notify_updates.py --check` must print `ok`. On `STOP`, tell
+  the person what it names: `.env` at the repo root needs the Updates bot token, chat id, and
+  their name (`.env.example`; a maintainer has the token). Work that never reaches the live
+  wiki skips this.
+- A task given in the chat is its own card. Open a Trello card (`.claude/trello.md`) only when
+  the work will outlive this session or someone else has to pick it up; if a card already
+  exists, move it to the in-progress list. Nobody waits for permission to start.
 - Work in a worktree on a feature branch — the hooks in `.claude/hooks/` make it.
 - **Check the card's facts before building on them.** "Script X does Y wrong" is a claim;
   reproduce it first. Twice a card's diagnosis was wrong and the right fix was a different one.
@@ -32,7 +34,7 @@ Pick the row. It decides what "tested locally", "gradual" and "look at it" mean 
 | **Skin** (`skins/Maccabipedia/`) | the three test categories in `deploy-skin` | — (that skill) | `Special:Version` + the pages it styles |
 | **`LocalSettings.shared.php`** | `deploy-localsettings` | — (that skill) | `validate-site-ok.sh` |
 | **`maccabistats`** | `uv run pytest`; prove a new stat against a number you already know is right | version bump + changelog (`CLAUDE.md`) | — |
-| **Data fix on prod pages** | prove the current value is wrong from a source (scan, record) before touching it. Renaming a game page? Use `move_game_page.py`, never a bare `page.move()` (structure knowledge §7b) | 1 page → the rest | the page, and its media gallery after a rename |
+| **Data fix on prod pages** (what may be written without asking: `CLAUDE.md` section 0.1) | prove the current value is wrong from a source (scan, record) before touching it. Renaming a game page? Use `move_game_page.py`, never a bare `page.move()` (structure knowledge §7b) | 1 page → the rest | the page, and its media gallery after a rename |
 | **Docs, knowledge files, CI, dev tooling** (no wiki effect) | run the tool for real, and make each refusal it has fire once | — | — |
 
 If the change spans rows, every row applies. Unsure which row? The stricter one.
@@ -57,11 +59,14 @@ design ceremony on a three-line fix.
 - Never invent wiki data (names, dates, scores). A field you cannot source stays empty or
   `לא ידוע`; see `.claude/maccabipedia_data_edge_cases.md`.
 
-## 5. Review — the person, then the agent
+## 5. Review — the agent first, then five lines for the person
 
-The person driving the session reads the whole diff first (`git diff origin/master...HEAD`),
-not a summary of it. Then one call to the `reviewer` agent (`.claude/agents/reviewer.md`);
-it cannot spawn agents and does not replace the human read.
+One call to the `reviewer` agent (`.claude/agents/reviewer.md`) before anyone is asked to
+look; it cannot spawn agents. Data written to wiki pages is checked by `wiki-reviewer`
+(`CLAUDE.md` section 0.3). The person driving the session then gets five lines: what changes,
+what could break, the evidence, what the reviewer found, what you need from them. They read
+the whole diff (`git diff origin/master...HEAD`) only for a template, a Lua module, the skin or
+LocalSettings, where one wrong line reaches every page.
 Its prompt must carry what it cannot see: the diff command (`git fetch origin && git diff
 origin/master...HEAD` — local `master` is stale in a worktree and shows other people's work),
 the card text, the row from step 2, and the local-wiki evidence. Answer every finding in
@@ -88,10 +93,15 @@ touched. Do not use `/code-review`; it fans out dozens of agents for a one-line 
 - Run the row's **gradual** column exactly: dry run, then **one** page, open it, then five,
   then the rest with a throttle (`time.sleep(3)` per save; prod returns 508 under load).
   Never two pywikibot processes at once.
-- Approval covers only the named action. "Go on the canary" is not "go on the batch".
-  A maintainer looks at the canary before the batch runs.
-- A maintainer's eye is required on any PR that writes to prod; everything else the author
-  merges.
+- After the canary, look at it yourself, rendered, and run the checks in `CLAUDE.md`
+  section 0.1. Clean? Carry on to the batch; do not stop to ask.
+- A template, a Lua module, the skin or LocalSettings is different: a maintainer looks at the
+  canary before the batch runs, and approval covers only the named action. "Go on the canary"
+  is not "go on the batch".
+- Page moves and deletions: ask once, with the full list of pages. That yes covers the canary
+  and the batch, provided the canary passes your own checks.
+- The author merges their own CI-green PR. A PR that changes a template, a module, the skin
+  or LocalSettings needs a maintainer's eye first.
 
 ## 8. Merge, deploy, look
 
@@ -112,8 +122,9 @@ In this order — each line needs the one before it:
    the person.
 3. `git checkout --detach origin/master` — git will not delete a branch that a worktree has
    checked out. Then `git branch -D <branch>` and `git push origin --delete <branch>`.
-4. Move the card to done. The worktree itself goes when the session ends.
-- Learned something not written down? Put it in the right `.claude/*.md` file now.
+4. Move the card to done, if there is one. The worktree itself goes when the session ends.
+- Learned something not written down? Put it in the right `.claude/*.md` file now, in this
+  PR or the next task's; a docs-only PR is yours to merge on green without asking anyone.
 
 ## 10. Announce in the MaccabiPedia Updates Telegram group
 
