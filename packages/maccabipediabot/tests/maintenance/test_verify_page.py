@@ -25,11 +25,13 @@ class FakeImages:
 @pytest.fixture
 def check(monkeypatch):
     """Run check_page on ``html``; ``before`` is the page as the edit found it."""
-    def run(html, *, title="דף", namespace=0, base=5, before="", categories=(), broken=(), **kwargs):
+    def run(html, *, title="דף", namespace=0, base=5, before="", categories=(), categories_before=(), broken=(),
+            **kwargs):
         def fake_api(params):
             if params["action"] == "parse":
-                text = before if "oldid" in params else html
-                return {"parse": {"text": text, "categories": list(categories)}}
+                if "oldid" in params:
+                    return {"parse": {"text": before, "categories": list(categories_before)}}
+                return {"parse": {"text": html, "categories": list(categories)}}
             if params.get("prop") == "imageinfo":
                 return {"query": {"pages": [{"imageinfo": [{"url": "/images/a/ab/Clip.jpg"}]}]}}
             raise AssertionError(f"unexpected call {params}")
@@ -46,6 +48,7 @@ def check(monkeypatch):
     ("<p>Error: unclosed string literal.</p>", "unclosed string literal"),
     ("<p>{{קטלוג משחקים |תאריך=1</p>", "raw template text"),
     ('<div class="error"></div>', "an empty error box"),
+    ('<div class="MediaTransformError" style="width:120px">שגיאה ביצירת תמונה ממוזערת: x</div>', "שגיאה ביצירת"),
 ])
 def test_error_text_fails(check, html, wanted):
     result = check(html)
@@ -100,10 +103,30 @@ def test_a_file_page_checks_the_file_itself(check):
     "עמודים_עם_ניווט_עמודים_ללא_קישורים",  # known only from the live tree
     "משחקים_המכילים_אירוע_לא_תקין",
     "קטעי_עיתונות_עם_שיוך_לא_תקין_למשחק",
+    "משחקי_כדורסל_עם_הזנת_משחק_הבא_בסדרה_שגויה",
 ])
 def test_an_error_category_fails(check, category):
     result = check("", categories=[{"category": category, "hidden": True}])
     assert result.failures == [f"error category: {category.replace('_', ' ')}"]
+
+
+def test_an_error_category_from_before_the_edit_is_a_note(check):
+    category = [{"category": "עמודים_עם_ניווט_עמודים_ללא_קישורים", "hidden": True}]
+    was_there = ["error categories from before: עמודים עם ניווט עמודים ללא קישורים"]
+    for result in (check("", categories=category, categories_before=category), check("", categories=category, base=None)):
+        assert result.failures == [] and result.notes == was_there
+
+
+def test_error_categories_are_read_at_every_level_and_include_missing_files(monkeypatch):
+    tree = {root: [] for root in tool._ERROR_CATEGORY_ROOTS}
+    tree[tool._ERROR_CATEGORY_ROOTS[0]] = [("קטגוריה:קבוצה", 1), ("קטגוריה:עלה", 0)]
+    tree["קטגוריה:קבוצה"] = [("קטגוריה:בפנים", 0), ("קטגוריה:קבוצה", 1)]
+
+    def fake_api(params):
+        pages = [{"title": t, "categoryinfo": {"subcats": n}} for t, n in tree[params["gcmtitle"]]]
+        return {"query": {"pages": pages}} if pages else {}
+    monkeypatch.setattr(tool, "api_get", fake_api)
+    assert tool.error_category_names.__wrapped__() == {"קבוצה", "עלה", "בפנים", "דפים עם קישורים שבורים לקבצים"}
 
 
 def test_tracking_categories_are_a_note(check):
@@ -152,6 +175,7 @@ class FakeSession:
     ([Reply(404)], "HTTP 404"),
     ([Reply(200, "text/html")], "answers text/html"),
     ([Reply(508), Reply(200)], None),
+    ([Reply(415), Reply(200)], None),
     ([Reply(508)] * 3, "HTTP 508"),
     ([requests.ConnectionError()] * 3, "ConnectionError"),
 ])
@@ -174,6 +198,30 @@ def test_load_infos_keeps_the_order_and_names_the_edit_before(monkeypatch):
     assert [(i.title, i.exists, i.base_revision) for i in infos] \
         == [("ישן", True, 7), ("אין", False, None), ("חדש", True, 0)]
     assert [i.base_revision for i in tool.load_infos(["ישן", "חדש"], {"ישן": 3, "חדש": None})] == [3, None]
+
+
+def test_an_underscore_title_keeps_its_base(monkeypatch):
+    page = {"title": "מכבי תל אביב", "ns": 0, "revisions": [{"revid": 9, "parentid": 8}]}
+    monkeypatch.setattr(tool, "api_get", lambda params: {"query": {"pages": [page]}})
+    assert tool.load_infos(["מכבי_תל_אביב"], {"מכבי_תל_אביב": None})[0].base_revision is None
+
+
+@pytest.mark.parametrize("title", ["", "א|ב", "[[א]]"])
+def test_a_string_that_is_no_title_stops_the_run(title):
+    assert tool.main([title]) == 2
+
+
+def test_one_page_the_wiki_cannot_render_does_not_hide_the_others(monkeypatch, capsys):
+    def check_page(info, *_, **__):
+        if info.title == "שבור":
+            raise RuntimeError("HTTP 500")
+        return tool.Result(info.title)
+    monkeypatch.setattr(tool, "error_category_names", set)
+    monkeypatch.setattr(tool, "check_page", check_page)
+    infos = [tool.PageInfo(t, 0, True, False, 1) for t in ("שבור", "תקין")]
+    assert tool.verify(infos) is False
+    out = capsys.readouterr().out
+    assert "FAIL שבור | NOT CHECKED" in out and "ok   תקין" in out
 
 
 def test_edited_since_starts_from_the_first_edit_and_follows_pages(monkeypatch):

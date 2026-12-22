@@ -277,4 +277,7 @@ def test_the_page_is_checked_after_the_upload(monkeypatch, capsys, answer, code,
     monkeypatch.setattr(verify_page, "verify_untouched", verify)
     assert tool.verify_after(GAME, FILE, require_media=True) == code
     assert asked == [([GAME, f"File:{FILE}"], True)]
-    assert said in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert said in out
+    # The same strictness on the second look, or it would pass with nothing fixed.
+    assert ("verify_page --require-media" in out) is (answer is False)

@@ -5,15 +5,17 @@
 
 For each page it reads the HTML the wiki serves and fails the page on:
 
-* error text: a script or Cargo error, or raw ``{{`` / ``}}`` from an unclosed template
-* an error category (wrong template input, ``.claude/tracking_categories.md``)
-* a red link that was not there before the edit (on a new page: any red link)
+* error text: a script, Cargo or thumbnail error, or raw ``{{`` / ``}}`` from an unclosed template
 * an image that does not load, at every width the page asks for
+* an error category (wrong template input or a missing file, ``.claude/tracking_categories.md``)
+  or a red link that the edit added. On a new page, any of them
 * a new game page with no newspaper clip and no video
 
-What was there before the edit, and the tracking categories, are printed as notes and never
-fail a page. One line per page, then a summary line. Exit code: 0 all fine, 1 a page failed,
-2 the check itself could not run.
+Error text and broken images fail a page even when an older edit or a template caused them. Red
+links and error categories from before the edit, and the tracking categories, are only notes.
+With titles, "the edit" is the page's last revision; with ``--hours``, all of the account's edits
+in that time. One line per page, then a summary line. Exit code: 0 all fine, 1 a page failed or
+could not be checked, 2 the run could not start.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
@@ -42,7 +45,10 @@ _IMAGE_TRIES = 3
 # The two category branches that hold wrong template input.
 _ERROR_CATEGORY_ROOTS = ("קטגוריה:עמודי מעקב לשגיאות", "קטגוריה:עמודי מעקב לתבניות")
 # Error categories filed elsewhere, e.g. "משחקים המכילים אירוע לא תקין", "... עם שיוך לא תקין למשחק".
-_ERROR_CATEGORY_WORDS = re.compile(r"שגיא|לא תקי|לא חוקי|לא קיימ")
+_ERROR_CATEGORY_WORDS = re.compile(r"שגיא|שגוי|לא תקי|לא חוקי|לא קיימ")
+# MediaWiki's own. In a gallery a missing file is plain text, so this category is the only sign.
+_MISSING_FILE_CATEGORY = "דפים עם קישורים שבורים לקבצים"
+_ERROR_CLASSES = {"error", "scribunto-error", "MediaTransformError"}
 # Error text that can arrive without an error class around it.
 _ERROR_TEXT = re.compile(r"unclosed string literal|Lua error|שגיאת לואה|Error: |MWException")
 _RAW_BRACES = re.compile(r"\{\{|\}\}")
@@ -87,7 +93,7 @@ class _PageHtml(HTMLParser):
             self._hidden_depth += 1
         if self._error_depth:
             self._error_depth += 1
-        elif "error" in classes or "scribunto-error" in classes:
+        elif _ERROR_CLASSES.intersection(classes):
             self._error_depth = 1
             self.errors.append("")
 
@@ -198,7 +204,7 @@ class ImageChecker:
             if response.status_code == 200:
                 return None if content_type.startswith("image/") else f"answers {content_type or 'no type'}"
             reason = f"HTTP {response.status_code}"
-            if response.status_code < 500 and response.status_code != 429:
+            if response.status_code not in wiki_api.RETRY_STATUSES:
                 break
         return reason
 
@@ -207,13 +213,20 @@ def _image_name(src: str) -> str:
     return unquote(urlsplit(src).path.rsplit("/", 1)[-1]).replace("_", " ")
 
 
+@lru_cache(maxsize=1)
 def error_category_names() -> set[str]:
-    """Categories (no namespace) that templates add on wrong input, read live from the wiki."""
-    names = set()
-    for root in _ERROR_CATEGORY_ROOTS:
-        members = api_get({"action": "query", "list": "categorymembers", "cmtitle": root, "cmnamespace": "14",
-                           "cmlimit": "max"})["query"]["categorymembers"]
-        names.update(m["title"].split(":", 1)[1] for m in members)
+    """Categories (no namespace) that templates add on wrong input, read live from the wiki.
+    Some only group others, so every level is read."""
+    names = {_MISSING_FILE_CATEGORY}
+    todo = list(_ERROR_CATEGORY_ROOTS)
+    while todo:
+        found = api_get({"action": "query", "generator": "categorymembers", "gcmtitle": todo.pop(),
+                         "gcmtype": "subcat", "gcmlimit": "max", "prop": "categoryinfo"})
+        for page in found.get("query", {}).get("pages", []):
+            name = page["title"].split(":", 1)[1]
+            if name not in names and page.get("categoryinfo", {}).get("subcats"):
+                todo.append(page["title"])
+            names.add(name)
     return names
 
 
@@ -221,15 +234,32 @@ def _parse(**which: str | int) -> dict:
     return api_get({"action": "parse", "prop": "text|categories", **which})["parse"]
 
 
-def _new_red_links(red_links: list[str], base_revision: int | None) -> tuple[list[str], list[str]]:
-    """(added by the edit, there before it)."""
-    red_links = list(dict.fromkeys(red_links))
-    if not red_links or base_revision is None:
-        return [], red_links
-    if base_revision == 0:
-        return red_links, []
-    before = set(read_html(_parse(oldid=base_revision)["text"]).red_links)
-    return [r for r in red_links if r not in before], [r for r in red_links if r in before]
+def _category_names(parsed: dict) -> dict[str, bool]:
+    """{name: hidden}"""
+    return {c["category"].replace("_", " "): bool(c.get("hidden")) for c in parsed["categories"]}
+
+
+def _add_what_the_edit_added(result: Result, base_revision: int | None, red_links: list[str],
+                             error_categories: list[str]) -> None:
+    """Red links and error categories fail the page only when the edit added them."""
+    if not red_links and not error_categories:
+        return
+    if base_revision is None:
+        old_links, old_categories = set(red_links), set(error_categories)
+    elif base_revision == 0:
+        old_links, old_categories = set(), set()
+    else:
+        before = _parse(oldid=base_revision)
+        old_links, old_categories = set(read_html(before["text"]).red_links), set(_category_names(before))
+    for found, old, new_label, old_label in (
+            (red_links, old_links, "new red link", "red links from before"),
+            (error_categories, old_categories, "error category", "error categories from before")):
+        added = [f for f in found if f not in old]
+        kept = [f for f in found if f in old]
+        if added:
+            result.failures.append(f"{new_label}: {', '.join(added)}")
+        if kept:
+            result.notes.append(f"{old_label}: {', '.join(kept)}")
 
 
 def check_page(info: PageInfo, images: ImageChecker, error_categories: set[str], *,
@@ -247,13 +277,15 @@ def check_page(info: PageInfo, images: ImageChecker, error_categories: set[str],
     result.failures += [f"error text: {e}" for e in
                         error_texts(html, syntax_allowed=info.namespace in _NAMESPACES_SHOWING_SYNTAX)]
 
-    added, old = _new_red_links(html.red_links, info.base_revision)
-    if added:
-        result.failures.append(f"new red link: {', '.join(added)}")
-    if old:
-        result.notes.append(f"red links from before: {', '.join(old)}")
-
-    _check_categories(parsed["categories"], error_categories, result, verbose)
+    categories = _category_names(parsed)
+    wrong = [n for n in categories if n in error_categories or _ERROR_CATEGORY_WORDS.search(n)]
+    _add_what_the_edit_added(result, info.base_revision, list(dict.fromkeys(html.red_links)), wrong)
+    # Hidden categories are the tracking ones; the extensions add a few of their own.
+    tracking = [n for n, hidden in categories.items() if hidden and n not in wrong
+                and not n.startswith(("Pages ", "דפים המשתמשים"))]
+    if tracking:
+        result.notes.append(f"tracking: {', '.join(tracking)}" if verbose
+                            else f"{len(tracking)} tracking categories")
 
     sources = list(dict.fromkeys(html.images))
     if info.namespace == _FILE_NAMESPACE:
@@ -262,24 +294,10 @@ def check_page(info: PageInfo, images: ImageChecker, error_categories: set[str],
     result.failures += [f"image {problem}: {_image_name(src)}" for src, problem in broken]
 
     if _GAME_TITLE.match(info.title):
-        names = [c["category"].replace("_", " ") for c in parsed["categories"]]
-        if not any(_MEDIA_CATEGORY.search(n) for n in names):
+        if not any(_MEDIA_CATEGORY.search(n) for n in categories):
             message = "no newspaper clip and no video"
             (result.failures if require_media or info.base_revision == 0 else result.notes).append(message)
     return result
-
-
-def _check_categories(categories: list[dict], error_categories: set[str], result: Result, verbose: bool) -> None:
-    names = {c["category"].replace("_", " "): bool(c.get("hidden")) for c in categories}
-    errors = [n for n in names if n in error_categories or _ERROR_CATEGORY_WORDS.search(n)]
-    if errors:
-        result.failures.append(f"error category: {', '.join(errors)}")
-    # Hidden categories are the tracking ones; the extensions add a few of their own.
-    tracking = [n for n, hidden in names.items() if hidden and n not in errors
-                and not n.startswith(("Pages ", "דפים המשתמשים"))]
-    if tracking:
-        result.notes.append(f"tracking: {', '.join(tracking)}" if verbose
-                            else f"{len(tracking)} tracking categories")
 
 
 def _original_url(file_title: str) -> str:
@@ -291,10 +309,17 @@ def _original_url(file_title: str) -> str:
     return page["imageinfo"][0]["url"]
 
 
+def _plain(title: str) -> str:
+    return title.replace("_", " ").strip()
+
+
 def load_infos(titles: Iterable[str], base_revisions: dict[str, int | None] | None = None) -> list[PageInfo]:
     """The live state of each title. Without a given base, an edit is the page's last revision."""
-    titles = list(dict.fromkeys(t.strip().replace("_", " ") for t in titles))
-    bases = base_revisions or {}
+    titles = list(dict.fromkeys(_plain(t) for t in titles))
+    bad = [t for t in titles if not t or re.search(r"[|\[\]{}<>\n]", t)]
+    if bad:
+        raise RuntimeError(f"not a page title: {bad[0]!r}")
+    bases = {_plain(t): revision for t, revision in (base_revisions or {}).items()}
     infos = []
     for start in range(0, len(titles), _BATCH):
         chunk = titles[start:start + _BATCH]
@@ -334,7 +359,10 @@ def verify(infos: list[PageInfo], *, require_media: bool = False, verbose: bool 
     images = ImageChecker(wiki_api.API_URL)
     failed = []
     for info in infos:
-        result = check_page(info, images, error_categories, require_media=require_media, verbose=verbose)
+        try:
+            result = check_page(info, images, error_categories, require_media=require_media, verbose=verbose)
+        except (requests.RequestException, RuntimeError) as error:  # one page must not hide the others
+            result = Result(info.title, failures=[f"NOT CHECKED, the wiki did not render it: {error}"])
         print(result.line(), flush=True)
         if result.failures:
             failed.append(result)
@@ -356,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hours", type=float, help="every page the bot account edited in the last N hours")
     parser.add_argument("--user", default=BOT_ACCOUNT, help=f"with --hours: the account (default {BOT_ACCOUNT})")
     parser.add_argument("--verbose", action="store_true", help="name the tracking categories, not only their number")
+    parser.add_argument("--require-media", action="store_true",
+                        help="fail any game page with no clip and no video, not only a new one")
     parser.add_argument("--api-url", help="another wiki, e.g. http://localhost:8080/api.php")
     args = parser.parse_args(argv)
     if bool(args.titles) == (args.hours is not None):
@@ -368,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
         if bases is not None:
             print(f"{args.user} edited {len(bases)} page(s) in the last {args.hours:g} hours")
         infos = load_infos(bases if bases is not None else args.titles, bases)
-        return 0 if verify(infos, verbose=args.verbose) else 1
+        return 0 if verify(infos, require_media=args.require_media, verbose=args.verbose) else 1
     except (requests.RequestException, RuntimeError) as error:
         print(f"verify_page could not finish: {error}", file=sys.stderr)
         return 2

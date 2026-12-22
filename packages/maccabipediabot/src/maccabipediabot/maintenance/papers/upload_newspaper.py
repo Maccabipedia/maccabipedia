@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import re
+import shlex
 import sys
 import time
 from datetime import date, datetime
@@ -441,7 +442,10 @@ def verify_after(page: str, file_name: str, *, require_media: bool = False) -> i
         print(f"UPLOADED, NOT CHECKED: verify_page could not finish ({error}); run it on the page yourself")
         return 1
     if not fine:
-        print("UPLOADED, BUT THE PAGE IS NOT RIGHT: fix what verify_page names, then run verify_page again")
+        flag = " --require-media" if require_media else ""
+        print(f"UPLOADED, BUT THE PAGE IS NOT RIGHT: fix what is named above, then check again (do not upload):\n"
+              f"  uv run python -m maccabipediabot.maintenance.verify_page{flag} {shlex.quote(page)} "
+              f"{shlex.quote(f'File:{file_name}')}")
         return 1
     return 0
 
