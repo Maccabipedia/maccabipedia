@@ -104,8 +104,9 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
    and the game it is filed under. Fix what it finds.
 2. A person sees the before/after first only when: you used an override flag
    (`--accept-edge`, `--blanks-read`, `--whole-page-because`), the clip replaces one already
-   on the page, the game needs a tier above regular (old-international needs no ask), or the
-   piece is the opponent's celebration. Put those in one report; they
+   on the page, the game needs a tier above regular (old-international needs no ask), or most
+   of the piece is not about Maccabi (the opponent's celebration is one case). Put those in
+   one report; they
    answer by picture, not by reading text.
 3. `--apply` on **one** file. Open it on the wiki.
    `--apply` ends with `verify_page` on the game page and the file. Exit 1 with `UPLOADED, BUT`
