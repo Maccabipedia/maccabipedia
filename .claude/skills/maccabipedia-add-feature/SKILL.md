@@ -118,7 +118,8 @@ In this order — each line needs the one before it:
 ## 10. Announce in the MaccabiPedia Updates Telegram group
 
 Every change that touched the live wiki is announced there; local-only or docs-only
-changes are not. 2–3 lines in Hebrew, plain text, bare URLs: what changed, where, and who
-made it (the script appends `MACCABIPEDIA_AUTHOR`). Write the text to a file, check it
-with `--file <path> --dry-run`, then send with
+changes are not. 2–3 lines in Hebrew: what changed, where, and who made it (the script
+appends `MACCABIPEDIA_AUTHOR`). Links go on words already in the sentence (the page's name,
+"השינוי בתבנית"), written `[words](URL)`, never as a raw URL; no other Markdown works.
+Write the text to a file, check it with `--file <path> --dry-run`, then send with
 `uv run python .claude/scripts/notify_updates.py --file <path>`.
