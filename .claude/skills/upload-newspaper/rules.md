@@ -24,14 +24,14 @@ same params.
   - **legendary**: up to **9**.
   - **old-international**: up to **10**, for any international game before 2000 (friendly,
     Intertoto, European or Asian cup). Press from those years is rare, so every clip that
-    adds something goes up: the opponent's own papers, a photo, a line-up the other
+    adds something goes up: a photo, a line-up or a report the other
     clips lack. Skip only a clip that repeats what the game already has, and stop at 10.
   - **The opponent's own press** (`FOREIGN_PAPERS`, up to **6** per game: a Swiss paper on a game against a
     Swiss club, and so on) has its own cap, **outside the tier's** both ways: it goes
     up even on a full game, and it never takes an Israeli clip's place. The maintainer
     wants the opponent's view on every international game. Its file name keeps the
     paper's own masthead name.
-  The cap counts **every** newspaper file linked to the game, whatever its `סיווג`,
+  The tier cap counts every Israeli newspaper file linked to the game, whatever its `סיווג`,
   whether it was already on the wiki or is newly uploaded. The tool counts them,
   including files linked through an old redirect title. Pick the most informative
   ones (the full match report and lineups first). Ask the maintainer when a game might
@@ -385,8 +385,8 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
 They are listed here so a reader knows they exist. Change them in the code and its tests.
 - Preview published 0–7 days before the game; report or photo 0–14 days after it;
   league table 1–7 days after it (`newspaper_names.py`).
-- Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 newspaper files per game, counting files linked through
-  redirects too. Tables named for their game (volleyball and basketball) don't count.
+- Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
+  redirects too. Tables named for their game (volleyball and basketball) don't count. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
 - Tables: only volleyball and basketball `טבלת ליגה`. Football tables and `טבלת גביע` are refused.
 - Whole page: the crop keeps more than 50% of one page (a landscape scan counts as a
   two-page spread), or a finished `--image` is over 4 MP. Either needs

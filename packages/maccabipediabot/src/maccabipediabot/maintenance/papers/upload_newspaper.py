@@ -330,8 +330,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"linked:    {len(linked)} newspaper file(s) on this game ({cap_note})"
               f"{''.join(chr(10) + '           ' + f for f in linked)}")
         if not args.replace and not clip.is_table and len(existing) >= cap:
-            print(f"AT CAP:    no room for a new file; a swap needs the maintainer's choice"
-                  f" ({args.tier}; ask whether the game is a higher --tier)")
+            hint = "" if foreign else f" ({args.tier}; ask whether the game is a higher --tier)"
+            print(f"AT CAP:    no room for a new file; a swap needs the maintainer's choice{hint}")
         if not args.replace and file_text(file_name) is not None:
             print(f"EXISTS:    {file_name} is already on the wiki; {taken_hint(clip)}")
         if not (args.orig or args.image):

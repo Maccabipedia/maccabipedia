@@ -37,7 +37,8 @@ doesn't have.
   decision from the maintainer, not a new crop.
 - **Cap by tier** (`--tier`, the maintainer decides): regular **3**, iconic **6**, old-international **10** (any international game before 2000: no need to ask),
   legendary **9**. More candidates than room? Show them to the maintainer as pictures
-  and let them choose, or ask whether the game is a higher tier.
+  and let them choose, or ask whether the game is a higher tier. The opponent's press
+  (`FOREIGN_PAPERS`) has its own cap of **6**, outside the tier's.
 - **Volleyball or basketball league table:** a file of its own, outside the cap
   (`--classification "טבלת ליגה"`; `rules.md`, "League tables").
 - **One image per article.** Anything with its own headline in another area of the
