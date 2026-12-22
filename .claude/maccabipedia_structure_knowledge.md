@@ -383,22 +383,73 @@ Each event is one pipe-separated entry in the `|אירועי שחקנים=` para
 - `time` — minute (integer), or empty for lineup events
 - `team` — `מכבי` or `יריבה`
 
-**Valid event types:**
+**Valid event types:** exported from the wiki's `#בחר` switch that turns each string into Cargo
+`Games_Events` numbers. `<other>` is any subtype not listed; where
+its row is not marked invalid, a typo there is stored with no tracking category. After a change to
+that template, re-run the command in the comment (without `--write` it only checks, and exits 1 when
+this table is stale).
 
-| Category | Valid values | Cargo `Games_Events` EventType / SubType |
-|----------|-------------|------------------------------------------|
-| Goals | `גול-רגל`, `גול-פנדל`, `גול-נגיחה`, `גול-עצמי` | 3 / 31 רגל, 35 פנדל, 32 נגיחה, 33 עצמי (the name is the player who scored into their own net, and the team field is that player's own team) |
-| Assists | `בישול-קלאסי`, `בישול-קרן`, `בישול-בעיטה חופשית`, `בישול-סחיטת פנדל`, `בישול-נגיחה` | 4 / 41, 43, 42, 44, 47 |
-| Lineup | `הרכב`, `הרכב-שוער`, `ספסל`, `ספסל-שוער` | 1 / –, 111 · 2 / –, 211 |
-| Substitutions | `מחליף`, `מוחלף` | 5, 6 |
-| Cards | `כרטיס צהוב`, `כרטיס צהוב-ראשון`, `כרטיס צהוב-שני`, `כרטיס אדום` | 7 / 71, 74, 72, 73 |
-| Other | `קפטן` | 9 |
+<!-- event-types:start -->
+<!-- Generated from [[תבנית:קטלוג משחקים/הזנת אירועי משחק לטבלת אירועי משחק]]. Do not edit by hand, run: uv run python -m maccabipediabot.maintenance.events.export_event_types --write -->
 
-Names come from the wiki's `Games_Events_Mapping` / `Games_Sub_Events_Mapping` tables. Watch out: the mapping names 71 "כרטיס צהוב ראשון", but 71 is the plain `כרטיס צהוב`, and `כרטיס צהוב-ראשון` is 74. maccabistats' `parse/maccabipedia/maccabipedia_parser.py` maps them to `YELLOW_CARD` / `FIRST_YELLOW_CARD` / `SECOND_YELLOW_CARD` / `RED_CARD`. The full subtype matrix is in `.claude/lua_modules.md`.
+| Typed event | EventType | SubType | Note |
+|---|---|---|---|
+| `הרכב` / `הרכב-<other>` | 1 | – |  |
+| `הרכב-שוער` | 1 | 111 |  |
+| `ספסל` / `ספסל-<other>` | 2 | – |  |
+| `ספסל-שוער` | 2 | 211 |  |
+| `גול` | 3 | 30 |  |
+| `גול-רגל` | 3 | 31 |  |
+| `גול-נגיחה` | 3 | 32 |  |
+| `גול-עצמי` | 3 | 33 |  |
+| `גול-חופשית` | 3 | 34 |  |
+| `גול-בעיטה חופשית` | 3 | 34 |  |
+| `גול-פנדל` | 3 | 35 | also stores a second event, 8 / 81 |
+| `גול-מספרת` | 3 | 36 |  |
+| `גול-קרן` | 3 | 38 |  |
+| `גול-חזה` | 3 | 39 |  |
+| `גול-לא ידוע` | 3 | 37 |  |
+| `גול-<other>` | 3 | 30 | **invalid**, page lands in `קטגוריה:שחקנים עם תיוג שער לא חוקי` |
+| `בישול` | 4 | 40 |  |
+| `בישול-קלאסי` | 4 | 41 |  |
+| `בישול-חופשית` | 4 | 42 |  |
+| `בישול-בעיטה חופשית` | 4 | 42 |  |
+| `בישול-קרן` | 4 | 43 |  |
+| `בישול-סחיטת פנדל` | 4 | 44 | also stores a second event, 8 / 84 |
+| `בישול-חוץ` | 4 | 45 |  |
+| `בישול-לא ידוע` | 4 | 46 |  |
+| `בישול-נגיחה` | 4 | 47 |  |
+| `בישול-<other>` | 4 | 40 | **invalid**, page lands in `קטגוריה:שחקנים עם תיוג בישול לא חוקי` |
+| `מחליף` / `מחליף-<other>` | 5 | – |  |
+| `מוחלף` / `מוחלף-<other>` | 6 | – |  |
+| `כרטיס צהוב` / `כרטיס צהוב-<other>` | 7 | 71 |  |
+| `כרטיס צהוב-שני` | 7 | 72 |  |
+| `כרטיס צהוב-ראשון` | 7 | 74 |  |
+| `כרטיס אדום` / `כרטיס אדום-<other>` | 7 | 73 |  |
+| `פנדל` / `פנדל-<other>` | 8 | – |  |
+| `פנדל-החמצה` | 8 | 82 |  |
+| `פנדל-עצירה` | 8 | 83 |  |
+| `קפטן` / `קפטן-<other>` | 9 | – |  |
+| `נבדל` / `נבדל-<other>` | 20 | – |  |
+| `הכרעה` / `הכרעה-<other>` | 12 | – |  |
+| `הכרעה-גול` | 12 | 121 |  |
+| `הכרעה-החטאה` | 12 | 122 |  |
+| `מבוטל` / `מבוטל-<other>` | 13 | – |  |
+| `מבוטל-גול` | 13 | 131 |  |
+| `מבוטל-גול_בפנדל` | 13 | 132 |  |
+| `מבוטל-גול_עצמי` | 13 | 133 |  |
+| any other main type | – | – | **invalid**, page lands in `קטגוריה:משחקים המכילים אירוע לא תקין` |
+<!-- event-types:end -->
+
+- `גול-עצמי`: the name is the player who scored into their own net, and the team field is that player's own team.
+- **Yellow cards:** 71 is the plain `כרטיס צהוב`, and `כרטיס צהוב-ראשון` is 74, although the wiki's `Games_Sub_Events_Mapping` names 71 "כרטיס צהוב ראשון". maccabistats' `parse/maccabipedia/maccabipedia_parser.py` maps 71 / 74 / 72 / 73 to `YELLOW_CARD` / `FIRST_YELLOW_CARD` / `SECOND_YELLOW_CARD` / `RED_CARD`.
+- `Games_Events_Mapping` / `Games_Sub_Events_Mapping` hold only descriptions of the numbers, and not for all of them. The template's edit guide has wrong numbers for `נבדל` and `הכרעה`. Trust this table.
 
 **Two-yellows sending-off:** written as `כרטיס צהוב-ראשון` + `כרטיס צהוב-שני`, with **no** separate `כרטיס אדום`. The club site shows it as one `yellow-red.png` icon on the squad page plus a `secondyellow` event on the events page (which lists events **newest first**); its parser maps both to `FIRST/SECOND_YELLOW_CARD`.
 
 **Common invalid/legacy types and their correct replacements:**
+
+(Hand-written. `גול`, `בישול` and `גול-חופשית` are accepted, see the table above: `גול` and `בישול` mean the kind is not known, so replace them only when a source shows it, and `גול-חופשית` is a free-kick goal: leave it.)
 
 | Invalid (found in old pages) | Replace with |
 |-----------------------------|-------------|

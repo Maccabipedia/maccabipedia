@@ -388,7 +388,7 @@ proves it can fail.
   and `אברהם לוי` on 1975-03-01 is 2 and 2 — where a leak is invisible in the
   total and only the per-side comparison catches it.
 - **The event/subtype matrix.** Subtype numbers are namespaced by their event:
-  3 → 30–39, 4 → 40–46, 7 → 71–74, 8 → 81–84, 13 → 131–133, and 1/2 carry both
+  3 → 30–39, 4 → 40–47, 7 → 71–74, 8 → 81–84, 13 → 131–133, and 1/2 carry both
   NULL and 111/211. **No subtype number is used under two event types**, so a
   subtype filter is unambiguous.
 - **`ללא תת אירוע` drops NULL subtypes too.** `SubType != 33` cannot match a
