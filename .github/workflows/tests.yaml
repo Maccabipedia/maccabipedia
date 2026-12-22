@@ -17,6 +17,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - name: Install dependencies
         run: uv sync
+      - name: Install pdfinfo (save_newspaper checks PDFs with it)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Run tests
         run: uv run pytest -v
 
