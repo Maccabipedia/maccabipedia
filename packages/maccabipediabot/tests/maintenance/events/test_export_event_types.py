@@ -2,6 +2,10 @@ from pathlib import Path
 
 import pytest
 
+from maccabipediabot.common.maccabistats_player_event import (
+    maccabistats_events_to_maccabipedia_events,
+    maccabistats_sub_events_to_maccabipedia_events,
+)
 from maccabipediabot.maintenance.events.export_event_types import (
     END_MARKER,
     START_MARKER,
@@ -135,3 +139,11 @@ def test_replace_between_markers():
         f"before\n{START_MARKER}\nnew\n{END_MARKER}\nafter"
     with pytest.raises(ValueError, match="markers"):
         replace_between_markers("no markers here", "x")
+
+
+def test_wiki_accepts_every_string_the_bot_writes():
+    rows, _ = parse_event_rows(TEMPLATE)
+    accepted = {typed for row in rows if not row.tracking_category for typed in row.typed.split(" / ")}
+    written = set(maccabistats_events_to_maccabipedia_events.values())
+    written |= {f"גול-{sub}" for sub in maccabistats_sub_events_to_maccabipedia_events.values() if sub}
+    assert written - accepted == set()
