@@ -50,7 +50,7 @@ A `format=template` value used **as a page name** must be decoded first
 `titlematch=` take it literally and match nothing. DPL `category=` decodes it,
 so the old gallery icons worked while the title-win `titlematch` check hid the
 trophy on all 6 בית"ר title wins until 2026-09-22 (card 583). Apostrophes
-arrive raw (PHP 7.4 `htmlspecialchars` default), so `'` names were never hit.
+arrive raw (PHP 7.4 `htmlspecialchars` default), so `'` names were never hit. PHP 8.1 changes that: `.claude/php81_upgrade_checklist.md`.
 
 **Writing a WHERE by hand:**
 - A literal quote works when escaped or single-quoted (`"בית\"ר"`,
