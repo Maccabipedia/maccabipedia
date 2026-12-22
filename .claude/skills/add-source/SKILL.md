@@ -1,6 +1,6 @@
 ---
 name: add-source
-description: Use when told to crawl, scan or mine a site, archive, database or book for MaccabiPedia ("here is a new site, crawl it"), or to finish or re-check a crawl's findings before the owner sees them. You write only the fetcher and parser; the shared scripts compare with the wiki, open every source as a reader would, count the items and make the cards. Not for uploading newspaper clips or videos (their own skills).
+description: Use when told to crawl, scan or mine a site, archive, database or book for MaccabiPedia ("here is a new site, crawl it"), or to finish or re-check a crawl's findings before the owner sees them. You write only the fetcher and parser; the shared scripts compare with the wiki, open every source as a reader would, count the items and make the cards; then the source itself goes into our two source lists. Not for uploading newspaper clips or videos (their own skills).
 ---
 
 # Add a source
@@ -12,10 +12,14 @@ fit your source, change the shared code in a PR; do not write a private copy of 
 What may be written to the wiki, and who checks it: `CLAUDE.md` section 0. This skill adds no
 approval of its own.
 
+A source is added when three things are true: its findings were checked and handed over, the
+approved ones are on the wiki, and the source itself is in our two lists (step 6).
+
 ## 1. Before crawling
 
 - Grep `.claude/maccabipedia_research_sources.md` for the site. It may be crawled already, and
   its entry says how and with what traps.
+- Start its entry for step 6 now, and add to it as you learn how the site works.
 - Get the number of items first (a sitemap, an index, the archive's CDX list). Without it nobody
   can say what was missed.
 - Read five items of each kind by eye, then write the parser.
@@ -76,8 +80,41 @@ the season's. Read the pieces, and see the articles rules in `.claude/data_rulin
   its docstring has the rest. It runs `verify_page` after each save.
 - Upload a row's clip with its edit (`upload-newspaper` skill).
 
-## 6. Register the source
+## 6. Add the source to our two lists
 
-Add it to `.claude/maccabipedia_research_sources.md` (what it holds, its address patterns, its
-traps, where it is wrong) and to the wiki page `מקורות שימושיים`, then run
-`uv run python .claude/scripts/research_sources_sync.py`.
+**The job is not done until the source is in both**, also when the crawl found little: "crawled,
+nothing on Maccabi before 1990" saves the next session a day. Same for each `new_source` finding
+the owner said yes to, even if nobody crawls it yet; say so in its entry.
+
+**In the repo**, `.claude/maccabipedia_research_sources.md`, under its sport (or "Cross-sport
+sources"). It is written for the next session that needs a fact, so it can go straight to the right
+page. Keep notes while you crawl; the hamaccabi.com and maccabifans.co.il entries are good models.
+- **What it is**: name, a link that opens, who made it, the years it really covers, and when the
+  domain changed hands, if it did.
+- **What it holds, by address**: one line for each kind of page, with its URL pattern, how many
+  there are, and which fields it gives (crowd, referee, line-ups, minutes, photos).
+- **How to read it**: where the full index is, the encoding, a hidden API, the pace it tolerates.
+- **How far to trust it**: press, official record, book or fan site; what you compared it with and
+  how often it was wrong, and in which fields.
+- **Traps**: what cost you time. Scores written the other way round, ids used twice, photos that
+  were never archived.
+- **What was done and what is left**: the parts crawled, the totals line, the parts nobody opened.
+  Write it so it stays true; the state of a batch still waiting for answers does not belong here.
+
+A trap that would hit any crawl goes in this skill or in the shared code, not in the entry.
+
+**On the wiki**, [מקורות שימושיים](https://www.maccabipedia.co.il/מקורות_שימושיים), in the box of
+its sport (כללי / כדורגל / כדורסל / כדורעף / כדוריד) and under the fitting sub-heading. It is
+written for readers and editors: one line in Hebrew, saying what they will find there.
+
+```
+* [https://web.archive.org/web/2005/http://www.hamaccabi.com/ hamaccabi.com] (2004–2013) - אתר האוהדים "המכבי דוט קום", כדורגל וכדורסל: כ-250 סיקורי משחקים, כרטיסי שחקנים וגלריות
+```
+
+- Readers see this text, so show the owner the exact line first (`CLAUDE.md` section 0.1). Ask
+  about it together with the cards, not as a separate round.
+- `wiki_apply` does not edit this page. Use a one-off script with a dry run that adds only your
+  line, then run `verify_page` on the page.
+
+**Then check that the lists match**: `uv run python .claude/scripts/research_sources_sync.py` must
+print `in sync`. The repo entry goes in a PR, merged right after the wiki line is up.
