@@ -2,7 +2,8 @@
 
 You choose what to keep on the page (by eye, in a crop spec); this tool builds the file
 name and page text from strict params, checks the crop's edges, the per-game cap and the
-dates, and only then uploads. Dry run by default; ``--apply`` uploads. Rules and their
+dates, and only then uploads. Dry run by default; ``--apply`` uploads, then checks the page
+and the file with ``verify_page`` (exit 1 when they are not right). Rules and their
 reasons: `.claude/skills/upload-newspaper/rules.md`.
 
     uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \\
@@ -28,6 +29,7 @@ from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 
+import requests
 from PIL import Image
 
 from maccabipediabot.common.maccabipedia_http import build_maccabipedia_session
@@ -371,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     target = rename_target(args.replace, clip, args.rename) if args.replace else None
     if target:
         rename(file_name, target, game_page)
-    return 0
+    return verify_after(game_page, target or file_name, require_media=True)
 
 
 def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
@@ -426,6 +428,21 @@ def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
         upload_file(site, file_name, data, file_text(file_name) if args.replace else clip.page_text, comment)
     purge_pages(site, [args.about, f"File:{file_name}"])
     print(f"uploaded: https://www.maccabipedia.co.il/File:{file_name.replace(' ', '_')}")
+    return verify_after(args.about, file_name)
+
+
+def verify_after(page: str, file_name: str, *, require_media: bool = False) -> int:
+    """Look at the page and the file the way a reader gets them. The upload already happened,
+    so whatever goes wrong here says so: running --apply again is not the fix."""
+    from maccabipediabot.maintenance.verify_page import verify_untouched
+    try:
+        fine = verify_untouched([page, f"File:{file_name}"], require_media=require_media)
+    except (requests.RequestException, RuntimeError) as error:
+        print(f"UPLOADED, NOT CHECKED: verify_page could not finish ({error}); run it on the page yourself")
+        return 1
+    if not fine:
+        print("UPLOADED, BUT THE PAGE IS NOT RIGHT: fix what verify_page names, then run verify_page again")
+        return 1
     return 0
 
 
@@ -458,7 +475,7 @@ def rename_only(args: argparse.Namespace, clip: NewspaperClip, game_page: str) -
         print("dry run: the rename passes; add --apply to rename")
         return 0
     rename(args.replace, target, game_page)
-    return 0
+    return verify_after(game_page, target, require_media=True)
 
 
 def rename_target(file_name: str, clip: NewspaperClip, force: bool = False) -> str | None:

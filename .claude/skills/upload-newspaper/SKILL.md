@@ -103,6 +103,9 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
    kept area outlined, with the crop next to it. For several clips, put them in one
    report. They answer by picture, not by reading text.
 2. After their OK: `--apply` on **one** file. Open it on the wiki.
+   `--apply` ends with `verify_page` on the game page and the file. Exit 1 with `UPLOADED, BUT`
+   means the file is up and something shows wrong: fix what it names (a thumbnail that answers
+   404 comes with the fix) and run `verify_page` again, not the upload.
 3. Then the rest, one run per file. To fix a file the bot already uploaded, use
    `--replace "<existing name>"`, which uploads a new version under the same name.
 4. Tell Oren what changed (CLAUDE.md, "Telling the Updates Group What Changed").
