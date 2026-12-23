@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 # (50 for regular accounts, 500 for bots). Stay at 50 so the bulk call works
 # regardless of the account's rights.
 _PURGE_CHUNK_SIZE = 50
+_FILE_PREFIXES = ("file:", "image:", "קובץ:", "תמונה:")
 
 
 def purge_pages(
@@ -25,6 +26,10 @@ def purge_pages(
     ``chunk_size``. This issues one HTTP request per chunk instead of one per
     page (the per-page approach the football/volleyball bots used to carry).
 
+    Files go first, in requests of their own. Purging a file deletes its thumbnails and
+    purging a page that shows it writes them again, so the pages must come last. Inside one
+    request MediaWiki picks the order, and it took the page first: the image came out broken.
+
     Returns the number of unique pages submitted for purging.
     """
     # Dedup + sort here (not just relying on purgepages' own set()) so the
@@ -38,8 +43,11 @@ def purge_pages(
         return len(titles)
 
     logger.info("Purging %d pages with forcelinkupdate=true", len(titles))
-    for start in range(0, len(titles), chunk_size):
-        chunk = titles[start:start + chunk_size]
+    files = [title for title in titles if title.lower().startswith(_FILE_PREFIXES)]
+    others = [title for title in titles if title not in files]
+    chunks = [group[start:start + chunk_size]
+              for group in (files, others) for start in range(0, len(group), chunk_size)]
+    for chunk in chunks:
         # redirects=True purges a redirect's target (a season or date page linked through
         # a short redirect like "2024/25"); without it only the redirect page is purged.
         if not site.purgepages(chunk, forcelinkupdate=True, redirects=True):

@@ -29,7 +29,9 @@ same params.
   - **The opponent's own press** (`FOREIGN_PAPERS`, up to **6** per game: a Swiss paper on a game against a
     Swiss club, and so on) has its own cap, **outside the tier's** both ways: it goes
     up even on a full game, and it never takes an Israeli clip's place. The maintainer
-    wants the opponent's view on every international game. Its file name keeps the
+    wants the opponent's view on every international game. That is the opponent's press on
+    the game itself; a story where Maccabi is not the subject (their hotel, their ticket
+    sales) follows its own ruling in `.claude/data_rulings.md`. Its file name keeps the
     paper's own masthead name.
   The tier cap counts every Israeli newspaper file linked to the game, whatever its `סיווג`,
   whether it was already on the wiki or is newly uploaded. The tool counts them,
@@ -191,7 +193,9 @@ same params.
     report; one that runs under the report's banner in the same block stays with it;
   - every other story on the same page or spread: read them all, because a story
     written from the opponent's side (their hotel, their ticket sales) is still about
-    this game; check boxes right under your crop and items outside a frame;
+    this game; whether such a story goes up is a ruling in `.claude/data_rulings.md` (it
+    depends on the opponent and the paper's age); check boxes right under your crop and
+    items outside a frame;
   - a column that ends mid-word with no continuation note is unfinished: record it;
   - the rest of the issue: run the text-layer search over the day's pages
     (`search_newspaper_archive --date … --terms <opponent>`).
@@ -263,7 +267,9 @@ same params.
   no game-date checks; every crop check still runs. Never tie such a piece to an
   unrelated senior game. Which bullet applies: a piece about the senior team's games (a
   cup cancelled, a ruling) has a nearest game, so it is the bullet above; a piece about a
-  team that has no game pages (youth, children) is this one. A better version of such a
+  team that has no game pages (youth, children) is this one. So is a piece about one senior
+  game that was fixed but never played, when the text of the `--about` page tells its story
+  and links the clip (the Netanya league game of 21.2.1948; the maintainer, 2026-12-23). A better version of such a
   file: the same params plus `--replace "<file>"`. The tool checks that the file already
   has `ללא משחק=כן`, links the same `--about` page and is the same paper, date and
   `סיווג`; its page text stays.
@@ -315,11 +321,11 @@ same params.
   link to a redirect (the old spaced title) passes them silently. That is why the tool
   refuses a redirect as the game page.
 
-## League tables (volleyball and basketball)
+## League tables
 
 The standings printed after a game, one file per game (`--classification "טבלת ליגה"`).
 - **Name:** by the game date, which the tool builds: `טבלה לאחר משחק כדורעף DD-MM-YYYY.jpg`
-  or `טבלת משחק כדורסל DD-MM-YYYY.jpg`. The game page finds the table by this exact name
+  or `טבלת משחק כדורסל DD-MM-YYYY.jpg` (football: below). The game page finds the table by this exact name
   and shows it apart from the newspaper gallery, so a table is outside the cap.
   `קטגוריה:משחקי כדורעף ללא טבלה לאחר משחק` lists the volleyball games still missing one.
 - **Where:** in the paper 1–7 days after the game, beside the round's report (volleyball:
@@ -330,8 +336,14 @@ The standings printed after a game, one file per game (`--classification "טבל
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
   `--replace`.
-- **Not here:** football links its table from the game page (`|טבלת ליגה=`), and cup
-  tables stay with their report; the tool refuses both as table files.
+- **Football:** the file is named for the league, round and season, which the tool reads from the
+  game page: `טבלת ליגה לאחר מחזור N עונת YYYY-YY.jpg`. A league that ran beside the top one adds
+  its name at the end (`טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg`; the maintainer, 2026-12-23).
+  Never `טבלת ליגת …`: the press gallery leaves tables out by the words `טבלת ליגה`, so such a
+  file shows twice.
+  The page shows the file named in its `|טבלת ליגה=`, and `--apply` fills that field. A
+  competition with no agreed name, or a page that already names another table, is refused.
+- **Not here:** cup tables stay with their report; the tool refuses them as table files.
 
 ## Volleyball
 
@@ -386,8 +398,8 @@ They are listed here so a reader knows they exist. Change them in the code and i
 - Preview published 0–7 days before the game; report or photo 0–14 days after it;
   league table 1–7 days after it (`newspaper_names.py`).
 - Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
-  redirects too. Tables named for their game (volleyball and basketball) don't count. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
-- Tables: only volleyball and basketball `טבלת ליגה`. Football tables and `טבלת גביע` are refused.
+  redirects too. League tables don't count, in any sport. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
+- Tables: `טבלת ליגה` only; `טבלת גביע` is refused, and so is renaming a football table.
 - Whole page: the crop keeps more than 50% of one page (a landscape scan counts as a
   two-page spread), or a finished `--image` is over 4 MP. Either needs
   `--whole-page-because`.

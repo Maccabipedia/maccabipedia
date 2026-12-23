@@ -15,6 +15,9 @@ Find every piece first, then decide which ones to upload (`rules.md`, "Find all 
 game's coverage"):
 - The scan: `.claude/newspaper_archives.md`, which covers the search script and which
   archive has what.
+- A page you fetched or were given: `save_newspaper` files it in the archive on the Drive and
+  prints its path; crop from that path. Never pick a folder for it yourself
+  (`newspaper_archives.md`, "Saving a downloaded page").
 - On the page: continuation notes (`(המשך בעמוד N)`, `(סוף בעמוד אחרון)`), the facing
   page of a spread, a second headline in the same block, a story from the opponent's
   side, a box just below the article, a column that ends mid-word.
@@ -39,7 +42,7 @@ doesn't have.
   legendary **9**. More candidates than room? Show them to the maintainer as pictures
   and let them choose, or ask whether the game is a higher tier. The opponent's press
   (`FOREIGN_PAPERS`) has its own cap of **6**, outside the tier's.
-- **Volleyball or basketball league table:** a file of its own, outside the cap
+- **League table:** a file of its own, outside the cap
   (`--classification "טבלת ליגה"`; `rules.md`, "League tables").
 - **One image per article.** Anything with its own headline in another area of the
   page is its own file; sub-headlines under the article's own headline stay with it. A box

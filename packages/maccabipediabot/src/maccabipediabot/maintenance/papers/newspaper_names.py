@@ -20,20 +20,81 @@ from datetime import date
 
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
-# Papers the main uploaders use, by file count. A new paper is added here on purpose,
-# so a typo ("ידיעות אחרונת") cannot create a new spelling on the wiki.
-KNOWN_PAPERS = (
-    "מעריב", "דבר", "ידיעות אחרונות", "חדשות הספורט", "על המשמר", "הארץ", "הבקר", "חרות",
-    "למרחב", "פנדל", "זמנים", "ספורט ישראל", "חדשות", "ישראל היום", "קול העם", "עולם הספורט",
-    "הדור", "ספורט הבקר", "אספקלריה של הספורט", "הצופה", "חדשות הערב", "שערים", "המשקיף", "דאר היום",
-    "The Palestine Bulletin",
+# How a paper's files in the newspaper archive on the Drive start. Each paper keeps the form its
+# folder already has; the date-and-name form is the one most of the daily papers there use.
+ISO = "{date:%Y-%m-%d}"
+MONTH_FIRST = "{date:%m-%d-%Y}"
+MONTH_FIRST_AND_NAME = "{date:%m-%d-%Y}_{paper}"
+
+
+@dataclass(frozen=True)
+class Paper:
+    """One paper: its name on the wiki, and where its scans go in the newspaper archive.
+
+    ``country`` marks a paper from abroad: the archive files it under that country, and on
+    the wiki it counts as the opponent's press. ``pages_folder`` and ``issues_folder`` are for a
+    paper whose archive keeps single pages apart from full issues. ``not_archived_because``
+    is set when its scans are not filed by date, so ``save_newspaper`` refuses it.
+    """
+    name: str
+    country: str = ""
+    archive_name: str = MONTH_FIRST_AND_NAME
+    pages_folder: str = ""
+    issues_folder: str = ""
+    not_archived_because: str = ""
+
+
+# Every paper the tools know. A new paper is one line here, added on purpose, so a typo
+# ("ידיעות אחרונת") cannot create a new spelling on the wiki or a new folder in the archive.
+# upload_newspaper takes the name; save_newspaper also takes the archive folder from it.
+PAPERS = (
+    Paper("מעריב"),
+    Paper("דבר"),
+    Paper("ידיעות אחרונות", archive_name=ISO, pages_folder="עמודים בודדים", issues_folder="עיתונים מלאים"),
+    Paper("חדשות הספורט", archive_name=MONTH_FIRST),
+    Paper("על המשמר"),
+    Paper("הארץ"),
+    Paper("הבקר"),
+    Paper("חרות"),
+    Paper("למרחב"),
+    Paper("פנדל", not_archived_because="its archive (ארכיונים/מגזין פנדל) is by issue number, not by date"),
+    Paper("זמנים"),
+    Paper("ספורט ישראל", archive_name=MONTH_FIRST),
+    Paper("חדשות"),
+    Paper("ישראל היום"),
+    Paper("קול העם"),
+    Paper("עולם הספורט"),
+    Paper("הדור"),
+    Paper("ספורט הבקר", archive_name=MONTH_FIRST),
+    Paper("אספקלריה של הספורט", archive_name=MONTH_FIRST),
+    Paper("הצופה"),
+    Paper("חדשות הערב"),
+    Paper("שערים"),
+    Paper("המשקיף"),
+    Paper("דאר היום"),
+    Paper("The Palestine Bulletin"),
+    Paper("The Palestine Post"),
+    # Papers from the opponent's country, under their own name as printed on the masthead.
+    Paper("Thuner Tagblatt", country="שווייץ", archive_name=ISO),
+    Paper("Bieler Tagblatt", country="שווייץ", archive_name=ISO),
+    Paper("Die Tat", country="שווייץ", archive_name=ISO),
+    Paper("Berner Tagwacht", country="שווייץ", archive_name=ISO),
+    Paper("Arbeiter-Zeitung", country="אוסטריה", archive_name=ISO),
+    Paper("Alþýðublaðið", country="איסלנד", archive_name=ISO),
+    Paper("DV", country="איסלנד", archive_name=ISO),
+    Paper("Morgunblaðið", country="איסלנד", archive_name=ISO),
+    Paper("Tíminn", country="איסלנד", archive_name=ISO),
+    Paper("De Telegraaf", country="הולנד", archive_name=ISO),
+    Paper("De Waarheid", country="הולנד", archive_name=ISO),
+    Paper("Trouw", country="הולנד", archive_name=ISO),
+    Paper("Deli Hírlap", country="רומניה", archive_name=ISO),
 )
-# Papers from the opponent's country, under their own name as printed on the masthead. They
-# have a cap of their own, outside the tier's both ways: the maintainer wants the opponent's
-# view on every international game (2026-12-22), and they never push out an Israeli clip.
-FOREIGN_PAPERS = ("Thuner Tagblatt", "Bieler Tagblatt", "Die Tat")
+KNOWN_PAPERS = tuple(p.name for p in PAPERS)
+# The opponent's press has a cap of its own, outside the tier's both ways: the maintainer wants
+# the opponent's view on every international game (2026-12-22), and it never pushes out an
+# Israeli clip.
+FOREIGN_PAPERS = tuple(p.name for p in PAPERS if p.country)
 FOREIGN_CAP = 6
-KNOWN_PAPERS += FOREIGN_PAPERS
 
 # The values the tagging templates accept.
 CLASSIFICATIONS = (
@@ -61,9 +122,18 @@ MAX_DAYS_AFTER_GAME = 14
 # A league table is named for its game: the volleyball and basketball game templates find it
 # by this exact name and show it apart from the newspaper gallery, so a table is outside the
 # cap. It runs 1-7 days after the game (109 of 116 basketball tables: 1-3 days); later, it
-# may show the next round. Football links a table from the game page instead (|טבלת ליגה=).
-TABLE_PREFIXES = {Sport.VOLLEYBALL: "טבלה לאחר משחק כדורעף ", Sport.BASKETBALL: "טבלת משחק כדורסל "}
+# may show the next round. A football table is named for its league, round and season, and the
+# game page names the file in |טבלת ליגה=.
+TABLE_PREFIXES = {Sport.VOLLEYBALL: "טבלה לאחר משחק כדורעף ", Sport.BASKETBALL: "טבלת משחק כדורסל ",
+                  Sport.FOOTBALL: "טבלת ליג"}
 TABLE_DAYS_AFTER_GAME = (1, 7)
+FOOTBALL_TABLE_FIELD = "טבלת ליגה"
+
+# What a football table's name ends with, by competition: nothing for the top league, the
+# league's own name for one that ran beside it. A new one is a naming decision: ask the
+# maintainer. Every name starts "טבלת ליגה": the game page's press gallery leaves out files by
+# those exact words, so "טבלת ליגת ..." would show there too.
+FOOTBALL_TABLE_ENDINGS = {"ליגת העל": "", "ליגה לאומית": "", "ליגה א": "", "ליגת החירום": " - ליגת החירום"}
 
 MAX_FILE_NAME_BYTES = 240  # MediaWiki's title limit is 255 bytes, minus "File:" and slack
 
@@ -76,6 +146,28 @@ class NewspaperClipError(ValueError):
 
 
 @dataclass(frozen=True)
+class LeagueRound:
+    """Which football league table this is, as the game page itself says it."""
+    competition: str  # מפעל
+    stage: str        # שלב במפעל, "מחזור N"
+    season: str       # עונה, "YYYY/YY"
+
+    def __post_init__(self) -> None:
+        if self.competition not in FOOTBALL_TABLE_ENDINGS:
+            raise NewspaperClipError(f"no file name is agreed for a table of {self.competition!r}; known: "
+                                     f"{', '.join(FOOTBALL_TABLE_ENDINGS)}. Ask the maintainer for one")
+        if not re.fullmatch(r"מחזור \d+", self.stage):
+            raise NewspaperClipError(f"the game page's שלב במפעל is {self.stage!r}; a league table needs 'מחזור N'")
+        if not re.fullmatch(r"\d{4}/\d\d", self.season):
+            raise NewspaperClipError(f"the game page's עונה is {self.season!r}; a league table needs 'YYYY/YY'")
+
+    @property
+    def file_name(self) -> str:
+        return (f"טבלת ליגה לאחר {self.stage} עונת {self.season.replace('/', '-')}"
+                f"{FOOTBALL_TABLE_ENDINGS[self.competition]}.jpg")
+
+
+@dataclass(frozen=True)
 class NewspaperClip:
     paper: str
     publish_date: date
@@ -85,16 +177,19 @@ class NewspaperClip:
     game_date: date
     game_page: str
     description: str = ""
+    league_round: LeagueRound | None = None  # a football league table only
 
     def __post_init__(self) -> None:
         validate(self)
 
     @property
     def is_table(self) -> bool:
-        return self.sport in TABLE_PREFIXES and self.classification == "טבלת ליגה"
+        return self.classification == "טבלת ליגה"
 
     @property
     def file_name(self) -> str:
+        if self.league_round:
+            return self.league_round.file_name
         if self.is_table:
             return f"{TABLE_PREFIXES[self.sport]}{self.game_date:%d-%m-%Y}.jpg"
         # Football names carry no sport word (nor competition or venue mark); basketball and
@@ -174,7 +269,7 @@ NO_GAME_SPORTS = (Sport.FOOTBALL,)
 def _check_paper(paper: str) -> None:
     if paper not in KNOWN_PAPERS:
         raise NewspaperClipError(f"unknown paper {paper!r}; known: {', '.join(KNOWN_PAPERS)} "
-                                 f"(a genuinely new paper is added to KNOWN_PAPERS on purpose)")
+                                 f"(a genuinely new paper is a line in PAPERS, added on purpose)")
 
 
 def _check_description(description: str, required: bool = False) -> None:
@@ -201,11 +296,12 @@ def validate(clip: NewspaperClip) -> None:
     if clip.classification not in CLASSIFICATIONS:
         raise NewspaperClipError(f"סיווג {clip.classification!r} is not a template value; "
                                  f"use one of: {', '.join(CLASSIFICATIONS)}")
-    if clip.classification in ("טבלת ליגה", "טבלת גביע") and not clip.is_table:
-        raise NewspaperClipError(f"{clip.classification} in {clip.sport.value}: this tool uploads game "
-                                 f"clips and volleyball and basketball league tables only")
+    if clip.classification == "טבלת גביע":
+        raise NewspaperClipError("טבלת גביע: this tool uploads game clips and league tables only")
+    if (clip.league_round is not None) != (clip.is_table and clip.sport is Sport.FOOTBALL):
+        raise NewspaperClipError("a football league table, and only it, is named by the game page's league round")
     if clip.is_table and clip.description:
-        raise NewspaperClipError("a game has one league table, named by its date; drop --description")
+        raise NewspaperClipError("a game has one league table, whose name the tool builds; drop --description")
     _check_text("opponent", clip.opponent)
     _check_description(clip.description)
     _check_dates(clip)

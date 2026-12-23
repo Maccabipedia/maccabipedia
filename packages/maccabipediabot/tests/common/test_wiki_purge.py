@@ -70,3 +70,12 @@ def test_dry_run_submits_nothing():
     submitted = purge_pages(site, ["אבי כהן", "ערן זהבי"], dry_run=True)
     assert submitted == 2
     assert site.calls == []
+
+
+def test_files_go_first_in_their_own_requests():
+    """A file's purge deletes its thumbnails; the page that shows it has to be purged after."""
+    site = StubSite()
+    game = 'משחק:16-04-2006 מכבי תל אביב נגד בית"ר ירושלים - ליגת העל'
+    files = ["file:ב.jpg", "קובץ:א.jpg", "תמונה:ג.jpg"]
+    assert purge_pages(site, [game, "2005/06", *files], chunk_size=2) == 5
+    assert [titles for titles, _ in site.calls] == [["file:ב.jpg", "קובץ:א.jpg"], ["תמונה:ג.jpg"], ["2005/06", game]]
