@@ -1,12 +1,14 @@
 """Season pages find their tables by fields on the table's own page.
 
     uv run python infra/season_pages/season_tables.py --wiki prod plan --out plan.json
+    uv run python infra/season_pages/season_tables.py --wiki prod helpers [--apply]
     uv run python infra/season_pages/season_tables.py --wiki prod candidates --out DIR
     uv run python infra/season_pages/season_tables.py --wiki prod compare-renderers --candidates DIR
     uv run python infra/season_pages/season_tables.py --wiki prod compare --sport כדורגל --candidates DIR
     uv run python infra/season_pages/season_tables.py --wiki prod fill --plan plan.json [--only TEXT] [--apply]
     uv run python infra/season_pages/season_tables.py --wiki prod categories --plan plan.json [--apply]
     uv run python infra/season_pages/season_tables.py --wiki prod strip [--only TEXT] [--apply]
+    uv run python infra/season_pages/season_tables.py --wiki prod undo --log LOG [--apply]
 
 A table page names its season, its competition and its title (`עונה`, `מפעל`, `כותרת`, and
 `מספר שלב` when two tables of one competition come out in the wrong order). The renderer puts
@@ -15,6 +17,7 @@ every table in the category. The wiki texts are in wiki_pages/.
 
 plan              - reads every table page and says which fields it gets. Refuses when a table's
                     competition is unknown, or when the new order would differ from today's.
+helpers           - creates or updates the three helper templates.
 candidates        - writes the renderers and season templates, built from the live texts, for
                     switch_template_prod.py.
 compare-renderers - every table must render byte for byte the same with the new renderers.
@@ -24,9 +27,11 @@ compare           - every season page, old season template against the new one: 
 fill              - adds the fields to the table pages.
 categories        - creates the category page of every season, and the tracking categories.
 strip             - removes the old `טבלה משתנה` parameters from the basketball season pages.
+                    Refuses until the basketball season template is switched.
+undo              - puts back every page a log says was edited, unless someone edited it since.
 
-fill, categories and strip write nothing without --apply, log every page they save, and stop at
-the first refusal. The rollout order is in .claude/season_page_tables.md.
+The five that write do nothing without --apply, log every page before saving it, and stop at the
+first refusal. Give each job its own --log, so undo takes back one job. The rollout order is in .claude/season_page_tables.md.
 """
 from __future__ import annotations
 
@@ -35,6 +40,7 @@ import json
 import re
 import sys
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -223,8 +229,13 @@ def _cut(text: str, start: str, end: str, new: str, page: str) -> str:
     return text[:begin] + new + text[text.index(end, begin):]
 
 
+def is_switched(live: str) -> bool:
+    """Whether a renderer or a season template already works by the fields."""
+    return 'שיוך טבלה לעונה |' in live or '{{טבלאות עונה |' in live
+
+
 def renderer_candidate(live: str, sport: Sport) -> str:
-    if 'שיוך טבלה לעונה' in live:
+    if is_switched(live):
         raise ValueError(f'{sport.renderer} already assigns its tables')
     call = (f'<includeonly><!--\n\n-->{{{{שיוך טבלה לעונה |ענף={sport.name} |עונה={{{{{{עונה|}}}}}}'
             ' |מפעל={{{מפעל|}}} |כותרת={{{כותרת|}}} |מספר שלב={{{מספר שלב|}}} }}<!--\n-->')
@@ -245,7 +256,7 @@ RECORDS = '--><div class="players-records-container"'
 def season_template_candidate(live: str, sport: Sport) -> str:
     """The live season template, showing whatever tables the season's category holds."""
     page = sport.season_template
-    if 'טבלאות העונה' in live:
+    if is_switched(live):
         raise ValueError(f'{page} already shows its tables by category')
     load = LOAD.format(sport=sport.name)
     league_exists = f'-->{{{{#קיים: תבנית: {sport.league_prefix}{{{{#var: עונה להצגה}}}} |{{{{#vardefine: האם'
@@ -339,18 +350,53 @@ def split_page(html: str, sport: Sport) -> tuple[str, str]:
 
 
 OUTSIDE = 'something outside the tables differs'
+TABLE = 'class="atom-league-table-container'
+EMPTY_SECTION_GONE = 'a title with no table under it goes away'
+TIES_REORDERED = 'tied rows come out in another order, as they do between two renders of the live template'
+GONE_CATEGORIES = {'עונות_כדורסל_עם_טבלה_משתנה_ללא_כותרת', 'עונות_כדורסל_עם_כותרת_טבלה_משתנה_ללא_טבלה'}
 
 
-def compare_renders(before: str, after: str, sport: Sport) -> list[str]:
-    """What changed. A section with a title and no table under it (a year without a league) may go away."""
-    old_tables, old_rest = split_page(before, sport)
-    new_tables, new_rest = split_page(after, sport)
-    found = []
-    if old_tables != new_tables and not (new_tables == '' and 'league-table-container' not in old_tables):
-        found.append('the tables differ')
+@dataclass
+class Render:
+    html: str
+    categories: set[str]
+    templates: set[str]
+
+
+def compare_renders(before: Render, after: Render, sport: Sport) -> tuple[list[str], list[str]]:
+    """(what is wrong, changes that are fine) between the live season template and the candidate."""
+    wrong, fine = [], []
+    # Without this a sandbox that never took effect compares the live template with itself.
+    if T + 'טבלאות עונה' not in after.templates:
+        return ['the candidate was not applied to this render'], fine
+    old_tables, old_rest = split_page(before.html, sport)
+    new_tables, new_rest = split_page(after.html, sport)
+    if old_tables != new_tables:
+        if not new_tables and TABLE not in old_tables:
+            fine.append(EMPTY_SECTION_GONE)
+        else:
+            wrong.append(f'the tables differ ({old_tables.count(TABLE)} before, {new_tables.count(TABLE)} after)')
     if old_rest != new_rest:
-        found.append(OUTSIDE)
-    return found
+        wrong.append(OUTSIDE)
+    if before.categories - GONE_CATEGORIES != after.categories - GONE_CATEGORIES:
+        wrong.append(f'categories differ: {sorted(before.categories ^ after.categories)}')
+    start, end = _element(after.html, 'atom-toc-dropdown')
+    lines = re.findall(r'<a [^>]*href="#([^"]*)"[^>]*>([^<]*)</a>', after.html[start:end])
+    wanted = 1 if new_tables else 0
+    if lines.count((ANCHOR, ANCHOR)) != wanted or after.html.count(f'id="{ANCHOR}"') != wanted:
+        wrong.append('the contents line or the place it jumps to is missing, or there with no tables')
+    old_lines = re.findall(r'<a [^>]*href="#[^"]*"[^>]*>([^<]*)</a>', before.html[slice(*_element(before.html, 'atom-toc-dropdown'))])
+    lost = [line for line in old_lines if line not in {text for _, text in lines}
+            and 'טבל' not in line and ' - ' not in line]
+    if lost:
+        wrong.append(f'contents lines lost: {lost}')
+    return wrong, fine
+
+
+def same_rows_in_another_order(before: Render, after: Render, sport: Sport) -> bool:
+    """The page outside the tables holds exactly the same pieces, only ordered differently."""
+    pieces = [Counter(split_page(render.html, sport)[1].split('<')) for render in (before, after)]
+    return pieces[0] == pieces[1]
 
 
 # --- reading and writing the wiki ---------------------------------------------------------------
@@ -405,11 +451,13 @@ class Wiki:
         texts = self.texts(self.titles(number, rest))
         return {title: text for title, text in texts.items() if '{{' + f'עונת {sport.name}' in text}
 
-    def render(self, title: str, text: str, override: tuple[str, str] | None = None) -> str:
+    def render(self, title: str, text: str, override: tuple[str, str] | None = None) -> Render:
         sandbox = ({'templatesandboxtitle': override[0], 'templatesandboxtext': override[1],
                     'templatesandboxcontentmodel': 'wikitext'} if override else {})
-        return self.call({'action': 'parse', 'title': title, 'text': text, 'contentmodel': 'wikitext', 'prop': 'text',
-                          'disablelimitreport': 1, **sandbox})['parse']['text']
+        data = self.call({'action': 'parse', 'title': title, 'text': text, 'contentmodel': 'wikitext',
+                          'prop': 'text|categories|templates', 'disablelimitreport': 1, **sandbox})['parse']
+        return Render(data['text'], {row['category'] for row in data['categories']},
+                      {row['title'] for row in data['templates'] if row['exists']})
 
 
 def table_texts(wiki: Wiki) -> dict[str, str]:
@@ -446,16 +494,25 @@ def save(pages: dict[str, tuple[str | None, str]], summary: str, apply: bool, lo
         print('dry run - nothing written; add --apply')
         return 0
     import deploy_modules_prod as deploy
+    import pywikibot as pw
 
     connection = deploy.site()
     deploy.SUMMARY = summary
     log.parent.mkdir(parents=True, exist_ok=True)
-    for title, (old, new) in changed.items():
-        if deploy.current_text(connection, title) != old:
-            raise SystemExit(f'{title} was edited since it was read - refusing to overwrite it')
-        result = deploy.publish(connection, title, new)
+
+    def note(**row) -> None:
         with log.open('a', encoding='utf-8') as out:
-            out.write(json.dumps({'title': title, 'old': old, 'new': new, 'result': result}, ensure_ascii=False) + '\n')
+            out.write(json.dumps(row, ensure_ascii=False) + '\n')
+
+    for title, (old, new) in changed.items():
+        page = pw.Page(connection, title)
+        exists = page.exists()
+        if (page.text if exists else None) != old:
+            raise SystemExit(f'{title} was edited since it was read - refusing to overwrite it')
+        # Before the request: a save that lands but never answers is still in the log.
+        note(title=title, old=old, new=new, result='about to write')
+        result = deploy.publish(connection, title, new, page.latest_revision_id if exists else None)
+        note(title=title, result=result)
         print(f'{result:8} {title}', flush=True)
         if result != 'ok':
             raise SystemExit(f'stopped at {title}; the pages before it are saved, see {log}')
@@ -463,26 +520,46 @@ def save(pages: dict[str, tuple[str | None, str]], summary: str, apply: bool, lo
     return 0
 
 
+def undo_pages(log: Path, live: dict[str, str]) -> dict[str, tuple[str, str]]:
+    """What puts back every edited page of a log that still holds what the tool wrote. Created pages stay."""
+    first, last = {}, {}
+    for line in log.read_text(encoding='utf-8').splitlines():
+        row = json.loads(line)
+        if 'new' in row and row['old'] is not None:
+            first.setdefault(row['title'], row['old'])
+            last[row['title']] = row['new']
+    pages = {}
+    for title, old in first.items():
+        if live.get(title, '').strip() == last[title].strip():
+            pages[title] = (live[title], old)
+        elif live.get(title, '').strip() != old.strip():
+            print(f'left alone, edited since: {title}')
+    return pages
+
+
 def read_plan(path: Path) -> list[Assignment]:
     return [Assignment(**row) for row in json.loads(path.read_text(encoding='utf-8'))]
 
 
 def compare_season_pages(wiki: Wiki, sport: Sport, candidate: str, only: str | None) -> int:
-    failures = unstable = 0
+    failures = noted = 0
     pages = {title: text for title, text in wiki.season_pages(sport).items() if not only or only in title}
     if not pages:
         raise SystemExit('no season page matches - nothing was compared')
     for title, text in sorted(pages.items()):
         before = wiki.render(title, text)
-        found = compare_renders(before, wiki.render(title, text, (sport.season_template, candidate)), sport)
+        after = wiki.render(title, text, (sport.season_template, candidate))
+        wrong, fine = compare_renders(before, after, sport)
         # Tied players come out in a random order on a few pages: such a page differs from itself.
-        if found == [OUTSIDE] and compare_renders(before, wiki.render(title, text), sport) == [OUTSIDE]:
-            print(f'{title}: same tables; the rest differs between two renders of the live template too', flush=True)
-            unstable += 1
-            continue
-        failures += bool(found)
-        print(f'{title}: {"; ".join(found) or "same"}', flush=True)
-    print(f'{len(pages)} season pages, {failures} differ, {unstable} unstable by themselves')
+        if OUTSIDE in wrong and same_rows_in_another_order(before, after, sport):
+            again = wiki.render(title, text)
+            if split_page(before.html, sport)[1] != split_page(again.html, sport)[1]:
+                wrong.remove(OUTSIDE)
+                fine.append(TIES_REORDERED)
+        failures += bool(wrong)
+        noted += bool(fine)
+        print(f'{title}: {"; ".join(["WRONG: " + w for w in wrong] + fine) or "same"}', flush=True)
+    print(f'{len(pages)} season pages, {failures} wrong, {noted} with a change that is fine')
     return 1 if failures else 0
 
 
@@ -494,9 +571,15 @@ def compare_renderers(wiki: Wiki, directory: Path) -> int:
                        if name != sport.renderer and renderer_calls(text, sport.renderer))
         text = '\n'.join(f'<div class="compare-{index}">\n{{{{{name}}}}}\n</div>' for index, name in enumerate(names))
         candidate = (directory / f'{sport.renderer}.wiki').read_text(encoding='utf-8')
-        same = wiki.render('ארגז חול', text) == wiki.render('ארגז חול', text, (T + sport.renderer, candidate))
-        failures += not same or not names
-        print(f'{sport.name}: {len(names)} tables {"identical" if same else "DIFFERENT"}')
+        before = wiki.render('ארגז חול', text)
+        after = wiki.render('ארגז חול', text, (T + sport.renderer, candidate))
+        assigns = T + 'שיוך טבלה לעונה'
+        if assigns in before.templates or assigns not in after.templates:
+            verdict = 'NOT COMPARED: the live renderer is already switched, or the candidate was not applied'
+        else:
+            verdict = 'identical' if before.html == after.html else 'DIFFERENT'
+        failures += verdict != 'identical' or not names
+        print(f'{sport.name}: {len(names)} tables {verdict}')
     return 1 if failures else 0
 
 
@@ -511,9 +594,9 @@ def main() -> int:
     compare.add_argument('--sport', choices=SPORTS, required=True)
     compare.add_argument('--candidates', type=Path, required=True)
     compare.add_argument('--only')
-    for name in ('fill', 'categories', 'strip'):
+    for name in ('helpers', 'fill', 'categories', 'strip', 'undo'):
         command = commands.add_parser(name)
-        if name != 'strip':
+        if name in ('fill', 'categories'):
             command.add_argument('--plan', type=Path, required=True)
         command.add_argument('--only', help='only pages whose title contains this')
         command.add_argument('--apply', action='store_true')
@@ -537,13 +620,20 @@ def main() -> int:
         options.out.mkdir(parents=True, exist_ok=True)
         for sport in SPORTS.values():
             live = wiki.texts([T + sport.renderer, sport.season_template])
-            for title, text in ((T + sport.renderer, renderer_candidate(live[T + sport.renderer], sport)),
-                                (sport.season_template, season_template_candidate(live[sport.season_template], sport))):
+            for title, build in ((T + sport.renderer, renderer_candidate),
+                                 (sport.season_template, season_template_candidate)):
+                if is_switched(live[title]):
+                    print(f'already switched on this wiki: {title}')
+                    continue
+                text = build(live[title], sport)
                 path = options.out / f'{title.removeprefix(T)}.wiki'
                 path.write_text(text, encoding='utf-8')
                 print(path)
         path = options.out / 'עונת כדורסל תיעוד.wiki'
-        path.write_text(basketball_doc_candidate(wiki.texts([BASKETBALL_DOC])[BASKETBALL_DOC]), encoding='utf-8')
+        doc = wiki.texts([BASKETBALL_DOC])[BASKETBALL_DOC]
+        if 'טבלה משתנה' not in doc:
+            return 0
+        path.write_text(basketball_doc_candidate(doc), encoding='utf-8')
         print(path)
         return 0
     if options.command == 'compare-renderers':
@@ -553,7 +643,17 @@ def main() -> int:
         candidate = (options.candidates / f'{sport.season_template.removeprefix(T)}.wiki').read_text(encoding='utf-8')
         return compare_season_pages(wiki, sport, candidate, options.only)
 
-    if options.command == 'fill':
+    if options.command == 'helpers':
+        live = wiki.texts(list(HELPERS))
+        pages = {title: (live.get(title), (WIKI_PAGES / name).read_text(encoding='utf-8').strip())
+                 for title, name in HELPERS.items()}
+        summary = 'MaccabiBot - תבניות עזר לטבלאות בעמודי העונה'
+    elif options.command == 'undo':
+        written = {json.loads(line)['title'] for line in options.log.read_text(encoding='utf-8').splitlines()}
+        pages = undo_pages(options.log, wiki.texts(sorted(written)))
+        summary = 'MaccabiBot - ביטול שיוך הטבלאות לעונה'
+        options.log = options.log.with_suffix('.undo.jsonl')
+    elif options.command == 'fill':
         plan = read_plan(options.plan)
         live = wiki.texts([T + assignment.page for assignment in plan])
         pages = {T + a.page: (live[T + a.page], with_fields(live[T + a.page], a, SPORTS[a.sport].renderer))
@@ -566,7 +666,10 @@ def main() -> int:
         pages = {title: (None, text) for title, text in wanted.items() if title not in live}
         summary = 'MaccabiBot - קטגוריה לטבלאות העונה'
     else:
-        texts = wiki.season_pages(SPORTS['כדורסל'])
+        basketball = SPORTS['כדורסל']
+        if not is_switched(wiki.texts([basketball.season_template])[basketball.season_template]):
+            raise SystemExit(f'{basketball.season_template} still shows its tables by these parameters - switch it first')
+        texts = wiki.season_pages(basketball)
         pages = {title: (text, without_variable_tables(text)) for title, text in texts.items()}
         summary = 'MaccabiBot - הטבלאות משויכות לעונה בדף הטבלה'
     if options.only:

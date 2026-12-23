@@ -2,13 +2,15 @@
 
 fixtures/season_templates/ holds the three season templates as they were on production on 2026-12-23.
 """
+import json
 from pathlib import Path
 
 import pytest
 
-from season_tables import (OUTSIDE, SPORTS, Assignment, assignments_today, category_pages, compare_renders,
-                           order_problems, ranks, renderer_candidate, season_template_candidate, sort_key,
-                           with_fields, with_stages, without_variable_tables)
+from season_tables import (EMPTY_SECTION_GONE, OUTSIDE, SPORTS, Assignment, Render, assignments_today,
+                           category_pages, compare_renders, order_problems, ranks, renderer_candidate,
+                           same_rows_in_another_order, season_template_candidate, sort_key, undo_pages, with_fields,
+                           with_stages, without_variable_tables)
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'season_templates'
 FOOTBALL, BASKETBALL, VOLLEYBALL = (SPORTS[name] for name in ('כדורגל', 'כדורסל', 'כדורעף'))
@@ -135,27 +137,66 @@ def test_category_pages_cover_every_season_and_the_tracking_categories():
     assert {'קטגוריה:טבלאות עונות כדורסל', 'קטגוריה:טבלאות ללא שיוך לעונה', 'קטגוריה:טבלאות עם מפעל ללא סדר'} < set(pages)
 
 
-def rendered(tables, contents='טבלת הליגה', anchor='', games='5'):
-    return (f'<div><div class="atom-toc"><div class="atom-toc-dropdown"><a>{contents}</a></div></div>\n'
-            f'<div class="ranking-tables"{anchor}>\n{tables}\n</div>\n<div>{games}</div></div>')
+HELPER = 'תבנית:טבלאות עונה'
 
 
-ONE = '<div class="table-container"><div class="atom-league-table-container"><div class="row">מכבי</div></div></div>'
+def rendered(tables, contents=('טבלת הליגה',), anchor='', games='<b>5</b>', categories=(), templates=(HELPER,)):
+    lines = ''.join(f'<a href="#{line}">{line}</a>' for line in ('הישגים', *contents, 'משחקים'))
+    section = f'<div class="ranking-tables"{anchor}>\n{tables}\n</div>' if tables else ''
+    return Render(f'<div><div class="atom-toc"><div class="atom-toc-dropdown">{lines}</div></div>\n'
+                  f'{section}\n<div>{games}</div></div>', set(categories), set(templates))
+
+
+def new(tables, **changes):
+    return rendered(tables, **{'contents': ('טבלאות',), 'anchor': ' id="טבלאות"', **changes})
+
+
+ONE = ('<div class="table-container"><div class="atom-league-table-container bb-table"><div class="row">מכבי</div>'
+       '</div></div>')
 TWO = ONE.replace('מכבי', 'הפועל')
 
 
-def test_compare_ignores_the_contents_list_and_the_anchor():
-    assert compare_renders(rendered(ONE), rendered(ONE, 'טבלאות', ' id="טבלאות"'), BASKETBALL) == []
+def wrong(before, after, sport=BASKETBALL):
+    return compare_renders(before, after, sport)[0]
+
+
+def test_compare_accepts_the_new_contents_line_and_its_anchor():
+    assert compare_renders(rendered(ONE), new(ONE), BASKETBALL) == ([], [])
 
 
 def test_compare_catches_an_order_change_a_lost_table_and_a_change_elsewhere():
-    before = rendered(ONE + TWO)
-    assert compare_renders(before, rendered(TWO + ONE), BASKETBALL) == ['the tables differ']
-    assert compare_renders(before, rendered(ONE), BASKETBALL) == ['the tables differ']
-    assert compare_renders(before, '<div><div>5</div></div>', BASKETBALL)[0] == 'the tables differ'
-    assert compare_renders(before, rendered(ONE + TWO, games='6'), BASKETBALL) == [OUTSIDE]
+    assert wrong(rendered(ONE + TWO), new(TWO + ONE)) == ['the tables differ (2 before, 2 after)']
+    assert wrong(rendered(ONE + TWO), new(ONE)) == ['the tables differ (2 before, 1 after)']
+    assert wrong(rendered(ONE), new('', contents=(), anchor='')) == ['the tables differ (1 before, 0 after)']
+    assert wrong(rendered(ONE), new(ONE, games='<b>6</b>')) == [OUTSIDE]
 
 
-def test_a_title_with_no_table_under_it_may_go_away():
+def test_compare_refuses_a_candidate_that_was_never_applied():
+    assert wrong(rendered(ONE), rendered(ONE, templates=())) == ['the candidate was not applied to this render']
+
+
+def test_compare_catches_a_missing_contents_line_anchor_or_category():
+    assert 'the contents line' in wrong(rendered(ONE), new(ONE, contents=()))[0]
+    assert 'the contents line' in wrong(rendered(ONE), new(ONE, anchor=''))[0]
+    assert 'categories differ' in wrong(rendered(ONE, categories=['עונות_כדורסל']), new(ONE))[0]
+
+
+def test_a_title_with_no_table_under_it_may_go_away_and_is_said():
     before = rendered('<h3>טבלת הליגה</h3><div class="text"></div>')
-    assert compare_renders(before, '<div><div class="atom-toc"></div><div>5</div></div>', FOOTBALL) == []
+    assert compare_renders(before, new('', contents=(), anchor=''), FOOTBALL) == ([], [EMPTY_SECTION_GONE])
+
+
+def test_reordered_ties_are_told_apart_from_a_real_change():
+    before = rendered(ONE, games='<b>א</b><b>ב</b>')
+    assert same_rows_in_another_order(before, new(ONE, games='<b>ב</b><b>א</b>'), BASKETBALL)
+    assert not same_rows_in_another_order(before, new(ONE, games='<b>ב</b><b>ג</b>'), BASKETBALL)
+
+
+def test_undo_restores_the_first_text_and_leaves_later_edits_alone(tmp_path):
+    log = tmp_path / 'log.jsonl'
+    rows = [{'title': 'א', 'old': 'ישן', 'new': 'חדש', 'result': 'about to write'}, {'title': 'א', 'result': 'ok'},
+            {'title': 'ב', 'old': 'ישן', 'new': 'חדש', 'result': 'about to write'},
+            {'title': 'ג', 'old': None, 'new': 'נוצר', 'result': 'about to write'}]
+    log.write_text('\n'.join(json.dumps(row) for row in rows), encoding='utf-8')
+    # א timed out or landed, it does not matter: the live text decides. ב was edited by someone since.
+    assert undo_pages(log, {'א': 'חדש', 'ב': 'מישהו ערך', 'ג': 'נוצר'}) == {'א': ('חדש', 'ישן')}

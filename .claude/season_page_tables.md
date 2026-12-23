@@ -79,14 +79,19 @@ list: shown last).
 
 **Rollout, in this order** (`infra/season_pages/season_tables.py`; each write needs the owner's
 OK, one canary first):
-1. Create the three helper templates and the category pages (`categories --apply`).
+1. `plan`, then `helpers --apply` and `categories --apply`.
 2. `candidates`, then `compare-renderers`, then switch the three renderers with
    `switch_template_prod.py`. No season page changes.
-3. `plan`, then `fill --apply`, one page first.
-4. `compare --sport ...` for each sport, against production. Expected: football 1947/48 gains
-   ליגת החירום, and nothing else differs.
+3. `fill --apply`, one page first (`--only`).
+4. `compare --sport ...` for each sport, against production. Expected: football 1947/48 has a
+   second table (ליגת החירום), and 1928, 1941, 1943 and 1945/46 lose an empty "טבלת הליגה"
+   title. Anything else is a fault. Run `candidates` again first if a season template was edited.
 5. Switch each season template, one sport at a time, and purge its season pages.
-6. `strip --apply`, and the basketball season template's documentation.
+6. `strip --apply` (it refuses before step 5), and the basketball season template's documentation.
+
+**Going back**: after step 6, `undo --log <the strip log>` comes before reverting the basketball
+season template, or the tables of 1967/68–2000/01 disappear. Reverting a season template before
+step 6 needs nothing else: the fields do no harm to the old one.
 
 ## What exists per sport (September 2026)
 

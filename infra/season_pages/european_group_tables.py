@@ -338,10 +338,8 @@ def main() -> None:
         raise SystemExit(compare_renderer(renderer, options.out))
     if options.command == 'preview':
         options.out.mkdir(parents=True, exist_ok=True)
-        season_template_candidate(live_text(SEASON_TEMPLATE))
-        renderer = renderer_candidate(live_text(RENDERER))
         for season in options.season:
-            html = parse(f'עונת {season}', section_text(groups[season]), renderer)
+            html = parse(f'עונת {season}', section_text(season, groups[season]), None)
             (options.out / f'{season.replace("/", "-")}.html').write_text(html, encoding='utf-8')
             if 'class="error"' in html or 'scribunto-error' in html:
                 raise SystemExit(f'{season}: the render carries an error')
@@ -351,6 +349,9 @@ def main() -> None:
     sys.path.insert(0, str(HERE.parent / 'lua_modules'))
     import deploy_modules_prod as deploy
 
+    if '{{טבלאות עונה |' not in live_text(SEASON_TEMPLATE):
+        raise SystemExit(f'{SEASON_TEMPLATE} does not show tables by their fields yet (season_tables.py) - '
+                         'it would print this whole table as a title')
     connection = deploy.site()
     seasons = list(groups) if options.all else [options.season]
     for season in seasons:
