@@ -107,7 +107,7 @@ def test_a_european_football_page_keeps_its_title_switch():
 def test_season_templates_show_the_category_and_refuse_a_second_time(sport):
     candidate = season_template_candidate(live(sport), sport)
     assert candidate.count(f'{{{{טבלאות עונה |ענף={sport.name} |') == 1
-    assert candidate.count('id="טבלאות"') == 1
+    assert candidate.count('id="טבלאות דירוג"') == 1
     assert 'טבלת דירוג' not in candidate and '|טבלת הליגה' not in candidate
     # A season with no league table still goes into its tracking category.
     assert f'עונות {sport.name} ללא טבלת ליגה' in candidate
@@ -141,14 +141,14 @@ HELPER = 'תבנית:טבלאות עונה'
 
 
 def rendered(tables, contents=('טבלת הליגה',), anchor='', games='<b>5</b>', categories=(), templates=(HELPER,)):
-    lines = ''.join(f'<a href="#{line}">{line}</a>' for line in ('הישגים', *contents, 'משחקים'))
+    lines = ''.join(f'<a href="#{line.replace(" ", "_")}">{line}</a>' for line in ('הישגים', *contents, 'משחקים'))
     section = f'<div class="ranking-tables"{anchor}>\n{tables}\n</div>' if tables else ''
     return Render(f'<div><div class="atom-toc"><div class="atom-toc-dropdown">{lines}</div></div>\n'
                   f'{section}\n<div>{games}</div></div>', set(categories), set(templates))
 
 
 def new(tables, **changes):
-    return rendered(tables, **{'contents': ('טבלאות',), 'anchor': ' id="טבלאות"', **changes})
+    return rendered(tables, **{'contents': ('טבלאות דירוג',), 'anchor': ' id="טבלאות_דירוג"', **changes})
 
 
 ONE = ('<div class="table-container"><div class="atom-league-table-container bb-table"><div class="row">מכבי</div>'

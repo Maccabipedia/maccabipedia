@@ -54,11 +54,11 @@ To take a table off a season page, delete its page or its `עונה`.
 order in `.claude/maccabipedia_structure_knowledge.md` §8b (league, State Cup, league cup, Super
 Cup, other domestic cups, Europe by tier, other international), in every sport. A second league in
 the same season comes right after the regular league. Two stages of one competition go in the
-order they were played. The page's contents list has one line for all of them, "טבלאות".
+order they were played. The page's contents list has one line for all of them, "טבלאות דירוג".
 
 **When a field is missing or wrong**, two tracking categories say so: `טבלאות ללא שיוך לעונה`
-(no `עונה`: no season page shows it) and `טבלאות עם מפעל ללא סדר` (the competition is not in the
-list: shown last).
+(no `עונה`, or a season with no page, such as a typo `2026-27`: no season page shows it) and
+`טבלאות עם מפעל ללא סדר` (the competition is empty or not in the list: shown last).
 
 ## How it works
 

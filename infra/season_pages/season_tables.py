@@ -54,7 +54,7 @@ HELPERS = {T + 'סדר מפעלים': 'competition_order.wiki',
            T + 'שיוך טבלה לעונה': 'table_assignment.wiki',
            T + 'טבלאות עונה': 'season_tables.wiki'}
 UNRANKED = 99
-ANCHOR = 'טבלאות'
+ANCHOR = 'טבלאות דירוג'
 UNASSIGNED_CATEGORY = 'קטגוריה:טבלאות ללא שיוך לעונה'
 UNRANKED_CATEGORY = 'קטגוריה:טבלאות עם מפעל ללא סדר'
 
@@ -313,7 +313,7 @@ def category_pages(plan: list[Assignment]) -> dict[str, str]:
             f'[[קטגוריה: טבלאות עונות {assignment.sport}|{assignment.season}]]')
     for sport in sorted({assignment.sport for assignment in plan}):
         pages[f'קטגוריה:טבלאות עונות {sport}'] = 'קטגוריה לכל עונה, ובה הטבלאות שמוצגות בעמוד העונה.'
-    pages[UNASSIGNED_CATEGORY] = ('__HIDDENCAT__\nדפי טבלאות בלי שדה \'\'עונה\'\'. הם לא מוצגים באף עמוד עונה.\n'
+    pages[UNASSIGNED_CATEGORY] = ('__HIDDENCAT__\nדפי טבלאות בלי שדה \'\'עונה\'\', או עם עונה שאין לה עמוד. הם לא מוצגים באף עמוד עונה.\n'
                                   '[[קטגוריה: עמודי מעקב לתבניות]]')
     pages[UNRANKED_CATEGORY] = ('__HIDDENCAT__\nהמפעל שבדף לא נמצא ב[[תבנית: סדר מפעלים]], ולכן הטבלה מוצגת אחרונה.\n'
                                 '[[קטגוריה: עמודי מעקב לתבניות]]')
@@ -383,7 +383,8 @@ def compare_renders(before: Render, after: Render, sport: Sport) -> tuple[list[s
     start, end = _element(after.html, 'atom-toc-dropdown')
     lines = re.findall(r'<a [^>]*href="#([^"]*)"[^>]*>([^<]*)</a>', after.html[start:end])
     wanted = 1 if new_tables else 0
-    if lines.count((ANCHOR, ANCHOR)) != wanted or after.html.count(f'id="{ANCHOR}"') != wanted:
+    target = ANCHOR.replace(' ', '_')  # MediaWiki writes ids and their links with underscores
+    if lines.count((target, ANCHOR)) != wanted or after.html.count(f'id="{target}"') != wanted:
         wrong.append('the contents line or the place it jumps to is missing, or there with no tables')
     old_lines = re.findall(r'<a [^>]*href="#[^"]*"[^>]*>([^<]*)</a>', before.html[slice(*_element(before.html, 'atom-toc-dropdown'))])
     lost = [line for line in old_lines if line not in {text for _, text in lines}
