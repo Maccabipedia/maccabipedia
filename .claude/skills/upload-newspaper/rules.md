@@ -319,11 +319,11 @@ same params.
   link to a redirect (the old spaced title) passes them silently. That is why the tool
   refuses a redirect as the game page.
 
-## League tables (volleyball and basketball)
+## League tables
 
 The standings printed after a game, one file per game (`--classification "טבלת ליגה"`).
 - **Name:** by the game date, which the tool builds: `טבלה לאחר משחק כדורעף DD-MM-YYYY.jpg`
-  or `טבלת משחק כדורסל DD-MM-YYYY.jpg`. The game page finds the table by this exact name
+  or `טבלת משחק כדורסל DD-MM-YYYY.jpg` (football: below). The game page finds the table by this exact name
   and shows it apart from the newspaper gallery, so a table is outside the cap.
   `קטגוריה:משחקי כדורעף ללא טבלה לאחר משחק` lists the volleyball games still missing one.
 - **Where:** in the paper 1–7 days after the game, beside the round's report (volleyball:
@@ -334,8 +334,12 @@ The standings printed after a game, one file per game (`--classification "טבל
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
   `--replace`.
-- **Not here:** football links its table from the game page (`|טבלת ליגה=`), and cup
-  tables stay with their report; the tool refuses both as table files.
+- **Football:** the file is named for the league, round and season, which the tool reads from the
+  game page: `טבלת ליגה לאחר מחזור N עונת YYYY-YY.jpg`. A league that ran beside the top one says
+  its own name (`טבלת ליגת החירום לאחר מחזור 1 עונת 1947-48.jpg`; the maintainer, 2026-12-23).
+  The page shows the file named in its `|טבלת ליגה=`, and `--apply` fills that field. A
+  competition with no agreed name, or a page that already names another table, is refused.
+- **Not here:** cup tables stay with their report; the tool refuses them as table files.
 
 ## Volleyball
 

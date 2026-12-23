@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from maccabipediabot.maintenance.papers import upload_newspaper as tool
-from maccabipediabot.maintenance.papers.newspaper_names import NewspaperClip, NoGameClip
+from maccabipediabot.maintenance.papers.newspaper_names import NewspaperClip, NewspaperClipError, NoGameClip
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
 GAME = "כדורסל:29-10-1998 הכוכב האדום בלגרד נגד מכבי תל אביב - פיבא יורוליג"
@@ -281,3 +281,26 @@ def test_the_page_is_checked_after_the_upload(monkeypatch, capsys, answer, code,
     assert said in out
     # The same strictness on the second look, or it would pass with nothing fixed.
     assert ("verify_page --require-media" in out) is (answer is False)
+
+
+GAME_TEXT = "{{קטלוג משחקים\n|עונה=1947/48\n|מפעל=ליגת החירום\n|שלב במפעל=מחזור 1\n%s|מדים=\n|אירועי שחקנים=\n}}"
+TABLE = "טבלת ליגת החירום לאחר מחזור 1 עונת 1947-48.jpg"
+
+
+def test_league_round_is_read_from_the_game_page():
+    assert tool.league_round_of(GAME_TEXT % "").file_name == TABLE
+
+
+@pytest.mark.parametrize("field", ["", "|טבלת ליגה=\n", f"|טבלת ליגה={TABLE}\n"])
+def test_the_table_is_named_once_on_the_game_page_and_nothing_else_changes(field):
+    assert tool.with_table_field(GAME_TEXT % field, TABLE) == GAME_TEXT % f"|טבלת ליגה={TABLE}\n"
+
+
+def test_a_table_already_named_with_underscores_is_left_alone():
+    text = GAME_TEXT % f"|טבלת ליגה={TABLE.replace(' ', '_')}\n"
+    assert tool.with_table_field(text, TABLE) == text
+
+
+def test_another_table_on_the_game_page_is_never_overwritten():
+    with pytest.raises(NewspaperClipError, match="already shows another table"):
+        tool.with_table_field(GAME_TEXT % "|טבלת ליגה=אחרת.jpg\n", TABLE)

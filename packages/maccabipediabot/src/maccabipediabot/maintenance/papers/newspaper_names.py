@@ -122,9 +122,19 @@ MAX_DAYS_AFTER_GAME = 14
 # A league table is named for its game: the volleyball and basketball game templates find it
 # by this exact name and show it apart from the newspaper gallery, so a table is outside the
 # cap. It runs 1-7 days after the game (109 of 116 basketball tables: 1-3 days); later, it
-# may show the next round. Football links a table from the game page instead (|טבלת ליגה=).
-TABLE_PREFIXES = {Sport.VOLLEYBALL: "טבלה לאחר משחק כדורעף ", Sport.BASKETBALL: "טבלת משחק כדורסל "}
+# may show the next round. A football table is named for its league, round and season, and the
+# game page names the file in |טבלת ליגה=.
+TABLE_PREFIXES = {Sport.VOLLEYBALL: "טבלה לאחר משחק כדורעף ", Sport.BASKETBALL: "טבלת משחק כדורסל ",
+                  Sport.FOOTBALL: "טבלת ליג"}
 TABLE_DAYS_AFTER_GAME = (1, 7)
+FOOTBALL_TABLE_FIELD = "טבלת ליגה"
+
+# How a football table file names its competition. The top league is just "ליגה"; a league that
+# ran beside it says its own name. A new one is a naming decision: ask the maintainer.
+FOOTBALL_TABLE_LEAGUES = {
+    "ליגת העל": "טבלת ליגה", "ליגה לאומית": "טבלת ליגה", "ליגה א": "טבלת ליגה",
+    "ליגת החירום": "טבלת ליגת החירום",
+}
 
 MAX_FILE_NAME_BYTES = 240  # MediaWiki's title limit is 255 bytes, minus "File:" and slack
 
@@ -137,6 +147,28 @@ class NewspaperClipError(ValueError):
 
 
 @dataclass(frozen=True)
+class LeagueRound:
+    """Which football league table this is, as the game page itself says it."""
+    competition: str  # מפעל
+    stage: str        # שלב במפעל, "מחזור N"
+    season: str       # עונה, "YYYY/YY"
+
+    def __post_init__(self) -> None:
+        if self.competition not in FOOTBALL_TABLE_LEAGUES:
+            raise NewspaperClipError(f"no file name is agreed for a table of {self.competition!r}; known: "
+                                     f"{', '.join(FOOTBALL_TABLE_LEAGUES)}. Ask the maintainer for one")
+        if not re.fullmatch(r"מחזור \d+", self.stage):
+            raise NewspaperClipError(f"the game page's שלב במפעל is {self.stage!r}; a league table needs 'מחזור N'")
+        if not re.fullmatch(r"\d{4}/\d\d", self.season):
+            raise NewspaperClipError(f"the game page's עונה is {self.season!r}; a league table needs 'YYYY/YY'")
+
+    @property
+    def file_name(self) -> str:
+        return (f"{FOOTBALL_TABLE_LEAGUES[self.competition]} לאחר {self.stage} "
+                f"עונת {self.season.replace('/', '-')}.jpg")
+
+
+@dataclass(frozen=True)
 class NewspaperClip:
     paper: str
     publish_date: date
@@ -146,16 +178,19 @@ class NewspaperClip:
     game_date: date
     game_page: str
     description: str = ""
+    league_round: LeagueRound | None = None  # a football league table only
 
     def __post_init__(self) -> None:
         validate(self)
 
     @property
     def is_table(self) -> bool:
-        return self.sport in TABLE_PREFIXES and self.classification == "טבלת ליגה"
+        return self.classification == "טבלת ליגה"
 
     @property
     def file_name(self) -> str:
+        if self.league_round:
+            return self.league_round.file_name
         if self.is_table:
             return f"{TABLE_PREFIXES[self.sport]}{self.game_date:%d-%m-%Y}.jpg"
         # Football names carry no sport word (nor competition or venue mark); basketball and
@@ -262,11 +297,12 @@ def validate(clip: NewspaperClip) -> None:
     if clip.classification not in CLASSIFICATIONS:
         raise NewspaperClipError(f"סיווג {clip.classification!r} is not a template value; "
                                  f"use one of: {', '.join(CLASSIFICATIONS)}")
-    if clip.classification in ("טבלת ליגה", "טבלת גביע") and not clip.is_table:
-        raise NewspaperClipError(f"{clip.classification} in {clip.sport.value}: this tool uploads game "
-                                 f"clips and volleyball and basketball league tables only")
+    if clip.classification == "טבלת גביע":
+        raise NewspaperClipError("טבלת גביע: this tool uploads game clips and league tables only")
+    if (clip.league_round is not None) != (clip.is_table and clip.sport is Sport.FOOTBALL):
+        raise NewspaperClipError("a football league table, and only it, is named by the game page's league round")
     if clip.is_table and clip.description:
-        raise NewspaperClipError("a game has one league table, named by its date; drop --description")
+        raise NewspaperClipError("a game has one league table, whose name the tool builds; drop --description")
     _check_text("opponent", clip.opponent)
     _check_description(clip.description)
     _check_dates(clip)
