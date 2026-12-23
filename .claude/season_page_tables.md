@@ -1,37 +1,97 @@
 # Tables on season pages (all sports)
 
-Every sport's season page shows its tables the same way: **one template per season
-holds only the rows**, the season template shows it **only if that page exists**, and
-a **shared renderer** draws it. Nothing is computed at render time and no Cargo query
-is involved — a table is wikitext someone wrote.
+Every sport's season page shows its tables the same way: **each table is a template page that
+says which season it belongs to**, and the season page shows every table of its season, in a
+fixed order. Nothing is computed from games, and nothing about a table is written on the season page.
 
-## The pattern
+Live in all three sports since 2026-12-23.
+
+## How to add a table
+
+1. Create a template page named `טבלת <competition> <season>`, with the stage at the end when a
+   competition has two tables in one season (`... 1976/77 (בית הגמר)`). **A league table keeps its
+   fixed name** (`טבלת ליגת כדורגל <season>`, `טבלת ליגת כדורסל <season>`, `טבלת ליגת כדורעף <season>`),
+   whatever the league is called: the bots and `עונות … ללא טבלת ליגה` look for that name.
+   Copied last season's page? Change its `עונה`, or the table shows on last season's page.
+2. Call the sport's renderer, with these fields first:
 
 ```
-תבנית:<per-season table> <season>      the rows:  {{<renderer> |טבלה=team^...^pts, ...}}
-תבנית:עונת <sport>                     {{#קיים: תבנית: <per-season table> {{#var: עונה להצגה}} | show it }}
+{{טבלת ליגת כדורגל
+|עונה=1947/48
+|מפעל=ליגת החירום
+|כותרת=טבלת ליגת החירום
+|טבלה=...
+}}
 ```
 
-To add a table to a season: create the per-season template. To remove it: delete that
-page. The season template never changes. After either, purge the season page.
+| Field | What it decides |
+|---|---|
+| `עונה` | the season page that shows the table, spelled as in that page's title |
+| `מפעל` | its place on the page, through `תבנית:סדר מפעלים` |
+| `כותרת` | the title above it; empty: the competition's name. A league table's is `טבלת הליגה` (volleyball: `טבלת ליגה`) |
+| `מספר שלב` | optional: 1, 2, … when two tables of one competition come out in the wrong order (they sort by page name) |
 
-**A table always gets its own template page, never rows pasted into an article.** That holds
-for a table on a competition's page too: pasted there, it never reaches the season page. Make
-the template, then show the same one in both places. Before adding a table, decide which slot
-it takes:
+3. A competition that never had a table: add its line to `תבנית:סדר מפעלים`, and to
+   `infra/season_pages/wiki_pages/competition_order.wiki`. Its rank is its group in the order
+   below, so nobody invents one. The sport is part of the line, because one name can be two
+   tiers: `הליגה האירופית` is second tier in football and the champions' competition in basketball.
+4. Create the category page `קטגוריה:טבלאות עונת <season> (<sport>)` if the season had no table
+   (`season_tables.py categories` does it), or the wiki writes a general one by itself (AutoCreateCategoryPages), with no parent category.
+5. Purge the season page.
 
-| The table is | Football | Basketball |
+To take a table off a season page, delete its page or its `עונה`.
+
+- **Only tables of groups or stages Maccabi played in**, and only Maccabi's group. A knockout
+  round has no table.
+- **A table on a competition's page**: only for a competition of one season (ליגת החירום), by
+  calling the same template page there. Never paste rows into an article.
+- **A league that was stopped has no champion.** `תבנית:טבלת ליגת כדורגל` colours row 1 as the
+  champion; pass `|ללא אלופה=כן` to leave it plain. Football only: the basketball and
+  volleyball renderers do not have it.
+
+**The order of the tables is the order of the titles** (the owner, 2026-12-22): the importance
+order in `.claude/maccabipedia_structure_knowledge.md` §8b (league, State Cup, league cup, Super
+Cup, other domestic cups, Europe by tier, other international), in every sport. A second league in
+the same season comes right after the regular league. Two stages of one competition go in the
+order they were played. The page's contents list has one line for all of them, "טבלאות דירוג".
+
+**When a field is missing or wrong**, two tracking categories say so: `טבלאות ללא שיוך לעונה`
+(no `עונה`; a season with no page, such as a typo `2026-27`; or a season that is not the one in the
+page's name, such as a page copied from last year) and
+`טבלאות עם מפעל ללא סדר` (the competition is empty or not in the list: shown last).
+Expected in the first one: six old football tables with no season page (1932, 1934, 1935, 1936, 1944,
+1981/80). A table written before its season page stays there until the table page is saved again.
+
+## How it works
+
+| Page | Role | Source |
 |---|---|---|
-| the season's regular league | `טבלת ליגת כדורגל <season>` | `טבלת ליגת כדורסל <season>` |
-| a European group or league phase | `טבלת בית בינלאומי כדורגל <season>` | the Euroleague names below, or `טבלה משתנה` |
-| anything else (a second league in the same season) | **no slot yet**: `תבנית:עונת כדורגל` needs basketball's `טבלה משתנה` first | `טבלה משתנה1..3` |
+| `תבנית:סדר מפעלים` | sport and competition → rank | `wiki_pages/competition_order.wiki` |
+| `תבנית:שיוך טבלה לעונה` | called by each renderer: puts the table page in its season's category, with rank, stage and page name as the sort key | `wiki_pages/table_assignment.wiki` |
+| `תבנית:טבלאות עונה` | called by each season template: lists the category (`#dpl`, by sort key) and builds the section | `wiki_pages/season_tables.wiki` |
 
-Example: 1947/48 had two football leagues, ליגה א (stopped 3.1.1948) and ליגת החירום. The
-regular slot belongs to ליגה א, so ליגת החירום must not take it.
+- The category is added only in the template namespace, so a page that shows a table does not
+  land in it.
+- The rank is saved in the sort key: after changing a rank, null-edit that competition's table
+  pages, then purge their season pages.
+- Why a category and not Cargo: the title is a field on the page, so all that was left to store
+  was the order, and that did not justify new Cargo tables (decided with the owner, 2026-12-23).
+- Football pages 1928–1945/46 that hold only a comment ("no league this year") are not tables.
+  They keep the season out of `עונות כדורגל ללא טבלת ליגה`.
 
-**A league that was stopped has no champion.** `תבנית:טבלת ליגת כדורגל` colours row 1 as the
-champion; pass `|ללא אלופה=כן` to leave it plain (added 2026-12-22, every existing table
-rendered the same before and after). Football only: the basketball and volleyball renderers do not have it.
+**Changing one of these templates** (`infra/season_pages/season_tables.py`, each write needs the
+owner's OK): build the new text, `compare --sport ...` against production, switch with
+`switch_template_prod.py`, purge, look at the pages. The tool also fills fields (`plan`, `fill`),
+creates the category pages (`categories`) and takes a job back (`undo --log`).
+
+- **`strip` is the last step of the 2026-12 move**: it removes the ignored `טבלה משתנה1..3` from the 31
+  basketball season pages. After it, `undo --log <the strip log>` comes before reverting the
+  basketball season template, or the tables of 1967/68–2000/01 disappear.
+- **A link to the tables** from inside a page is `[[#טבלאות_דירוג|...]]`. The old names (`#טבלת_דירוג`,
+  `#טבלת הליגה`) lead nowhere; one season summary had such a link. The wiki's search finds no
+  `#...` links, so read the page texts.
+- A long batch can lose the bot's login in the middle (`ERROR badtoken`, nothing saved). The tool
+  logs in again once and goes on.
 
 ## What exists per sport (September 2026)
 
@@ -64,18 +124,9 @@ Volleyball's renderer *is* `תבנית:טבלת ליגת כדורעף`, the same
 prefix — there is no `תבנית:טבלת כדורעף`. Each renderer documents its own format in
 its `<noinclude>`; read that before writing rows.
 
-**Basketball has a generic route that football lacks.** `טבלה משתנה1..3` on the season
-page, each with `כותרת טבלה משתנה1..3`, takes **the name of a table template** (not
-wikitext): `תבנית:עונת כדורסל/הצגת טבלה` expands `{{תבנית: {{{טבלה}}} }}`. So
-`כדורסל:עונת 1987/88` carries `|טבלה משתנה1=טבלת גביע אירופה לאלופות (כדורסל) 1987/88`
-with its own title, and about 40 such tables exist: `טבלת גביע אירופה לאלופות (כדורסל)`
-(21), `טבלת פיב״א יורוליג מוקדמות …`, `טבלת הליגה האירופית (כדורסל)` (4),
-`טבלת גביע קוראץ׳ (כדורסל)`, `טבלת סופרוליג בית מוקדם (כדורסל)`. They all share one
-table-of-contents entry, "טבלת דירוג".
-
-That is the alternative football did **not** take: football hard-codes one name per
-season (below). If a third kind of football table is ever needed, copy basketball's
-`טבלה משתנה` route rather than adding another hard-coded name.
+About 40 older European basketball tables are named by competition: `טבלת גביע אירופה לאלופות
+(כדורסל)` (22), `טבלת פיבא יורוליג מוקדמות …` (8), `טבלת הליגה האירופית (כדורסל)` (4),
+`טבלת גביע קוראץ' (כדורסל)`, `טבלת סופרוליג בית מוקדם (כדורסל)`. The `פיב"א` spellings are redirects.
 
 ## The current-season table bots save only between games (card #608, 2026-10-17)
 
@@ -123,7 +174,8 @@ livescore never applies IFA rulings: the 3:0 technical win for Netanya over Hapo
   answers without `Events`, so the check cannot pass on an empty answer.
 - The workflow's other sports run when football fails (`if: !cancelled()`).
 - Season rollover: bump `SEASON` only (the template name and football.co.il's "26/27" both come
-  from it); add any promoted team's id. A new season page starts without `|טבלה=` rows, or the
+  from it); add any promoted team's id. Give the new table page its `עונה`, `מפעל` and `כותרת` (in every
+  sport), or no season page shows it. A new season page starts without `|טבלה=` rows, or the
   "same teams" check fails on last season's teams.
 
 ## Football's international group table (cards #540 / #161, 2026-09-22)
@@ -134,18 +186,8 @@ group stage: 1968/69, 1970/71 (Asian Champion Club Tournament), 1977/78, 1978/79
 2016/17, 2017/18, 2020/21, 2024/25, 2025/26 (Europa League), 2021/22, 2023/24
 (Conference League). 2026/27 has none — out in the Conference League play-off.
 
-Unlike the league table, the **title is per season**, because the competition varies.
-The template answers `{{... |כותרת}}` with its title and otherwise renders the table:
-
-```
-{{#switch: {{{1|}}}
-|כותרת=הליגה האירופית - בית ד'
-|#default={{טבלת ליגת כדורגל |מספר יורדות=0 |הערות=... |טבלה=...}}
-}}<noinclude>מקור: ...</noinclude>
-```
-
-`תבנית:עונת כדורגל` resolves that title once into a variable, uses it for the
-table-of-contents entry and for the `{{פרק}}` section after the league table.
+The older pages still answer `{{... |כותרת}}` with their title, from a `#switch` around the
+renderer call. The fields replace that; a new page does not need it.
 
 **A 36-club league phase (2024/25, 2025/26) shows only the 7 rows around Maccabi.**
 That works through `מספר יורדות`'s neighbour on the renderer, **`מיקום ראשון`**: the

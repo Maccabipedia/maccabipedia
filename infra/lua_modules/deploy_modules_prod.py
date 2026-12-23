@@ -145,7 +145,7 @@ def current_text(connection, title: str) -> str | None:
     return page.text if page.exists() else None
 
 
-def publish(connection, title: str, wanted: str) -> str:
+def publish(connection, title: str, wanted: str, base_revision: int | None = None) -> str:
     """Write one page as multipart/form-data, and prove it landed.
 
     NOT page.save(). pywikibot sends an edit as an urlencoded body, and the
@@ -159,6 +159,9 @@ def publish(connection, title: str, wanted: str) -> str:
     byte for byte the same text. So the edit goes through pywikibot's own
     session - same login, same cookies - with `files=`, which makes requests
     encode it as multipart.
+
+    With `base_revision`, an edit another account saved after that revision is a
+    conflict and is not overwritten. MediaWiki lets an account overwrite its own.
     """
     import pywikibot as pw
     from pywikibot.comms import http as pw_http
@@ -172,12 +175,16 @@ def publish(connection, title: str, wanted: str) -> str:
         'token': (None, token),
         'format': (None, 'json'),
         'bot': (None, '1'),
+        # A session that ended must fail, not save as an anonymous edit.
+        'assert': (None, 'user'),
         # Never silently overwrite: this flow only ever creates these pages or
         # updates ones it already owns, so a concurrent edit should fail here
         # rather than be clobbered.
         'nocreate' if page_exists(connection, title) else 'createonly':
             (None, '1'),
     }
+    if base_revision:
+        fields['baserevid'] = (None, str(base_revision))
 
     response = pw_http.session.post(
         connection.base_url('/api.php'), files=fields,

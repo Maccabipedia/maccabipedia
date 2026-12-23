@@ -38,14 +38,14 @@ def test_problems_catches_points_that_do_not_follow():
 def test_a_group_is_shown_whole():
     first, rows = shown_rows(GROUPS['2016/17'])
     assert (first, len(rows)) == (1, 4)
-    assert 'מיקום ראשון' not in table_call(GROUPS['2016/17'])
+    assert 'מיקום ראשון' not in table_call('2016/17', GROUPS['2016/17'])
 
 
 def test_a_league_phase_shows_seven_rows_around_maccabi():
     first, rows = shown_rows(GROUPS['2024/25'])
     assert first == 26
     assert [row['team'] for row in rows].index('מכבי תל אביב') == 3
-    call = table_call(GROUPS['2024/25'])
+    call = table_call('2024/25', GROUPS['2024/25'])
     assert '|מיקום ראשון=26\n' in call
     assert 'מוצגים המקומות 26-32 מתוך 36.' in call
 
@@ -55,10 +55,10 @@ def test_last_place_keeps_the_window_inside_the_table():
     assert (first, len(rows), rows[-1]['team']) == (30, 7, 'מכבי תל אביב')
 
 
-def test_template_returns_the_title_or_the_table():
-    text = template_text(GROUPS['2016/17'])
-    assert text.startswith("{{#switch: {{{1|}}}\n|כותרת=הליגה האירופית - בית ד'\n|#default={{טבלת ליגת כדורגל\n")
-    assert 'מכבי תל אביב^6^2^1^3^7^9^7,\nדאנדלק^6^1^1^4^5^8^4\n}}\n}}<noinclude>' in text
+def test_template_says_its_season_competition_and_title():
+    text = template_text('2016/17', GROUPS['2016/17'])
+    assert text.startswith("{{טבלת ליגת כדורגל\n|עונה=2016/17\n|מפעל=הליגה האירופית\n|כותרת=הליגה האירופית - בית ד'\n")
+    assert 'מכבי תל אביב^6^2^1^3^7^9^7,\nדאנדלק^6^1^1^4^5^8^4\n}}<noinclude>' in text
 
 
 def test_season_template_looks_the_title_up_once_and_adds_toc_and_section():

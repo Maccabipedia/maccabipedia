@@ -9,12 +9,13 @@ than pushing on.
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-WIKIS = {'local': 'http://localhost:8080/api.php',
+WIKIS = {'local': os.environ.get('MACCABIPEDIA_LOCAL_URL', 'http://localhost:8080').rstrip('/') + '/api.php',
          'prod': 'https://www.maccabipedia.co.il/api.php'}
 UA = {'User-Agent': 'MaccabipediaBot/season-pages (infra/season_pages)'}
 PROD_PAUSE_SECONDS = 3.0

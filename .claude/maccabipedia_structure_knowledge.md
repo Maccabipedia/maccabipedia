@@ -359,6 +359,7 @@ The result may be empty (`גביע המדינה^`) while the competition is stil
   different place each season, depending on the round Maccabi went out in. The game tables
   hold only Maccabi's games, so the date of a competition's real final isn't available for any
   competition Maccabi was knocked out of.
+- **The tables on a season page follow the same order**: `.claude/season_page_tables.md`.
 - **A competition that starts later goes in at its rank, not at the end.** That's how pages
   fall out of order: the cups played early in the season are entered first, and the league is
   then appended after them.
@@ -967,8 +968,9 @@ comment that no season page asks for, is not protected.
   - Files: `{{דגל|country}}` flags. Profile photos `<name> - פרופיל.png`, and `<display name>-פרופיל.png` /
     `.jpg` with no spaces (the per-sport profile templates and `תבנית:פרופיל`). Portal images `<name> מפעלים.jpg`,
     `<name> מתקנים.jpg`; the portal templates strip `'` and `"` from the name first (`שם ללא גרש וגרשיים`).
-  - Templates: per-season tables `{{טבלת ליגת כדורגל {{var: עונה להצגה}}}}` and the like
-    (`.claude/season_page_tables.md`). Not protected: `{{פרופיל/פרטים מקצועיים/{{var:סוג פרופיל}}}}` and its
+  - Templates: per-season tables. A season page finds them through a category (`.claude/season_page_tables.md`),
+    so no page links to a table by name; the season templates still test for `טבלת ליגת <sport> <season>` to
+    fill `עונות … ללא טבלת ליגה`. Not protected: `{{פרופיל/פרטים מקצועיים/{{var:סוג פרופיל}}}}` and its
     `/סטטיסטיקות/`, `/משחקים בולטים/`, `/מספרים עונתיים/` siblings, because only `תבנית:פרופיל` builds them and
     it is itself unused.
   - Repo code: bots and Lua modules name pages in quoted strings, with `_` and f-strings (e.g. the league-table
