@@ -267,7 +267,9 @@ same params.
   no game-date checks; every crop check still runs. Never tie such a piece to an
   unrelated senior game. Which bullet applies: a piece about the senior team's games (a
   cup cancelled, a ruling) has a nearest game, so it is the bullet above; a piece about a
-  team that has no game pages (youth, children) is this one. A better version of such a
+  team that has no game pages (youth, children) is this one. So is a piece about one senior
+  game that was fixed but never played, when the text of the `--about` page tells its story
+  and links the clip (the Netanya league game of 21.2.1948; the maintainer, 2026-12-23). A better version of such a
   file: the same params plus `--replace "<file>"`. The tool checks that the file already
   has `ללא משחק=כן`, links the same `--about` page and is the same paper, date and
   `סיווג`; its page text stays.
