@@ -175,6 +175,8 @@ def publish(connection, title: str, wanted: str, base_revision: int | None = Non
         'token': (None, token),
         'format': (None, 'json'),
         'bot': (None, '1'),
+        # A session that ended must fail, not save as an anonymous edit.
+        'assert': (None, 'user'),
         # Never silently overwrite: this flow only ever creates these pages or
         # updates ones it already owns, so a concurrent edit should fail here
         # rather than be clobbered.

@@ -506,6 +506,9 @@ def build_plan(wiki: Wiki) -> tuple[list[Assignment], list[str], list[str]]:
     return plan, found, left
 
 
+SESSION_ENDED = ('ERROR badtoken', 'ERROR assertuserfailed')
+
+
 def save(pages: dict[str, tuple[str | None, str]], summary: str, apply: bool, log: Path) -> int:
     """Write {title: (text it was built from, new text)}; stop at the first refusal."""
     changed = {title: pair for title, pair in pages.items() if pair[0] != pair[1]}
@@ -533,7 +536,14 @@ def save(pages: dict[str, tuple[str | None, str]], summary: str, apply: bool, lo
             raise SystemExit(f'{title} was edited since it was read - refusing to overwrite it')
         # Before the request: a save that lands but never answers is still in the log.
         note(title=title, old=old, new=new, result='about to write')
-        result = deploy.publish(connection, title, new, page.latest_revision_id if exists else None)
+        base = page.latest_revision_id if exists else None
+        result = deploy.publish(connection, title, new, base)
+        if result in SESSION_ENDED:
+            # The wiki refused before saving. Log in again and try this page once more.
+            note(title=title, result=result)
+            connection.tokens.clear()
+            connection.login()
+            result = deploy.publish(connection, title, new, base)
         note(title=title, result=result)
         print(f'{result:8} {title}', flush=True)
         if result != 'ok':
