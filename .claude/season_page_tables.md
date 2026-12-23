@@ -4,11 +4,7 @@ Every sport's season page shows its tables the same way: **each table is a templ
 says which season it belongs to**, and the season page shows every table of its season, in a
 fixed order. Nothing is computed from games, and nothing about a table is written on the season page.
 
-**Status 2026-12-23: built and compared on a local wiki, not on production yet.** Until the
-rollout below is done, production still shows a table only by its page name
-(`טבלת ליגת כדורגל <season>`, `טבלת בית בינלאומי כדורגל <season>`, the Euroleague names,
-`טבלת ליגת כדורעף <season>`) or by basketball's `טבלה משתנה1..3`. Remove this paragraph when
-the rollout ends.
+Live in all three sports since 2026-12-23.
 
 ## How to add a table
 
@@ -83,21 +79,19 @@ Expected in the first one: six old football tables with no season page (1932, 19
 - Football pages 1928–1945/46 that hold only a comment ("no league this year") are not tables.
   They keep the season out of `עונות כדורגל ללא טבלת ליגה`.
 
-**Rollout, in this order** (`infra/season_pages/season_tables.py`; each write needs the owner's
-OK, one canary first):
-1. `plan`, then `helpers --apply` and `categories --apply`.
-2. `candidates`, then `compare-renderers`, then switch the three renderers with
-   `switch_template_prod.py`. No season page changes.
-3. `fill --apply`, one page first (`--only`).
-4. `compare --sport ...` for each sport, against production. Expected: football 1947/48 has a
-   second table (ליגת החירום), and 1928, 1941, 1943 and 1945/46 lose an empty "טבלת הליגה"
-   title. Anything else is a fault. Run `candidates` again first if a season template was edited.
-5. Switch each season template, one sport at a time, and purge its season pages.
-6. `strip --apply` (it refuses before step 5), and the basketball season template's documentation.
+**Changing one of these templates** (`infra/season_pages/season_tables.py`, each write needs the
+owner's OK): build the new text, `compare --sport ...` against production, switch with
+`switch_template_prod.py`, purge, look at the pages. The tool also fills fields (`plan`, `fill`),
+creates the category pages (`categories`) and takes a job back (`undo --log`).
 
-**Going back**: after step 6, `undo --log <the strip log>` comes before reverting the basketball
-season template, or the tables of 1967/68–2000/01 disappear. Reverting a season template before
-step 6 needs nothing else: the fields do no harm to the old one.
+- **`strip` is the last step of the 2026-12 move**: it removes the ignored `טבלה משתנה1..3` from the 31
+  basketball season pages. After it, `undo --log <the strip log>` comes before reverting the
+  basketball season template, or the tables of 1967/68–2000/01 disappear.
+- **A link to the tables** from inside a page is `[[#טבלאות_דירוג|...]]`. The old names (`#טבלת_דירוג`,
+  `#טבלת הליגה`) lead nowhere; one season summary had such a link. The wiki's search finds no
+  `#...` links, so read the page texts.
+- A long batch can lose the bot's login in the middle (`ERROR badtoken`, nothing saved). The tool
+  logs in again once and goes on.
 
 ## What exists per sport (September 2026)
 
