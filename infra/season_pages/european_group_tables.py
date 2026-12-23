@@ -11,9 +11,9 @@ The tables live in european_group_tables.json (source: en.wikipedia's group
 tables, Maccabi's own results checked against our game pages; 1980/81 corrected
 from the press). Each season gets `תבנית:טבלת בית בינלאומי כדורגל <season>`,
 the same shape as the league's `תבנית:טבלת ליגת כדורגל <season>`: the page
-renders the generic league-table renderer, and `{{... |כותרת}}` returns the
-section title ("ליגת האלופות - בית ג'"). `תבנית:עונת כדורגל` shows it as its
-own section after the league table, when the season has one. A 36-club league
+calls the generic league-table renderer, with the season, the competition and the
+section title ("ליגת האלופות - בית ג'"). `תבנית:עונת כדורגל` shows it through the
+season's category (season_tables.py). A 36-club league
 phase shows only the rows around Maccabi, numbered from `מיקום ראשון`.
 
 check     - validates the data (no wiki access).
@@ -116,7 +116,7 @@ def shown_rows(group: dict) -> tuple[int, list[dict]]:
     return start + 1, rows[start:start + WINDOW]
 
 
-def table_call(group: dict) -> str:
+def table_call(season: str, group: dict) -> str:
     first, rows = shown_rows(group)
     trimmed = len(rows) < len(group['rows'])
     table = ',\n'.join('^'.join(str(value) for value in (
@@ -127,13 +127,13 @@ def table_call(group: dict) -> str:
         notes.append(f'מוצגים המקומות {first}-{first + len(rows) - 1} מתוך {len(group["rows"])}.')
     note_lines = ''.join(f'\n* {note}' for note in notes)
     first_line = f'\n|מיקום ראשון={first}' if trimmed else ''
-    return (f'{{{{טבלת ליגת כדורגל\n|מספר יורדות=0{first_line}\n|הערות=<nowiki> </nowiki>{note_lines}'
+    fields = f'\n|עונה={season}\n|מפעל={group["title"].split(" - ")[0]}\n|כותרת={group["title"]}'
+    return (f'{{{{טבלת ליגת כדורגל{fields}\n|מספר יורדות=0{first_line}\n|הערות=<nowiki> </nowiki>{note_lines}'
             f'\n|טבלה={table}\n}}}}')
 
 
-def template_text(group: dict) -> str:
-    return (f'{{{{#switch: {{{{{{1|}}}}}}\n|כותרת={group["title"]}\n|#default={table_call(group)}\n}}}}'
-            f'<noinclude>\nמקור: {group["source"]}\n</noinclude>')
+def template_text(season: str, group: dict) -> str:
+    return (f'{table_call(season, group)}<noinclude>\nמקור: {group["source"]}\n</noinclude>')
 
 
 def _replace_once(text: str, old: str, new: str, page: str) -> str:
@@ -230,8 +230,8 @@ def compare_season_pages(candidate: str, seasons: list[str]) -> int:
     return 1 if failures else 0
 
 
-def section_text(group: dict) -> str:
-    return f'{{{{פרק\n|כותרת={group["title"]}\n|טקסט={table_call(group)}\n}}}}'
+def section_text(season: str, group: dict) -> str:
+    return f'{{{{פרק\n|כותרת={group["title"]}\n|טקסט={table_call(season, group)}\n}}}}'
 
 
 def screenshot(season: str, html: str, title: str, out: Path) -> Path:
@@ -272,7 +272,7 @@ def publish(connection, season: str, group: dict) -> str:
     from pywikibot.comms import http as pw_http
 
     title = TEMPLATE_PREFIX + season
-    wanted = template_text(group)
+    wanted = template_text(season, group)
     if pw.Page(connection, title).exists():
         return EXISTS
     fields = {'action': (None, 'edit'), 'title': (None, title), 'text': (None, wanted),
