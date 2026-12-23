@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from season_tables import (EMPTY_SECTION_GONE, OUTSIDE, SPORTS, Assignment, Render, assignments_today,
-                           category_pages, compare_renders, order_problems, ranks, renderer_candidate,
-                           same_rows_in_another_order, season_template_candidate, sort_key, undo_pages, with_fields,
+                           category_pages, compare_renders, only_tied_names_differ, order_problems, ranks,
+                           renderer_candidate, season_template_candidate, sort_key, undo_pages, with_fields,
                            with_stages, without_variable_tables)
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'season_templates'
@@ -186,10 +186,12 @@ def test_a_title_with_no_table_under_it_may_go_away_and_is_said():
     assert compare_renders(before, new('', contents=(), anchor=''), FOOTBALL) == ([], [EMPTY_SECTION_GONE])
 
 
-def test_reordered_ties_are_told_apart_from_a_real_change():
-    before = rendered(ONE, games='<b>א</b><b>ב</b>')
-    assert same_rows_in_another_order(before, new(ONE, games='<b>ב</b><b>א</b>'), BASKETBALL)
-    assert not same_rows_in_another_order(before, new(ONE, games='<b>ב</b><b>ג</b>'), BASKETBALL)
+def test_tied_names_are_told_apart_from_a_real_change():
+    row = '<a href="/{0}">{0}</a><b>{1}</b>'
+    before = rendered(ONE, games=row.format('א', 3))
+    assert only_tied_names_differ(before, new(ONE, games=row.format('ב', 3)), BASKETBALL)
+    assert not only_tied_names_differ(before, new(ONE, games=row.format('א', 4)), BASKETBALL)
+    assert not only_tied_names_differ(before, new(ONE, games=''), BASKETBALL)
 
 
 def test_undo_restores_the_first_text_and_leaves_later_edits_alone(tmp_path):

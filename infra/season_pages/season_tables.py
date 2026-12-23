@@ -352,7 +352,7 @@ def split_page(html: str, sport: Sport) -> tuple[str, str]:
 OUTSIDE = 'something outside the tables differs'
 TABLE = 'class="atom-league-table-container'
 EMPTY_SECTION_GONE = 'a title with no table under it goes away'
-TIES_REORDERED = 'tied rows come out in another order, as they do between two renders of the live template'
+TIED_NAMES = 'tied players swap places, as they do between two renders of the live template'
 GONE_CATEGORIES = {'עונות_כדורסל_עם_טבלה_משתנה_ללא_כותרת', 'עונות_כדורסל_עם_כותרת_טבלה_משתנה_ללא_טבלה'}
 
 
@@ -393,9 +393,13 @@ def compare_renders(before: Render, after: Render, sport: Sport) -> tuple[list[s
     return wrong, fine
 
 
-def same_rows_in_another_order(before: Render, after: Render, sport: Sport) -> bool:
-    """The page outside the tables holds exactly the same pieces, only ordered differently."""
-    pieces = [Counter(split_page(render.html, sport)[1].split('<')) for render in (before, after)]
+def only_tied_names_differ(before: Render, after: Render, sport: Sport) -> bool:
+    """Outside the tables the pages hold the same pieces, apart from which name a link shows.
+
+    A "top players" box with a tie at its last place picks one of the tied players at random.
+    """
+    pieces = [Counter('a' if piece.startswith('a href=') else piece
+                      for piece in split_page(render.html, sport)[1].split('<')) for render in (before, after)]
     return pieces[0] == pieces[1]
 
 
@@ -550,12 +554,12 @@ def compare_season_pages(wiki: Wiki, sport: Sport, candidate: str, only: str | N
         before = wiki.render(title, text)
         after = wiki.render(title, text, (sport.season_template, candidate))
         wrong, fine = compare_renders(before, after, sport)
-        # Tied players come out in a random order on a few pages: such a page differs from itself.
-        if OUTSIDE in wrong and same_rows_in_another_order(before, after, sport):
+        # Such a page differs from itself too, and only then is the difference let through.
+        if OUTSIDE in wrong and only_tied_names_differ(before, after, sport):
             again = wiki.render(title, text)
             if split_page(before.html, sport)[1] != split_page(again.html, sport)[1]:
                 wrong.remove(OUTSIDE)
-                fine.append(TIES_REORDERED)
+                fine.append(TIED_NAMES)
         failures += bool(wrong)
         noted += bool(fine)
         print(f'{title}: {"; ".join(["WRONG: " + w for w in wrong] + fine) or "same"}', flush=True)
