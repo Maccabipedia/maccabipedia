@@ -394,8 +394,8 @@ They are listed here so a reader knows they exist. Change them in the code and i
 - Preview published 0–7 days before the game; report or photo 0–14 days after it;
   league table 1–7 days after it (`newspaper_names.py`).
 - Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
-  redirects too. Tables named for their game (volleyball and basketball) don't count. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
-- Tables: only volleyball and basketball `טבלת ליגה`. Football tables and `טבלת גביע` are refused.
+  redirects too. League tables don't count, in any sport. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
+- Tables: `טבלת ליגה` only; `טבלת גביע` is refused, and so is renaming a football table.
 - Whole page: the crop keeps more than 50% of one page (a landscape scan counts as a
   two-page spread), or a finished `--image` is over 4 MP. Either needs
   `--whole-page-because`.

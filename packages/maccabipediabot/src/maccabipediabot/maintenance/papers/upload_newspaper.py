@@ -382,6 +382,9 @@ def main(argv: list[str] | None = None) -> int:
                              game_date=args.game_date, game_page=game_page, description=args.description,
                              league_round=league_round_of(game_text) if football_table else None)
         if football_table:
+            if args.replace and rename_target(args.replace, clip, args.rename):
+                raise NewspaperClipError("the game page names a football table in its own text, so a rename would "
+                                         "break it: drop --rename / --rename-only")
             with_table_field(game_text, args.replace or clip.file_name)  # refuses before the upload, not after
         file_name = args.replace or clip.file_name
         linked = linked_newspaper_files(game_page)
@@ -418,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
     already_uploaded = (not args.replace and current_sha1(file_name) == hashlib.sha1(data).hexdigest())
     if already_uploaded:
         print(f"finish:    the wiki already has exactly this image as {file_name} (an earlier --apply "
-              f"stopped after the upload); --apply now only purges and checks the game link")
+              f"stopped after the upload); --apply now only finishes the game page and checks the link")
     else:
         problems += upload_problems(args, clip, file_name, game_page, existing, image, data)
 
@@ -431,12 +434,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     comment = upload_summary(args, "חיתוך לכתבה על מכבי בלבד")
     print_waived(overrides)
+    from maccabipediabot.common.wiki_login import get_site
+    # An existing file is named on the page before its new version goes up: a run that stops
+    # between the two can then be run again. A new file must exist first.
+    if clip.league_round and args.replace:
+        name_table_on_game_page(get_site(), game_page, file_name)
     if not already_uploaded:
-        from maccabipediabot.common.wiki_login import get_site
         from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
         upload_file(get_site(), file_name, data, file_text(file_name) if args.replace else clip.page_text, comment)
-    if clip.league_round:
-        from maccabipediabot.common.wiki_login import get_site
+    if clip.league_round and not args.replace:
         name_table_on_game_page(get_site(), game_page, file_name)
     finish(file_name, game_page, sport)
     target = rename_target(args.replace, clip, args.rename) if args.replace else None
