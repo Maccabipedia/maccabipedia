@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from season_tables import (EMPTY_SECTION_GONE, OUTSIDE, SPORTS, Assignment, Render, assignments_today,
-                           category_pages, compare_renders, only_tied_names_differ, order_problems, ranks,
+                           category_pages, compare_renders, is_auto_category, only_tied_names_differ, order_problems, ranks,
                            renderer_candidate, season_template_candidate, sort_key, tables_not_taken_over,
                            undo_pages, with_fields,
                            with_stages, without_variable_tables)
@@ -160,6 +160,14 @@ def test_category_pages_cover_every_season_and_the_tracking_categories():
 
 
 HELPER = 'תבנית:טבלאות עונה'
+
+
+def test_only_the_untouched_automatic_category_page_is_replaced():
+    title = 'קטגוריה:טבלאות עונות כדורגל'
+    auto = ('זהו דף קטגוריה.\nכאן מופיעים כל הדפים בקטגוריה "טבלאות עונות כדורגל", כמו גם כל קטגוריות המשנה של '
+            'הקטגוריה "טבלאות עונות כדורגל", אם קיימות.')
+    assert is_auto_category(auto, title)
+    assert not is_auto_category(auto + '\nהערה של עורך', title)
 
 
 def rendered(tables, contents=('טבלת הליגה',), anchor='', games='<b>5</b>', categories=(), templates=(HELPER,)):

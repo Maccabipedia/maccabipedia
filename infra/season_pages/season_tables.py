@@ -313,6 +313,13 @@ def tables_not_taken_over(title: str, text: str, tables: dict[str, str]) -> list
             if name and not re.search(rf'\|[ \t]*עונה[ \t]*=[ \t]*{re.escape(season)}[ \t]*\n', tables.get(T + name, ''))]
 
 
+def is_auto_category(text: str, title: str) -> bool:
+    """Exactly the page AutoCreateCategoryPages writes by itself, so never one a person wrote."""
+    name = title.split(':', 1)[1]
+    return text.strip() == (f'זהו דף קטגוריה.\nכאן מופיעים כל הדפים בקטגוריה "{name}", כמו גם כל קטגוריות המשנה '
+                            f'של הקטגוריה "{name}", אם קיימות.')
+
+
 def category_pages(plan: list[Assignment]) -> dict[str, str]:
     pages = {}
     for assignment in plan:
@@ -680,8 +687,8 @@ def main() -> int:
     elif options.command == 'categories':
         wanted = category_pages(read_plan(options.plan))
         live = wiki.texts(list(wanted))
-        # Never over a page someone wrote.
-        pages = {title: (None, text) for title, text in wanted.items() if title not in live}
+        pages = {title: (live.get(title), text) for title, text in wanted.items()
+                 if title not in live or is_auto_category(live[title], title)}
         summary = 'MaccabiBot - קטגוריה לטבלאות העונה'
     else:
         basketball = SPORTS['כדורסל']

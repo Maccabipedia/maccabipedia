@@ -40,7 +40,7 @@ the rollout ends.
    below, so nobody invents one. The sport is part of the line, because one name can be two
    tiers: `הליגה האירופית` is second tier in football and the champions' competition in basketball.
 4. Create the category page `קטגוריה:טבלאות עונת <season> (<sport>)` if the season had no table
-   (`season_tables.py categories` does it), or the link on the table page is red.
+   (`season_tables.py categories` does it), or the wiki writes a general one by itself (AutoCreateCategoryPages), with no parent category.
 5. Purge the season page.
 
 To take a table off a season page, delete its page or its `עונה`.
