@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    NewspaperClip, NewspaperClipError, NoGameClip, check_cap, counted_for_cap, game_opponents, game_page_title,
+    LeagueRound, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, counted_for_cap, game_opponents, game_page_title,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
@@ -91,9 +91,43 @@ def test_too_long_file_name_is_refused():
 def test_cup_and_football_tables_are_refused():
     with pytest.raises(NewspaperClipError, match="league tables only"):
         clip(classification="טבלת גביע")
-    with pytest.raises(NewspaperClipError, match="league tables only"):
+    with pytest.raises(NewspaperClipError, match="league round"):
         clip(classification="טבלת ליגה", sport=Sport.FOOTBALL, opponent="IFK גטבורג",
              game_page="משחק:29-10-1998 מכבי תל אביב נגד IFK גטבורג - ידידות")
+
+
+FOOTBALL_TABLE = dict(
+    paper="The Palestine Post", publish_date=date(1948, 3, 17), classification="טבלת ליגה",
+    sport=Sport.FOOTBALL, opponent="הפועל פתח תקווה", game_date=date(1948, 3, 13),
+    game_page="משחק:13-03-1948 מכבי תל אביב נגד הפועל פתח תקווה - ליגת החירום",
+)
+
+
+@pytest.mark.parametrize("competition, season, name", [
+    ("ליגת החירום", "1947/48", "טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg"),
+    ("ליגה לאומית", "1953/54", "טבלת ליגה לאחר מחזור 1 עונת 1953-54.jpg"),
+])
+def test_football_table_is_named_by_league_round_and_season(competition, season, name):
+    table_clip = NewspaperClip(**FOOTBALL_TABLE, league_round=LeagueRound(competition, "מחזור 1", season))
+    assert table_clip.file_name == name
+    assert "|סיווג=טבלת ליגה\n|שיוך משחק=משחק:13-03-1948" in table_clip.page_text
+    assert counted_for_cap(table_clip, ["קובץ:דבר 14-03-1948 סיקור משחק א (13.03.1948).jpg"]) == []
+
+
+@pytest.mark.parametrize("competition, stage, season", [
+    ("הליגה האירופית", "מחזור 1", "2020/21"), ("ליגה לאומית", "", "1953/54"), ("ליגה לאומית", "מחזור 1", "1953"),
+])
+def test_football_table_refuses_what_it_cannot_name(competition, stage, season):
+    with pytest.raises(NewspaperClipError):
+        LeagueRound(competition, stage, season)
+
+
+def test_a_football_report_takes_no_league_round_and_its_cap_skips_tables():
+    report = {**FOOTBALL_TABLE, "classification": "סיקור משחק"}
+    with pytest.raises(NewspaperClipError, match="league round"):
+        NewspaperClip(**report, league_round=LeagueRound("ליגה לאומית", "מחזור 1", "1953/54"))
+    linked = ["קובץ:דבר 14-03-1948 סיקור משחק א (13.03.1948).jpg", "קובץ:טבלת ליגה לאחר מחזור 1 עונת 1953-54.jpg"]
+    assert counted_for_cap(NewspaperClip(**report), linked) == linked[:1]
 
 
 def test_basketball_table_is_named_by_its_game_date():

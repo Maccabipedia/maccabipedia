@@ -17,6 +17,8 @@ A crop spec is described in ``newspaper_crop``. ``--image`` uploads a crop made 
 the same no-game file.
 ``--no-game-because`` uploads a piece that belongs to no game page (a youth team's title,
 a club piece): ``--classification אחר --about "<page>" --description "<what it is>"``.
+A football league table (``--classification "טבלת ליגה"``) takes its league, round and season
+from the game page, and ``--apply`` also names the file in that page's ``|טבלת ליגה=``.
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 
+import mwparserfromhell
 import requests
 from PIL import Image
 
@@ -38,7 +41,8 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
     CropSpecError, before_after, check_edges, compose, kept_fraction, load_scan, load_spec,
 )
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, game_cap, is_foreign,
+    FOOTBALL_TABLE_FIELD, GAME_CAPS, NO_GAME_PARAM, TEMPLATES, LeagueRound, NewspaperClip, NewspaperClipError,
+    NoGameClip, check_cap, game_cap, is_foreign,
     game_page_title, counted_for_cap,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
@@ -169,6 +173,62 @@ def check_page_exists(title: str, what: str, article: bool = False) -> None:
         raise NewspaperClipError(f"{what} {title!r} is a redirect; link the page it points to")
     if article and page.get("ns") != 0:
         raise NewspaperClipError(f"{what} {title!r} is not an article; name the page the piece is about")
+
+
+GAME_TEMPLATE = "קטלוג משחקים"
+
+
+def game_template(text: str):
+    """The parsed page and its football game template, so a field can be read or set."""
+    code = mwparserfromhell.parse(text)
+    found = [t for t in code.filter_templates() if t.name.strip() == GAME_TEMPLATE]
+    if len(found) != 1:
+        raise NewspaperClipError(f"the game page has {len(found)} {GAME_TEMPLATE!r} templates, not 1")
+    return code, found[0]
+
+
+def _field(template, name: str) -> str:
+    return template.get(name).value.strip() if template.has(name) else ""
+
+
+def page_text_of(title: str) -> str:
+    page = api(action="query", titles=title, prop="revisions", rvprop="content", rvslots="main")["query"]["pages"][0]
+    return page["revisions"][0]["slots"]["main"]["content"]
+
+
+def league_round_of(game_text: str) -> LeagueRound:
+    _, template = game_template(game_text)
+    return LeagueRound(competition=_field(template, "מפעל"), stage=_field(template, "שלב במפעל"),
+                       season=_field(template, "עונה"))
+
+
+def with_table_field(game_text: str, file_name: str) -> str:
+    """The game page's text with the table file named in its field. A field that already names
+    another file is a decision for the maintainer, never overwritten."""
+    code, template = game_template(game_text)
+    current = _field(template, FOOTBALL_TABLE_FIELD)
+    if current.replace("_", " ") == file_name:
+        return game_text
+    if current:
+        raise NewspaperClipError(f"the game page already shows another table, {current!r}; "
+                                 f"--replace that file for a better version")
+    if template.has(FOOTBALL_TABLE_FIELD):
+        template.get(FOOTBALL_TABLE_FIELD).value = f"{file_name}\n"
+    else:
+        before = next((name for name in ("מדים", "אירועי שחקנים") if template.has(name)), None)
+        template.add(FOOTBALL_TABLE_FIELD, f"{file_name}\n", before=before, preserve_spacing=False)
+    return str(code)
+
+
+def name_table_on_game_page(site, game_page: str, file_name: str) -> None:
+    import pywikibot as pw
+    page = pw.Page(site, game_page)
+    text = with_table_field(page.text, file_name)
+    if text == page.text:
+        return
+    page.text = text
+    page.save(summary="הוספת טבלת הליגה לאחר המחזור", bot=True, quiet=True)
+    print(f"game page: |{FOOTBALL_TABLE_FIELD}={file_name}")
 
 
 def build_image(args: argparse.Namespace) -> tuple[Image.Image, list[str], list[str], Image.Image | None]:
@@ -315,9 +375,17 @@ def main(argv: list[str] | None = None) -> int:
     from maccabipediabot.maintenance.tickets.wiki_tickets import GameLookupError
     try:
         game_page = find_game(sport, args.game_date, args.game_page)
+        football_table = sport is Sport.FOOTBALL and args.classification == "טבלת ליגה"
+        game_text = page_text_of(game_page) if football_table else ""
         clip = NewspaperClip(paper=args.paper, publish_date=args.publish_date,
                              classification=args.classification, sport=sport, opponent=args.opponent,
-                             game_date=args.game_date, game_page=game_page, description=args.description)
+                             game_date=args.game_date, game_page=game_page, description=args.description,
+                             league_round=league_round_of(game_text) if football_table else None)
+        if football_table:
+            if args.replace and rename_target(args.replace, clip, args.rename):
+                raise NewspaperClipError("the game page names a football table in its own text, so a rename would "
+                                         "break it: drop --rename / --rename-only")
+            with_table_field(game_text, args.replace or clip.file_name)  # refuses before the upload, not after
         file_name = args.replace or clip.file_name
         linked = linked_newspaper_files(game_page)
         existing = counted_for_cap(clip, linked)
@@ -353,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
     already_uploaded = (not args.replace and current_sha1(file_name) == hashlib.sha1(data).hexdigest())
     if already_uploaded:
         print(f"finish:    the wiki already has exactly this image as {file_name} (an earlier --apply "
-              f"stopped after the upload); --apply now only purges and checks the game link")
+              f"stopped after the upload); --apply now only finishes the game page and checks the link")
     else:
         problems += upload_problems(args, clip, file_name, game_page, existing, image, data)
 
@@ -366,10 +434,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     comment = upload_summary(args, "חיתוך לכתבה על מכבי בלבד")
     print_waived(overrides)
+    from maccabipediabot.common.wiki_login import get_site
+    # An existing file is named on the page before its new version goes up: a run that stops
+    # between the two can then be run again. A new file must exist first.
+    if clip.league_round and args.replace:
+        name_table_on_game_page(get_site(), game_page, file_name)
     if not already_uploaded:
-        from maccabipediabot.common.wiki_login import get_site
         from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
         upload_file(get_site(), file_name, data, file_text(file_name) if args.replace else clip.page_text, comment)
+    if clip.league_round and not args.replace:
+        name_table_on_game_page(get_site(), game_page, file_name)
     finish(file_name, game_page, sport)
     target = rename_target(args.replace, clip, args.rename) if args.replace else None
     if target:
