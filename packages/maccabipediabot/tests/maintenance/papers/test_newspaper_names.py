@@ -104,7 +104,7 @@ FOOTBALL_TABLE = dict(
 
 
 @pytest.mark.parametrize("competition, season, name", [
-    ("ליגת החירום", "1947/48", "טבלת ליגת החירום לאחר מחזור 1 עונת 1947-48.jpg"),
+    ("ליגת החירום", "1947/48", "טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg"),
     ("ליגה לאומית", "1953/54", "טבלת ליגה לאחר מחזור 1 עונת 1953-54.jpg"),
 ])
 def test_football_table_is_named_by_league_round_and_season(competition, season, name):

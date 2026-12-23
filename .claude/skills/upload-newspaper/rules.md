@@ -335,8 +335,10 @@ The standings printed after a game, one file per game (`--classification "טבל
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
   `--replace`.
 - **Football:** the file is named for the league, round and season, which the tool reads from the
-  game page: `טבלת ליגה לאחר מחזור N עונת YYYY-YY.jpg`. A league that ran beside the top one says
-  its own name (`טבלת ליגת החירום לאחר מחזור 1 עונת 1947-48.jpg`; the maintainer, 2026-12-23).
+  game page: `טבלת ליגה לאחר מחזור N עונת YYYY-YY.jpg`. A league that ran beside the top one adds
+  its name at the end (`טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg`; the maintainer, 2026-12-23).
+  Never `טבלת ליגת …`: the press gallery leaves tables out by the words `טבלת ליגה`, so such a
+  file shows twice.
   The page shows the file named in its `|טבלת ליגה=`, and `--apply` fills that field. A
   competition with no agreed name, or a page that already names another table, is refused.
 - **Not here:** cup tables stay with their report; the tool refuses them as table files.

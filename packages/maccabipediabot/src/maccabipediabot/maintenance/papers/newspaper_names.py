@@ -129,12 +129,11 @@ TABLE_PREFIXES = {Sport.VOLLEYBALL: "טבלה לאחר משחק כדורעף ", 
 TABLE_DAYS_AFTER_GAME = (1, 7)
 FOOTBALL_TABLE_FIELD = "טבלת ליגה"
 
-# How a football table file names its competition. The top league is just "ליגה"; a league that
-# ran beside it says its own name. A new one is a naming decision: ask the maintainer.
-FOOTBALL_TABLE_LEAGUES = {
-    "ליגת העל": "טבלת ליגה", "ליגה לאומית": "טבלת ליגה", "ליגה א": "טבלת ליגה",
-    "ליגת החירום": "טבלת ליגת החירום",
-}
+# What a football table's name ends with, by competition: nothing for the top league, the
+# league's own name for one that ran beside it. A new one is a naming decision: ask the
+# maintainer. Every name starts "טבלת ליגה": the game page's press gallery leaves out files by
+# those exact words, so "טבלת ליגת ..." would show there too.
+FOOTBALL_TABLE_ENDINGS = {"ליגת העל": "", "ליגה לאומית": "", "ליגה א": "", "ליגת החירום": " - ליגת החירום"}
 
 MAX_FILE_NAME_BYTES = 240  # MediaWiki's title limit is 255 bytes, minus "File:" and slack
 
@@ -154,9 +153,9 @@ class LeagueRound:
     season: str       # עונה, "YYYY/YY"
 
     def __post_init__(self) -> None:
-        if self.competition not in FOOTBALL_TABLE_LEAGUES:
+        if self.competition not in FOOTBALL_TABLE_ENDINGS:
             raise NewspaperClipError(f"no file name is agreed for a table of {self.competition!r}; known: "
-                                     f"{', '.join(FOOTBALL_TABLE_LEAGUES)}. Ask the maintainer for one")
+                                     f"{', '.join(FOOTBALL_TABLE_ENDINGS)}. Ask the maintainer for one")
         if not re.fullmatch(r"מחזור \d+", self.stage):
             raise NewspaperClipError(f"the game page's שלב במפעל is {self.stage!r}; a league table needs 'מחזור N'")
         if not re.fullmatch(r"\d{4}/\d\d", self.season):
@@ -164,8 +163,8 @@ class LeagueRound:
 
     @property
     def file_name(self) -> str:
-        return (f"{FOOTBALL_TABLE_LEAGUES[self.competition]} לאחר {self.stage} "
-                f"עונת {self.season.replace('/', '-')}.jpg")
+        return (f"טבלת ליגה לאחר {self.stage} עונת {self.season.replace('/', '-')}"
+                f"{FOOTBALL_TABLE_ENDINGS[self.competition]}.jpg")
 
 
 @dataclass(frozen=True)

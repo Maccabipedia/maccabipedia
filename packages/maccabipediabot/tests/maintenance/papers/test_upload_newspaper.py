@@ -284,7 +284,7 @@ def test_the_page_is_checked_after_the_upload(monkeypatch, capsys, answer, code,
 
 
 GAME_TEXT = "{{קטלוג משחקים\n|עונה=1947/48\n|מפעל=ליגת החירום\n|שלב במפעל=מחזור 1\n%s|מדים=\n|אירועי שחקנים=\n}}"
-TABLE = "טבלת ליגת החירום לאחר מחזור 1 עונת 1947-48.jpg"
+TABLE = "טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg"
 
 
 def test_league_round_is_read_from_the_game_page():
