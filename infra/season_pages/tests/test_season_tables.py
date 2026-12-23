@@ -9,7 +9,8 @@ import pytest
 
 from season_tables import (EMPTY_SECTION_GONE, OUTSIDE, SPORTS, Assignment, Render, assignments_today,
                            category_pages, compare_renders, only_tied_names_differ, order_problems, ranks,
-                           renderer_candidate, season_template_candidate, sort_key, undo_pages, with_fields,
+                           renderer_candidate, season_template_candidate, sort_key, tables_not_taken_over,
+                           undo_pages, with_fields,
                            with_stages, without_variable_tables)
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'season_templates'
@@ -129,6 +130,27 @@ def test_renderer_assigns_its_page():
 
 def test_strip_removes_the_old_parameters_and_nothing_else():
     assert without_variable_tables(BASKETBALL_1976) == '{{עונת כדורסל\n|הישגים=הליגה הלאומית^זכיה\n|קפטנים=\n}}'
+
+
+def test_strip_keeps_the_end_of_the_template_when_it_shares_the_line():
+    assert without_variable_tables('{{עונת כדורסל\n|קפטנים=\n|טבלה משתנה1=טבלה א}}') == '{{עונת כדורסל\n|קפטנים=\n}}'
+
+
+def test_strip_names_a_table_whose_page_was_never_filled():
+    title = 'כדורסל:עונת 1976/77'
+    filled = '{{טבלת כדורסל\n|עונה=1976/77\n|טבלה=x\n}}'
+    tables = {f'תבנית:{CUP}(שלב הבתים)': filled, f'תבנית:{CUP}(בית הגמר)': BASKETBALL_TABLE}
+    assert tables_not_taken_over(title, BASKETBALL_1976, tables) == [f'{title}: {CUP}(בית הגמר)']
+    tables[f'תבנית:{CUP}(בית הגמר)'] = filled
+    assert tables_not_taken_over(title, BASKETBALL_1976, tables) == []
+
+
+def test_undo_goes_back_to_a_persons_edit_and_not_past_it(tmp_path):
+    log = tmp_path / 'log.jsonl'
+    rows = [{'title': 'א', 'old': 'ישן', 'new': 'ישן+שדות'}, {'title': 'א', 'result': 'refused'},
+            {'title': 'א', 'old': 'אדם', 'new': 'אדם+שדות'}]
+    log.write_text('\n'.join(json.dumps(row) for row in rows), encoding='utf-8')
+    assert undo_pages(log, {'א': 'אדם+שדות'}) == {'א': ('אדם+שדות', 'אדם')}
 
 
 def test_category_pages_cover_every_season_and_the_tracking_categories():

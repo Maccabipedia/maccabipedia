@@ -13,7 +13,10 @@ the rollout ends.
 ## How to add a table
 
 1. Create a template page named `טבלת <competition> <season>`, with the stage at the end when a
-   competition has two tables in one season (`... 1976/77 (בית הגמר)`).
+   competition has two tables in one season (`... 1976/77 (בית הגמר)`). **A league table keeps its
+   fixed name** (`טבלת ליגת כדורגל <season>`, `טבלת ליגת כדורסל <season>`, `טבלת ליגת כדורעף <season>`),
+   whatever the league is called: the bots and `עונות … ללא טבלת ליגה` look for that name.
+   Copied last season's page? Change its `עונה`, or the table shows on last season's page.
 2. Call the sport's renderer, with these fields first:
 
 ```
@@ -57,8 +60,11 @@ the same season comes right after the regular league. Two stages of one competit
 order they were played. The page's contents list has one line for all of them, "טבלאות דירוג".
 
 **When a field is missing or wrong**, two tracking categories say so: `טבלאות ללא שיוך לעונה`
-(no `עונה`, or a season with no page, such as a typo `2026-27`: no season page shows it) and
+(no `עונה`; a season with no page, such as a typo `2026-27`; or a season that is not the one in the
+page's name, such as a page copied from last year) and
 `טבלאות עם מפעל ללא סדר` (the competition is empty or not in the list: shown last).
+Expected in the first one: six old football tables with no season page (1932, 1934, 1935, 1936, 1944,
+1981/80). A table written before its season page stays there until the table page is saved again.
 
 ## How it works
 

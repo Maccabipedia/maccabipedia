@@ -160,8 +160,8 @@ def publish(connection, title: str, wanted: str, base_revision: int | None = Non
     session - same login, same cookies - with `files=`, which makes requests
     encode it as multipart.
 
-    With `base_revision`, an edit someone saved after that revision is a conflict
-    and nothing is overwritten.
+    With `base_revision`, an edit another account saved after that revision is a
+    conflict and is not overwritten. MediaWiki lets an account overwrite its own.
     """
     import pywikibot as pw
     from pywikibot.comms import http as pw_http

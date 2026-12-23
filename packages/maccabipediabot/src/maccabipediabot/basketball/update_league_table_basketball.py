@@ -81,7 +81,7 @@ def update_league_table_status() -> None:
     league_table_template_page = pw.Page(site, template_title)
     if not league_table_template_page.exists():
         raise RuntimeError(f"{template_title} does not exist; create the {season} table template "
-                           f"(copy last season's) and add it to the season page")
+                           f"(copy last season's and change its עונה field, or it shows on last season's page)")
 
     parsed_mw_text = mwparserfromhell.parse(league_table_template_page.text)
     table_template = parsed_mw_text.filter_templates(matches=TABLE_TEMPLATE_NAME)[0]

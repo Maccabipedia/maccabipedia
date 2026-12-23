@@ -31,7 +31,8 @@ strip             - removes the old `טבלה משתנה` parameters from the ba
 undo              - puts back every page a log says was edited, unless someone edited it since.
 
 The five that write do nothing without --apply, log every page before saving it, and stop at the
-first refusal. Give each job its own --log, so undo takes back one job. The rollout order is in .claude/season_page_tables.md.
+first refusal. Each command has its own log, .claude/tmp/season_tables_<command>.jsonl, so undo takes
+back one job. The rollout order is in .claude/season_page_tables.md.
 """
 from __future__ import annotations
 
@@ -301,7 +302,15 @@ def basketball_doc_candidate(live: str) -> str:
 
 def without_variable_tables(text: str) -> str:
     """A basketball season page without `טבלה משתנה1..3` and their titles."""
-    return re.sub(r'\|[ \t]*(?:כותרת )?טבלה משתנה\d[ \t]*=[^\n|]*\n', '', text)
+    return re.sub(r'\|[ \t]*(?:כותרת )?טבלה משתנה\d[ \t]*=[^\n|{}]*(?:\n|(?=\}\}))', '', text)
+
+
+def tables_not_taken_over(title: str, text: str, tables: dict[str, str]) -> list[str]:
+    """Tables a season page names in `טבלה משתנה` whose own page does not say it belongs to this season."""
+    season = title.rsplit('עונת ', 1)[1]
+    named = [name.strip() for name in re.findall(r'\|[ \t]*טבלה משתנה\d[ \t]*=([^\n|{}]*)', text)]
+    return [f'{title}: {name}' for name in named
+            if name and not re.search(rf'\|[ \t]*עונה[ \t]*=[ \t]*{re.escape(season)}[ \t]*\n', tables.get(T + name, ''))]
 
 
 def category_pages(plan: list[Assignment]) -> dict[str, str]:
@@ -313,7 +322,8 @@ def category_pages(plan: list[Assignment]) -> dict[str, str]:
             f'[[קטגוריה: טבלאות עונות {assignment.sport}|{assignment.season}]]')
     for sport in sorted({assignment.sport for assignment in plan}):
         pages[f'קטגוריה:טבלאות עונות {sport}'] = 'קטגוריה לכל עונה, ובה הטבלאות שמוצגות בעמוד העונה.'
-    pages[UNASSIGNED_CATEGORY] = ('__HIDDENCAT__\nדפי טבלאות בלי שדה \'\'עונה\'\', או עם עונה שאין לה עמוד. הם לא מוצגים באף עמוד עונה.\n'
+    pages[UNASSIGNED_CATEGORY] = ('__HIDDENCAT__\nדפי טבלאות בלי שדה \'\'עונה\'\', או עם עונה שאין לה עמוד או '
+                                  'שונה מהעונה שבשם הדף. לרוב הם לא מוצגים בעמוד העונה הנכון.\n'
                                   '[[קטגוריה: עמודי מעקב לתבניות]]')
     pages[UNRANKED_CATEGORY] = ('__HIDDENCAT__\nהמפעל שבדף לא נמצא ב[[תבנית: סדר מפעלים]], ולכן הטבלה מוצגת אחרונה.\n'
                                 '[[קטגוריה: עמודי מעקב לתבניות]]')
@@ -531,7 +541,9 @@ def undo_pages(log: Path, live: dict[str, str]) -> dict[str, tuple[str, str]]:
     for line in log.read_text(encoding='utf-8').splitlines():
         row = json.loads(line)
         if 'new' in row and row['old'] is not None:
-            first.setdefault(row['title'], row['old'])
+            # Someone edited the page between two of our rows: go back to their text, not past it.
+            if last.get(row['title'], '').strip() != row['old'].strip():
+                first[row['title']] = row['old']
             last[row['title']] = row['new']
     pages = {}
     for title, old in first.items():
@@ -605,7 +617,8 @@ def main() -> int:
             command.add_argument('--plan', type=Path, required=True)
         command.add_argument('--only', help='only pages whose title contains this')
         command.add_argument('--apply', action='store_true')
-        command.add_argument('--log', type=Path, default=Path('.claude/tmp/season_tables_log.jsonl'))
+        command.add_argument('--log', type=Path, required=name == 'undo',
+                             default=None if name == 'undo' else Path(f'.claude/tmp/season_tables_{name}.jsonl'))
     options = parser.parse_args()
     wiki = Wiki(options.wiki)
     if getattr(options, 'apply', False) and options.wiki != 'prod':
@@ -675,6 +688,12 @@ def main() -> int:
         if not is_switched(wiki.texts([basketball.season_template])[basketball.season_template]):
             raise SystemExit(f'{basketball.season_template} still shows its tables by these parameters - switch it first')
         texts = wiki.season_pages(basketball)
+        named = {T + name.strip() for text in texts.values()
+                 for name in re.findall(r'\|[ \t]*טבלה משתנה\d[ \t]*=([^\n|{}]+)', text) if name.strip()}
+        tables = wiki.texts(sorted(named)) if named else {}
+        lost = [row for title, text in texts.items() for row in tables_not_taken_over(title, text, tables)]
+        if lost:
+            raise SystemExit('these tables would disappear, their pages do not carry the season: ' + '; '.join(lost))
         pages = {title: (text, without_variable_tables(text)) for title, text in texts.items()}
         summary = 'MaccabiBot - הטבלאות משויכות לעונה בדף הטבלה'
     if options.only:
