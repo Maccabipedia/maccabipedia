@@ -96,8 +96,10 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
 - **REFUSED** means fix the spec or a param, then run again. Don't silence a check:
   - `--accept-edge` is only for an edge that really is a rule, a frame line or a seam.
   - `--blanks-read <edge>`, one per edge, is only after you've zoomed into what that blank covers.
-  - `--whole-page-because` is only for a page that is all Maccabi, or a National Library
-    clip that keeps over half of itself (`rules.md`, "Volleyball").
+  - `--whole-page-because` is only for a page that is all Maccabi, a crop that is only the
+    Maccabi article itself (its own box score, photo and sidebars included) and still fills more than half
+    the page, or a National Library clip that keeps over half of itself (`rules.md`, "Whole
+    page" and "Volleyball"). Name the article in the reason.
 - Open the `.preview.jpg` and read it zoomed in: all four sides, and every blank.
 
 ## 5. Have it reviewed, then upload
@@ -106,7 +108,9 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
    the kept area outlined, with the crop next to it. It checks the crop against `rules.md`
    and the game it is filed under. Fix what it finds.
 2. A person sees the before/after first only when: you used an override flag
-   (`--accept-edge`, `--blanks-read`, `--whole-page-because`), the clip replaces one already
+   (`--accept-edge`, `--blanks-read`, `--whole-page-because`; not `--whole-page-because` on a
+   crop that is only the Maccabi article, whose size is not the maintainer's question), the
+   crop has to take in another article, the clip replaces one already
    on the page, the game needs a tier above regular (old-international needs no ask), or most
    of the piece is not about Maccabi (the opponent's celebration is one case). Put those in
    one report; they
