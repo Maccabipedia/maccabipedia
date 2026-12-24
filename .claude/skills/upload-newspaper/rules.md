@@ -132,6 +132,13 @@ same params.
     title win, a derby, a 1969 Asia Cup report, a jubilee spread. Even then, crop off ads and other sections. Never upload a page where
     Maccabi is one item among others. The reader has to hunt for it, and the file is
     10–20 times larger than it needs to be.
+  - **A big article is still an article crop.** When the crop is only the Maccabi article
+    itself (headline, body, its own box score, photo and sidebars) and that still fills more
+    than half the page, upload it as cropped with `--whole-page-because` naming the
+    article. Its size is not a question for the maintainer: on 2026-12-24 he
+    asked twice why such crops were brought to him at all. On its size, ask him only
+    when the crop would have to take in another article; the other cases in SKILL.md
+    step 5 (another override flag, a replaced clip, a higher tier) still go to him.
   Crop from the archive's highest-resolution render (`pdftoppm -r 200`), and don't
   shrink the crop to match the widths above. Those come from smaller sources, and
   small print has to stay readable. A 200-dpi article crop is around 1,000–1,400 px

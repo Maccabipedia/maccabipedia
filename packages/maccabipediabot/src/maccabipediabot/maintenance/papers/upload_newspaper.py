@@ -108,7 +108,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                    help="this off-rule blank edge was zoomed into and covers none of the article (repeat per edge)")
     p.add_argument("--no-edge-check-because", default="", help="required with --image")
     p.add_argument("--whole-page-because", default="",
-                   help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the whole page is the Maccabi story")
+                   help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the page is all one Maccabi story, or which Maccabi article the crop is")
     p.add_argument("--replace", type=lambda s: re.sub(r"^(?:File|קובץ):", "", s.strip()),
                    help="existing newspaper file of this game (or no-game file) to upload a new version of")
     p.add_argument("--comment", default="", help="upload summary; a new file has none, a new version a short default")
@@ -250,7 +250,7 @@ def build_image(args: argparse.Namespace) -> tuple[Image.Image, list[str], list[
             overrides.append(f"whole page: {args.whole_page_because}")
         else:
             problems.append(f"the crop keeps {share:.0%} of a page, a whole page; crop to the Maccabi article, "
-                            f"or --whole-page-because '<why the page is all one Maccabi story>'")
+                            f"or --whole-page-because '<the page is all one Maccabi story, or the crop is only the Maccabi article: name it>'")
     flagged = []
     for edge in check_edges(orig, spec):
         print("   ", edge)
@@ -634,7 +634,7 @@ def image_problems(args: argparse.Namespace, file_name: str, image: Image.Image,
     megapixels = image.width * image.height / 1e6
     if args.image and megapixels > MAX_MEGAPIXELS and not args.whole_page_because:
         problems.append(f"{megapixels:.1f} MP is a whole page; crop to the Maccabi article, or "
-                        f"--whole-page-because '<why the page is all one Maccabi story>'")
+                        f"--whole-page-because '<the page is all one Maccabi story, or the crop is only the Maccabi article: name it>'")
     duplicates = [t for t in same_bytes_on_wiki(data) if t.removeprefix("File:").removeprefix("קובץ:") != file_name]
     if duplicates:
         problems.append(f"the same image is already on the wiki: {', '.join(duplicates)}")
