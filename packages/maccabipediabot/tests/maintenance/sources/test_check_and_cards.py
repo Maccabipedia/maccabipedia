@@ -77,6 +77,21 @@ def test_lines_or_items_unaccounted_for_fail_the_run(folder, capsys):
     assert "UNACCOUNTED 1" in capsys.readouterr().out
 
 
+def test_a_source_read_in_part_fails_the_run_until_somebody_says_why(folder, capsys):
+    assert run(folder, link("https://old.co.il/1"))[0] == 0
+    page = "https://www.facebook.com/some.page"
+    (folder / "crawl.json").write_text(json.dumps({"site": "fb", "items": [page]}))
+    closed = {"item": page, "skipped": ""}
+    (folder / "items.jsonl").write_text(json.dumps(closed))
+    assert check.main([str(folder)]) == 1
+    assert "comments: 0 of ?, OPEN" in capsys.readouterr().out
+    reading = {"posts": {"read": 45, "of": 45, "why": ""}, "comments": {"read": 0, "of": None, "why": "closed to us"}}
+    (folder / "items.jsonl").write_text(json.dumps(closed | {"reading": reading}))
+    assert check.main([str(folder)]) == 0
+    said = capsys.readouterr().out
+    assert "comments: 0 of ?, closed to us" in said and "posts" not in said
+
+
 def test_wiki_only_never_reads_as_checked(folder):
     (folder / "findings.jsonl").write_text(json.dumps(link("https://old.co.il/1")), encoding="utf-8")
     check.main([str(folder), "--wiki-only"])

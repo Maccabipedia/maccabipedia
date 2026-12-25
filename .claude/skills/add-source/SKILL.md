@@ -30,6 +30,11 @@ approved ones are on the wiki, and the source itself is in our two lists (step 6
 - Report through `findings.Crawl` (its docstring is the manual): every item ends as `covered` or
   `skipped` with a reason, `finish()` raises when some are unaccounted for, and a second run
   carries on where the first stopped. `progress.json` there is the heartbeat.
+- **A page, group or person on Facebook, Instagram, X or TikTok is a source of its own**, one item each,
+  also when it turned up in a search. `crawl.covered()` asks how much of its posts, comments,
+  albums, photos, videos and links was read (`findings.PARTS`), and the check fails on a part left
+  unread with no reason. Findings from it do not finish it: a rich one is read to its end before the
+  next search, or goes to a session of its own. Tell the owner the same day, with what is unread.
 - `findings.KINDS` is the format. Another site worth crawling is a `new_source` finding. Write
   a score with Maccabi's points first, a value as the page words it, leave
   `wiki_value` out unless you looked at the wiki, and list a gallery's photo addresses in `images`.
@@ -80,7 +85,8 @@ Read the pieces, and see the articles rules in `.claude/data_rulings.md`.
   page. Put `cards/img/` in the page's files, then each
   `cards/decisions/<id>.json` in its database as
   `decisions/<id>`.
-- Say the totals line of the check in the hand-over, and who reviewed what.
+- Say the totals line of the check in the hand-over, its list of sources read only in part, and who
+  reviewed what.
 
 ## 5. Apply
 
