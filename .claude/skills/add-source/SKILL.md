@@ -42,18 +42,13 @@ a new one. A personal profile is private, also a former player's; a public page 
 - Report through `findings.Crawl` (its docstring is the manual): every item ends as `covered` or
   `skipped` with a reason, `finish()` raises when some are unaccounted for, and a second run
   carries on where the first stopped. `progress.json` there is the heartbeat.
-- **Leads are items.** `crawl.covered(item, leads=[...])` refuses an item that does not say what
-  it pointed to (`leads=[]` when nothing): references, cited sources, people who comment, names
-  and dates read off a photo, linked sites. Each lead joins the crawl's items, so the crawl
-  cannot finish before it is read the same way, its own leads included, or skipped with a
-  reason. `crawl.open_items()` lists what is waiting. `CLAUDE.md` section 0.2 point 5.
 - **A page, group or person on Facebook, Instagram, X or TikTok is a source of its own**, one item each,
   also when it turned up in a search: the search is not the item. `crawl.covered()` asks how much of its posts, comments,
   albums, photos, videos and links was read (`findings.PARTS`), and the check fails on a part left
   unread with no reason. Findings from it do not finish it: a rich one is read to its end before the
   next search, or goes to a session of its own. Tell the owner the same day, with what is unread.
-- **Follow every lead a source gives, and the leads of those.** An item is not `covered` before its
-  leads are listed and added as items. A site it links to, a group it was
+- **Follow every lead a source gives, and the leads of those** (`CLAUDE.md` section 0.2 point 5). `crawl.covered(item, leads=[...])` refuses an item that does not say them, `leads=[]` when none, and adds each one to the crawl's items; `crawl.open_items()` lists what waits. A reference, a cited source, a name or a date read off a photo,
+  a site it links to, a group it was
   shared in, a person who comments "I played there too", a collector, a relative: each becomes an
   item of the same job and is read by the same rules. Stop a branch when its items give nothing on
   Maccabi, and write that down. Search a person in Hebrew and in the Latin spelling, and read the
