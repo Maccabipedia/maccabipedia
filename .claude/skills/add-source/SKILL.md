@@ -19,10 +19,11 @@ approved ones are on the wiki, and the source itself is in our two lists (step 6
 PR or an issue, and no names either. They never go on the wiki (`.claude/data_rulings.md`). Keep them
 for research in one private table on the shared Drive, `קישורים פרטיים למחקר.csv`: search for that
 file name under `מכביפדיה_ראשי/roee/` in your local Drive sync. Not found? Ask the owner, do not start
-a new one.
+a new one. A personal profile is private, also a former player's; a public page made for readers is not.
 - **Before crawling a social network, search the table.** The post may be there, with what was checked.
 - **Before you finish, add a row for every such post worth coming back to**: the link, what it shows,
-  the wiki page it belongs to, and what was checked. Add to this file, do not start another one. Keep
+  the wiki page it belongs to, and what was checked. Add one row per person read, also when nothing
+  was found. Add to this file, do not start another one. Keep
   its encoding (UTF-8 with BOM) and its rows.
 - No phone numbers, email addresses or private messages in it.
 
@@ -53,8 +54,11 @@ a new one.
   comments: former players answer each other. A matching name is a lead, not an identification.
 - **A private person is a source too, with limits.** Read their public posts about Maccabi and the
   comments there. No personal albums, friend requests or messages; whether to contact someone is
-  the owner's call. The links go in the private table (top of this skill), and a private person is
-  never a `new_source` finding, because those end up in the public lists.
+  the owner's call. Close what you may not read with a reason:
+  `"albums": {"read": 0, "of": None, "why": "personal, not read"}`.
+  The links go in the private table (top of this skill). A private person is never a `new_source`
+  finding, also when an error message offers it: make the person an item. Their post is never an
+  `article_link` either: a fact from it is a `field` or a `missing_game`, for the press to confirm.
 - `findings.KINDS` is the format. Another site worth crawling is a `new_source` finding. Write
   a score with Maccabi's points first, a value as the page words it, leave
   `wiki_value` out unless you looked at the wiki, and list a gallery's photo addresses in `images`.
