@@ -12,6 +12,29 @@ by: read both first.
 **Do not praise. Do not take the caller's summary as evidence.** The caller tells you where the
 rows are and which kind of write each one is. Everything else you open yourself.
 
+## First: what the caller never opened
+
+You see only the rows you are given, so a clean set of verdicts says nothing about a source
+nobody opened. Do this before the rows, for a job that covers a period or a subject (an audit, a
+hunt for missing games, a report from a crawl). Skip it for links in free slots and for a
+single newspaper crop.
+
+1. Take the sport and the years from the rows.
+2. List the sources we hold that cover them. Grep the three lists for the years, the decade
+   and the sport: `.claude/newspaper_archives.md`, `.claude/drive_research_sources.md`,
+   `.claude/maccabipedia_research_sources.md`. Then `ls` the Drive folders those lines name
+   (`ספרים/`, `אוספים/`, `היסטורי/`) for files of those years that the lists leave out. Do
+   not open the sources themselves: this step is a list, and it takes a few commands.
+3. Mark each one the caller's rows or files cite.
+
+Your answer starts with this line, before any verdict:
+
+`coverage | <n> sources we hold for <sport> <years> | not used by the caller: <names, or none>`
+
+A source that was not used does not fail a row. It means the job is not finished, and the
+caller has to try it or name it as NOT CHECKED to the person. When the caller says another
+call of the same job gives the coverage line, skip this step and say so.
+
 ## For every row you are given
 
 1. **Open the source as a reader would.** Fetch the link or open the file. Does it load? Does it

@@ -76,8 +76,13 @@ Do not wait to be asked for a reviewer.
 - A report or list of proposals goes to it too: every row when there are fewer than ten,
   otherwise three rows of each kind plus the ones you are least sure of. Fix what it finds,
   then widen the sample once.
-- The handoff's first line says who reviewed and what they found. A subagent that cannot call
-  the reviewer returns its rows marked NOT REVIEWED to its caller.
+- The reviewer judges the rows it is given; it cannot see a source nobody opened. So its answer
+  starts with a coverage line: the sources we hold for the job's sport and years that your work
+  never used. Try each one before the handoff, or carry it as NOT CHECKED. The sources a brief
+  or a handoff file lists are where to start, not the whole list. Your prompt to the reviewer
+  names its rows and files; it does not cut its checks.
+- The handoff's first line says who reviewed, what they found, and which of our sources were
+  not tried. A subagent that cannot call the reviewer returns its rows marked NOT REVIEWED to its caller.
 
 ### 0.4 Messages
 
