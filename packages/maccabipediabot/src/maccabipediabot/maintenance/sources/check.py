@@ -16,7 +16,8 @@ what a reader sees at the source, and one outcome:
 * ``NOT CHECKED``: say so on the row wherever it is shown
 
 Read-only, and resumable: pages of the source are kept in ``web/``. Exit code: 0 checked, 1 some
-lines or items are unaccounted for, 2 the source blocks us.
+lines or items are unaccounted for, or a source was read in part and nobody said why, 2 the source
+blocks us.
 """
 import argparse
 import hashlib
@@ -149,6 +150,14 @@ def summary(folder: Path, checked: list[dict], problems: list[str]) -> tuple[str
     else:
         complete = False
         lines.append("Items in the source: NOT CHECKED (no crawl.json, see findings.Crawl)")
+    partly = findings.partly_read(folder)
+    complete = complete and not any(findings.open_parts(reading) for reading in partly.values())
+    if partly:
+        lines.append(f"{len(partly)} sources were read only in part. Put this in the hand-over:")
+    for url, reading in partly.items():
+        lines.append(f"  {url}")
+        lines += [f"    {part}: {a['read']} of {'?' if a['of'] is None else a['of']}, {a['why'] or 'OPEN: read on, or say why not'}"
+                  for part, a in findings.unread(reading).items()]
     lines.append(f"{len(checked)} findings: " + ", ".join(f"{n} {k}" for k, n in Counter(r["outcome"] for r in checked).most_common()))
     lines += [f"  {n:4} {kind}: wiki {wiki}, source {source}" for (kind, wiki, source), n in
               sorted(Counter((_what(r["finding"]), r["wiki"]["status"], r["source"]["status"]) for r in checked).items())]
