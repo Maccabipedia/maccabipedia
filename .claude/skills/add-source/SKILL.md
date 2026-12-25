@@ -31,7 +31,7 @@ approved ones are on the wiki, and the source itself is in our two lists (step 6
   `skipped` with a reason, `finish()` raises when some are unaccounted for, and a second run
   carries on where the first stopped. `progress.json` there is the heartbeat.
 - **A page, group or person on Facebook, Instagram, X or TikTok is a source of its own**, one item each,
-  also when it turned up in a search. `crawl.covered()` asks how much of its posts, comments,
+  also when it turned up in a search: the search is not the item. `crawl.covered()` asks how much of its posts, comments,
   albums, photos, videos and links was read (`findings.PARTS`), and the check fails on a part left
   unread with no reason. Findings from it do not finish it: a rich one is read to its end before the
   next search, or goes to a session of its own. Tell the owner the same day, with what is unread.
