@@ -112,7 +112,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--no-edge-check-because", default="", help="required with --image")
     p.add_argument("--whole-page-because", default="",
                    help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the page is all one Maccabi story, or which Maccabi article the crop is")
-    p.add_argument("--late-table-because", default="",
+    p.add_argument("--late-table-because",
                    help="a season's final league table printed more than a week after the last game: "
                         "why it is right (a ruling changed the result). The maintainer decides")
     p.add_argument("--replace", type=lambda s: re.sub(r"^(?:File|קובץ):", "", s.strip()),
@@ -130,6 +130,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         p.error("--orig needs --spec")
     if args.image and not args.no_edge_check_because:
         p.error("--image skips the edge check; say why with --no-edge-check-because")
+    if args.late_table_because is not None and not args.late_table_because.strip():
+        p.error("--late-table-because needs a reason")
+    if args.late_table_because and args.rename_only:
+        p.error("--late-table-because brings a new image: drop --rename-only")
     if args.no_game_because is not None and not args.no_game_because.strip():
         p.error("--no-game-because needs a reason")
     if args.no_game_because:
@@ -418,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
                              classification=args.classification, sport=sport, opponent=args.opponent,
                              game_date=args.game_date, game_page=game_page, description=args.description,
                              league_round=league_round_of(game_text) if football_table else None,
-                             late_table_because=args.late_table_because)
+                             late_table_because=args.late_table_because or "")
         if football_table:
             if args.replace and rename_target(args.replace, clip, args.rename):
                 raise NewspaperClipError("the game page names a football table in its own text, so a rename would "
@@ -430,7 +434,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"game page: {game_page}\nfile:      {file_name}")
         if args.replace and not args.rename_only and rename_target(args.replace, clip, args.rename):
             print(f"rename to: {rename_target(args.replace, clip, args.rename)}  (after the new version)")
-        print(file_text(file_name) if args.replace else clip.page_text)
+        old_text = file_text(file_name) if args.replace else None
+        print(old_text if args.replace else clip.page_text)
+        if old_text and is_late_table(clip):
+            print(f"file page: becomes\n{with_issue(old_text, clip)}")  # refuses before any save, not after
         foreign = is_foreign(clip)
         cap = game_cap(args.tier, foreign)
         cap_note = ("a table is outside the cap" if clip.is_table

@@ -343,6 +343,8 @@ The standings printed after a game, one file per game (`--classification "טבל
   final one. Look for the one printed after the ruling, usually when the next season opens (the
   Toto column), and by eye: a table drawn as a picture has no text to search. It goes up with
   `--late-table-because "<the ruling>"`, and the maintainer decides (2000/01, 2026-12-25).
+  With `--replace` it may come from another issue than the file it replaces; the tool then
+  writes the new paper and date on the file page.
 - **Cut:** inside the table's frame, from its header to just under the last row. Leave out
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
@@ -407,7 +409,7 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
 
 They are listed here so a reader knows they exist. Change them in the code and its tests.
 - Preview published 0–7 days before the game; report or photo 0–14 days after it;
-  league table 1–7 days after it (`newspaper_names.py`).
+  league table 1–7 days after it, or 8–120 with `--late-table-because` (`newspaper_names.py`).
 - Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
   redirects too. League tables don't count, in any sport. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
 - Tables: `טבלת ליגה` only; `טבלת גביע` is refused, and so is renaming a football table.

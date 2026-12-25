@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -170,9 +170,14 @@ def test_a_late_table_reason_is_refused_where_it_does_not_belong(changes):
         table(late_table_because="פסק דין", **changes)
 
 
-def test_a_final_table_printed_after_a_ruling_is_taken_with_a_reason():
-    late = table(publish_date=date(1991, 1, 13), late_table_because="פסק דין")
-    assert late.file_name == table().file_name
+@pytest.mark.parametrize("days, ok", [(7, False), (8, True), (120, True), (121, False)])
+def test_a_final_table_printed_after_a_ruling_is_taken_with_a_reason(days, ok):
+    late = dict(publish_date=date(1990, 10, 16) + timedelta(days), late_table_because="פסק דין")
+    if ok:
+        assert table(**late).file_name == table().file_name
+        return
+    with pytest.raises(NewspaperClipError, match="8-120 days"):
+        table(**late)
 
 
 def test_table_takes_no_description():

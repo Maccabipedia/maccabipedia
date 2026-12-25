@@ -377,9 +377,37 @@ def test_a_table_from_another_issue_needs_the_late_reason():
 
 
 def test_a_late_replacement_retags_the_file_before_the_upload(table_run, monkeypatch):
-    calls = []
-    monkeypatch.setattr(tool, "retag_issue", lambda site, name, clip: calls.append((name, clip.publish_date)))
+    _, writes = table_run(*LATE)
+    assert writes == [("upload", TABLE), ("field", TABLE)]  # a new file's page has its own date already
+    writes.clear()
+    monkeypatch.setattr(tool, "retag_issue", lambda site, name, clip: writes.append(("retag", clip.publish_date)))
     assert table_run("--replace", "ישנה.jpg", *LATE)[0] == 0
-    assert calls == [("ישנה.jpg", date(1948, 5, 25))]
-    assert table_run(*LATE)[0] == 0
-    assert len(calls) == 1  # a new file's page is written with its own date
+    assert writes == [("field", "ישנה.jpg"), ("retag", date(1948, 5, 25)), ("upload", "ישנה.jpg")]
+
+
+def test_a_late_replacement_shows_the_new_page_or_refuses_before_any_save(table_run, monkeypatch, capsys):
+    old = late_clip(publish_date=date(2001, 5, 27), late_table_because="").page_text
+    monkeypatch.setattr(tool, "retag_issue", lambda *a: None)
+    monkeypatch.setattr(tool, "file_text", lambda name: old)
+    assert table_run("--replace", "ישנה.jpg", *LATE)[0] == 0
+    assert "|תאריך פרסום=25-05-1948" in capsys.readouterr().out
+    monkeypatch.setattr(tool, "file_text", lambda name: old + old)
+    code, writes = table_run("--replace", "ישנה.jpg", *LATE)
+    assert code == 2 and writes[2:] == []  # nothing after the first run's two writes
+
+
+@pytest.mark.parametrize("extra", [
+    ["--late-table-because", "  "],
+    ["--late-table-because", "ruling", "--replace", "א.jpg", "--rename-only"],
+])
+def test_the_late_reason_is_real_and_comes_with_an_image(extra, capsys):
+    with pytest.raises(SystemExit):
+        tool.parse_args(["--sport", "כדורסל", "--paper", "מעריב", "--publish-date", "01-12-1998", "--opponent", "א",
+                         "--classification", "טבלת ליגה", "--game-date", "29-10-1998", *extra])
+    assert "--late-table-because" in capsys.readouterr().err
+
+
+def test_a_piece_with_no_game_takes_no_late_reason(capsys):
+    with pytest.raises(SystemExit):
+        tool.parse_args([*NO_GAME, "--late-table-because", "ruling"])
+    assert "drop --late-table-because" in capsys.readouterr().err
