@@ -282,3 +282,11 @@ def test_drive_link_needs_the_same_folders_and_a_real_id(tmp_path):
     assert drive_link(tmp_path / "Other" / "1977.pdf", 1, [database]) is None
     database.write_bytes(b"torn copy " * 1000)
     assert drive_link(folder / "1977.pdf", 1, [database]) is None
+
+
+@pytest.mark.parametrize(("name", "country"), [
+    ("l'Unità", "איטליה"), ("The Glasgow Herald", "סקוטלנד"), ("Milliyet", "טורקיה"),
+])
+def test_opponent_papers_file_under_their_country(tmp_path, name, country):
+    paper = next(p for p in PAPERS if p.name == name)
+    assert save_newspaper.paper_folder(tmp_path, paper) == tmp_path / "ארכיון עיתונות זרה" / country / name

@@ -233,3 +233,19 @@ def test_no_game_clip_waits_for_the_other_templates(sport):
 def test_no_game_clip_refuses_bad_params(changes, message):
     with pytest.raises(NewspaperClipError, match=message):
         no_game(**changes)
+
+
+@pytest.mark.parametrize("paper", ["l'Unità", "The Glasgow Herald", "Milliyet"])
+def test_new_opponent_papers_count_outside_the_tier_cap(paper):
+    foreign = clip(paper=paper).file_name
+    linked = [f"קובץ:{n}.jpg" for n in range(11)] + [f"קובץ:{foreign}"]
+    assert counted_for_cap(clip(paper=paper), linked) == [f"קובץ:{foreign}"]
+
+
+def test_a_lowercase_paper_is_named_and_counted_as_the_wiki_stores_it():
+    unita = clip(paper="l'Unità")
+    assert unita.file_name.startswith("L'Unità ")
+    from_wiki = f"קובץ:L'Unità 30-08-1954 סיקור משחק לאציו (29.08.1954).jpg"
+    linked = [f"קובץ:{n}.jpg" for n in range(11)] + [from_wiki]
+    assert counted_for_cap(unita, linked) == [from_wiki]
+    assert from_wiki not in counted_for_cap(clip(), linked)
