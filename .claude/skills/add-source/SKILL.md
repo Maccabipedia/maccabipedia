@@ -46,6 +46,15 @@ a new one.
   albums, photos, videos and links was read (`findings.PARTS`), and the check fails on a part left
   unread with no reason. Findings from it do not finish it: a rich one is read to its end before the
   next search, or goes to a session of its own. Tell the owner the same day, with what is unread.
+- **Follow every lead a source gives, and the leads of those.** A site it links to, a group it was
+  shared in, a person who comments "I played there too", a collector, a relative: each becomes an
+  item of the same job and is read by the same rules. Stop a branch when its items give nothing on
+  Maccabi, and write that down. Search a person in Hebrew and in the Latin spelling, and read the
+  comments: former players answer each other. A matching name is a lead, not an identification.
+- **A private person is a source too, with limits.** Read their public posts about Maccabi and the
+  comments there. No personal albums, friend requests or messages; whether to contact someone is
+  the owner's call. The links go in the private table (top of this skill), and a private person is
+  never a `new_source` finding, because those end up in the public lists.
 - `findings.KINDS` is the format. Another site worth crawling is a `new_source` finding. Write
   a score with Maccabi's points first, a value as the page words it, leave
   `wiki_value` out unless you looked at the wiki, and list a gallery's photo addresses in `images`.
