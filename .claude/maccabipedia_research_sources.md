@@ -23,7 +23,8 @@ that misses items.
   has to filter, have it print what it dropped too.
 - **Iterate on leads.** Each page or item you find points to more: the collection it
   belongs to, the seller's other items, related items, names and dates it mentions.
-  Follow them and search again until no new leads turn up.
+  Follow them and search again until no new leads turn up. `CLAUDE.md` section 0.2 point 5
+  makes this a must for anything read outside the wiki, and `findings.Crawl` keeps the account.
 - **Open every item.** Titles and descriptions are often wrong or incomplete. Look at
   every image and every file in the item, and read the date, teams and venue from the
   object itself.

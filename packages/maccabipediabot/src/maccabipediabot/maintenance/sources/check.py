@@ -147,6 +147,11 @@ def summary(folder: Path, checked: list[dict], problems: list[str]) -> tuple[str
         skipped = ", ".join(f"{n} {why}" for why, n in t["skipped"].items()) or "none"
         lines.append(f"{t['site']}: {t['total']} items, {t['covered']} covered, skipped: {skipped}"
                      + (f", UNACCOUNTED {t['unaccounted']}" if t["unaccounted"] else ""))
+        lines.append(f"  {t['from_leads']} of the items are leads that other items gave")
+        if t["leads_not_asked"]:
+            # Reported and not failed, like a part left unread with a reason: the hand-over carries it.
+            lines.append(f"  Leads: NOT CHECKED for {t['leads_not_asked']} items, covered before a crawl had to say its leads."
+                         " Put this in the hand-over, or say them with crawl.leads_of()")
     else:
         complete = False
         lines.append("Items in the source: NOT CHECKED (no crawl.json, see findings.Crawl)")

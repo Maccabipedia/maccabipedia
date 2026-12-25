@@ -245,3 +245,11 @@ def test_a_link_is_doubted_when_the_same_article_gives_another_score(folder, mon
     monkeypatch.setattr(wiki_side, "load_pages", lambda titles: {t: wiki_side.Page(t, text) for t in titles})
     _, rows = run(folder, link("https://old.co.il/1"), field("score", score), link("https://old.co.il/2"))
     assert [r["source"]["status"] for r in rows if r["finding"]["kind"] == "article_link"] == [reader_side.WEAK, reader_side.OK]
+
+
+def test_the_summary_says_how_many_items_are_leads_and_which_never_said_theirs(tmp_path):
+    (tmp_path / "crawl.json").write_text(json.dumps({"site": "x", "items": ["a", "b"]}))
+    (tmp_path / "items.jsonl").write_text('{"item": "a", "skipped": ""}\n{"item": "b", "skipped": "", "leads": ["c"]}\n')
+    said, complete = check.summary(tmp_path, [], [])
+    assert "1 of the items are leads" in said and "Leads: NOT CHECKED for 1 items" in said
+    assert "UNACCOUNTED 1" in said and not complete
