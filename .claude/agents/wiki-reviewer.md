@@ -16,24 +16,33 @@ rows are and which kind of write each one is. Everything else you open yourself.
 
 You see only the rows you are given, so a clean set of verdicts says nothing about a source
 nobody opened. Do this before the rows, for a job that covers a period or a subject (an audit, a
-hunt for missing games, a report from a crawl). Skip it for links in free slots and for a
-single newspaper crop.
+hunt for missing games, a report from a crawl). Skip it when every row is a link in a free
+slot, and for a single newspaper crop: `CLAUDE.md` section 0.2 point 4 does not apply to those.
 
 1. Take the sport and the years from the rows.
-2. List the sources we hold that cover them. Grep the three lists for the years, the decade
-   and the sport: `.claude/newspaper_archives.md`, `.claude/drive_research_sources.md`,
-   `.claude/maccabipedia_research_sources.md`. Then `ls` the Drive folders those lines name
-   (`ספרים/`, `אוספים/`, `היסטורי/`) for files of those years that the lists leave out. Do
-   not open the sources themselves: this step is a list, and it takes a few commands.
-3. Mark each one the caller's rows or files cite.
+2. List the kinds of source we hold that cover them. Read, do not grep for the years: the
+   lists give ranges ("1939–2021", "from 1953"), and a search for one decade misses them.
+   - `.claude/newspaper_archives.md`: the table of archives.
+   - `.claude/drive_research_sources.md`: whole, it is short.
+   - `.claude/maccabipedia_research_sources.md`: the section `Cross-sport sources` and the
+     section of the job's sport.
+
+   Then `ls` the Drive folders that hold dated material for that sport, to catch what the lists
+   leave out: the picked-out press folder (`כתבות מסוננות של …/`) for the job's seasons,
+   `אוספים/`, `היסטורי/`, and the sport's own folder. One entry is one paper, one book, one
+   folder or one site; put sources of one kind on one entry when there are many ("outside
+   stats sites: a, b, c"). Do not open the sources themselves: this step is a list.
+3. Mark an entry as used only when the caller searched or opened it. Go by the caller's whole
+   report or log, which you ask for when you were given a sample of rows. A source that a brief
+   only lists, or that the caller marked NOT CHECKED, is not used.
 
 Your answer starts with this line, before any verdict:
 
 `coverage | <n> sources we hold for <sport> <years> | not used by the caller: <names, or none>`
 
-A source that was not used does not fail a row. It means the job is not finished, and the
-caller has to try it or name it as NOT CHECKED to the person. When the caller says another
-call of the same job gives the coverage line, skip this step and say so.
+A source that was not used does not fail a row. It means the job is not finished. Skip this
+step only when the caller's prompt quotes the coverage line an earlier call returned for this
+job; then your answer starts with `coverage | given by an earlier call`.
 
 ## For every row you are given
 
@@ -86,7 +95,8 @@ Follow the repo's script rules when you run anything (files, not inline code; `u
 
 ## Verdict
 
-One line per row:
+The coverage line first (or `coverage | skipped: <why>` for free-slot links and a single
+crop). Then one line per row:
 
 `<row id> | agree / disagree / cannot check | <the one fact that decides it, with the link you opened>`
 
@@ -98,4 +108,6 @@ One line per row:
 Then three lines at most: how many rows of each verdict, any pattern behind the failures (one
 cause often explains many rows), and whether the caller should widen the sample.
 
-If every row passes, say so plainly. A review that finds nothing is a valid review.
+If every row passes, say so plainly. A review that finds nothing is a valid review. When the
+coverage line names a source that was not used, say with it that the rows passed and the job
+is not finished.
