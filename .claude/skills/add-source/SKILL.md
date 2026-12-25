@@ -15,6 +15,17 @@ approval of its own.
 A source is added when three things are true: its findings were checked and handed over, the
 approved ones are on the wiki, and the source itself is in our two lists (step 6).
 
+**Links to private people's posts never go in this repo.** It is public: not in a doc, a commit, a
+PR or an issue, and no names either. They never go on the wiki (`.claude/data_rulings.md`). Keep them
+for research in one private table on the shared Drive, `קישורים פרטיים למחקר.csv`: search for that
+file name under `מכביפדיה_ראשי/roee/` in your local Drive sync. Not found? Ask the owner, do not start
+a new one.
+- **Before crawling a social network, search the table.** The post may be there, with what was checked.
+- **Before you finish, add a row for every such post worth coming back to**: the link, what it shows,
+  the wiki page it belongs to, and what was checked. Add to this file, do not start another one. Keep
+  its encoding (UTF-8 with BOM) and its rows.
+- No phone numbers, email addresses or private messages in it.
+
 ## 1. Before crawling
 
 - Grep `.claude/maccabipedia_research_sources.md` for the site. It may be crawled already, and

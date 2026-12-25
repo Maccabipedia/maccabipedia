@@ -72,4 +72,5 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   names what is wrong with that piece. (2026-12-21)
 - **No links on the wiki to posts by private people** on Facebook, TikTok or any other social
   network. Such a post is a lead: what goes up is what a newspaper or an official source
-  confirms. Its link does not go into this repo either, which is public. (2026-12-25)
+  confirms. Its link does not go into this repo either, which is public: it is kept for research
+  in the private table on the Drive that the `add-source` skill names. (2026-12-25)
