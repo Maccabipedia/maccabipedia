@@ -7,8 +7,14 @@ A crawl parses its site its own way and reports through ``Crawl``:
         if crawl.done(item.url):          # a second run carries on where the first stopped
             continue
         crawl.add(kind="article_link", url=..., confidence="high", note="...", game_page=..., wikitext=...)
-        crawl.covered(item.url)           # or crawl.skipped(item.url, "not about Maccabi")
+        crawl.covered(item.url, leads=[]) # or crawl.skipped(item.url, "not about Maccabi")
     crawl.finish()                        # raises when items are unaccounted for
+
+**Leads.** Whatever is read may point further: the references under an article, the sources a book
+cites, a person who comments on a post, a name or a date read off a photo, a site that is linked.
+``covered()`` asks for them, ``leads=[]`` when the item gave none. Each lead becomes an item of the
+same crawl, so ``finish()`` raises until it is read by the same rules (and gives its own leads) or
+skipped with a reason. A lead is a link, or a line of text when there is none ("book: <title>, p. 12").
 
 The items are named up front, so the account is of these items and not only of their number.
 It writes ``findings.jsonl``, ``items.jsonl`` and ``progress.json`` (the heartbeat) there.
@@ -22,7 +28,8 @@ and one item can hold hundreds of posts. So it is closed with an account of its 
 
     crawl.covered("https://www.facebook.com/some.page", reading={
         "posts": {"read": 45, "of": 45}, "comments": {"read": 0, "of": None, "why": "the script does not open them"},
-        "albums": {"read": 2, "of": 9}, "photos": {"read": 51, "of": 51}, "videos": {"read": 0, "of": 0}, "links": {"read": 3, "of": 3}})
+        "albums": {"read": 2, "of": 9}, "photos": {"read": 51, "of": 51}, "videos": {"read": 0, "of": 0}, "links": {"read": 3, "of": 3}},
+        leads=["https://www.facebook.com/a.person.who.commented"])
 
 ``of`` is None when nobody counted. A part not read to its end, with no ``why``, is open (the albums
 above): ``finish()`` raises, the check fails, and ``done()`` is False, so the next run reads on and
@@ -91,6 +98,15 @@ def clean_reading(url: str, reading: dict | None) -> dict:
     return cleaned
 
 
+def clean_leads(item: str, leads: list[str] | None) -> list[str]:
+    """What the item pointed to, checked: a list was given, and every lead says something."""
+    if leads is None:
+        raise BadFinding(f"{item}: say which leads it gave (references, sources, people, linked sites), leads=[] when none")
+    if isinstance(leads, str) or not all(isinstance(lead, str) and lead.strip() for lead in leads):
+        raise BadFinding(f"{item}: leads is a list of links or lines of text")
+    return list(dict.fromkeys(lead.strip() for lead in leads if lead.strip() != item))
+
+
 def unread(reading: dict) -> dict[str, dict]:
     """The parts that were not read to their end."""
     return {part: account for part, account in reading.items() if account["read"] != account["of"]}
@@ -155,6 +171,9 @@ class Heartbeat:
         self._path, self._total, self._what = path, total, what
         self._printed = time.monotonic()
 
+    def total(self, total: int) -> None:
+        self._total = total
+
     def beat(self, done: int, last: str = "") -> None:
         self._path.write_text(json.dumps({"what": self._what, "done": done, "total": self._total, "last": last,
                                           "at": time.strftime("%Y-%m-%d %H:%M:%S")}, ensure_ascii=False), encoding="utf-8")
@@ -186,12 +205,17 @@ def partly_read(folder: Path) -> dict[str, dict]:
 
 
 def totals(folder: Path) -> dict:
-    """What the source has and what became of it: total, covered, skipped by reason, unaccounted."""
+    """What the source has and what became of it: total, covered, skipped by reason, unaccounted.
+    ``from_leads`` of the items were pointed to by other items; ``leads_not_asked`` were covered
+    before a crawl had to say its leads, so nobody knows what they pointed to."""
     info = json.loads((folder / "crawl.json").read_text(encoding="utf-8"))
     items = _closed(folder)
     skipped = Counter(entry["skipped"] for entry in items.values() if entry["skipped"])
+    leads = {lead for entry in items.values() for lead in entry.get("leads", [])}
     return {"site": info["site"], "total": len(info["items"]), "covered": len(items) - skipped.total(),
-            "skipped": dict(skipped.most_common()), "unaccounted": len(set(info["items"]) - items.keys())}
+            "skipped": dict(skipped.most_common()), "unaccounted": len(set(info["items"]) - items.keys()),
+            "from_leads": len(leads & set(info["items"])),
+            "leads_not_asked": sum(1 for entry in items.values() if not entry["skipped"] and "leads" not in entry)}
 
 
 class Crawl:
@@ -203,31 +227,40 @@ class Crawl:
         info = folder / "crawl.json"
         earlier = json.loads(info.read_text(encoding="utf-8"))["items"] if info.exists() else []
         self._items = dict.fromkeys([*earlier, *items])
-        info.write_text(json.dumps({"site": site, "items": list(self._items)}, ensure_ascii=False), encoding="utf-8")
+        self._write_items()
         self._done = {item for item, entry in _closed(folder).items() if not open_parts(entry.get("reading", {}))}
         self._heartbeat = Heartbeat(folder / "progress.json", len(self._items), site)
         self._pending: list[dict] = []
 
+    def _write_items(self) -> None:
+        (self._folder / "crawl.json").write_text(
+            json.dumps({"site": self._site, "items": list(self._items)}, ensure_ascii=False), encoding="utf-8")
+
     def done(self, item: str) -> bool:
         return item in self._done
+
+    def open_items(self) -> list[str]:
+        """The items nobody closed yet, the leads that other items gave among them."""
+        return [item for item in self._items if item not in self._done]
 
     def add(self, **finding) -> None:
         """A finding of the current item. Written when the item is closed, so an item that a
         crash cut in the middle is read again without leaving its findings twice."""
         self._pending.append(clean({"site": self._site, "note": "", **finding}))
 
-    def covered(self, item: str, reading: dict | None = None) -> None:
-        """``reading`` is a must for a page, group or person on a social site. See the module's docstring."""
-        self._close(item, "", clean_reading(item, reading))
+    def covered(self, item: str, reading: dict | None = None, *, leads: list[str] | None = None) -> None:
+        """``leads`` is a must: what the item pointed to, ``[]`` when nothing. Each one becomes an item.
+        ``reading`` is a must for a page, group or person on a social site. See the module's docstring."""
+        self._close(item, "", clean_reading(item, reading), clean_leads(item, leads))
 
     def skipped(self, item: str, why: str) -> None:
         if not why.strip():
             raise ValueError(f"say why {item} is skipped")
         if self._pending or item in _closed(self._folder):
             raise ValueError(f"{item} is skipped but has findings, or was read in part: close it as covered, with a why")
-        self._close(item, why.strip(), {})
+        self._close(item, why.strip(), {}, None)
 
-    def _close(self, item: str, skipped: str, reading: dict) -> None:
+    def _close(self, item: str, skipped: str, reading: dict, leads: list[str] | None) -> None:
         if item not in self._items:
             raise ValueError(f"{item} is not one of the crawl's items")
         if item in self._done:
@@ -238,8 +271,13 @@ class Crawl:
         if item in _closed(self._folder):
             self._forget_earlier_copies()
         self._append("findings.jsonl", self._pending)
-        self._append("items.jsonl", [{"item": item, "skipped": skipped} | ({"reading": reading} if reading else {})])
+        self._append("items.jsonl", [{"item": item, "skipped": skipped} | ({"reading": reading} if reading else {})
+                                     | ({} if leads is None else {"leads": leads})])
         self._pending = []
+        if leads and set(leads) - self._items.keys():
+            self._items |= dict.fromkeys(leads)
+            self._write_items()
+            self._heartbeat.total(len(self._items))
         if not open_parts(reading):
             self._done.add(item)
         self._heartbeat.beat(len(self._done), item)

@@ -62,7 +62,16 @@ A finding, a proposal or a finished page is verified only when:
    turns up something new is searched again for more of the same. This point is for a value
    (a score, date, time, name, crowd), a new game page and anything that goes to the owner; a
    link in a free slot needs points 1 to 3 only.
-5. **The job's totals are stated**: how many items exist, how many you covered, how many you
+5. **Every lead was followed.** Whatever you read outside the wiki is a source for as long as
+   you read it, also one that will never be on our lists: an article, a post, a book, a photo,
+   a site. Write down what it points to: the references under an article, the sources a book
+   cites, the people who comment on a post, a name or a date read off a photo, a linked site.
+   Each lead is set aside as an item of the same job and read by these same rules, its own
+   leads included. A branch stops when it gives nothing on Maccabi, or for a reason you write
+   down. `findings.Crawl` keeps this account and does not finish with a lead left open (the
+   `add-source` skill); a job too small for it names its leads, and what became of each, in the
+   hand-over.
+6. **The job's totals are stated**: how many items exist, how many you covered, how many you
    skipped and why.
 
 Anything that missed one of these is labelled NOT CHECKED, in those words, on the row itself.

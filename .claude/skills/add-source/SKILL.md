@@ -30,6 +30,11 @@ approved ones are on the wiki, and the source itself is in our two lists (step 6
 - Report through `findings.Crawl` (its docstring is the manual): every item ends as `covered` or
   `skipped` with a reason, `finish()` raises when some are unaccounted for, and a second run
   carries on where the first stopped. `progress.json` there is the heartbeat.
+- **Leads are items.** `crawl.covered(item, leads=[...])` refuses an item that does not say what
+  it pointed to (`leads=[]` when nothing): references, cited sources, people who comment, names
+  and dates read off a photo, linked sites. Each lead joins the crawl's items, so the crawl
+  cannot finish before it is read the same way, its own leads included, or skipped with a
+  reason. `crawl.open_items()` lists what is waiting. `CLAUDE.md` section 0.2 point 5.
 - **A page, group or person on Facebook, Instagram, X or TikTok is a source of its own**, one item each,
   also when it turned up in a search: the search is not the item. `crawl.covered()` asks how much of its posts, comments,
   albums, photos, videos and links was read (`findings.PARTS`), and the check fails on a part left
