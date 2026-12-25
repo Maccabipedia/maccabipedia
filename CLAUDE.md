@@ -61,7 +61,7 @@ A finding, a proposal or a finished page is verified only when:
    The row names each one tried and what it said, "nothing there" included. A source that
    turns up something new is searched again for more of the same. This point is for a value
    (a score, date, time, name, crowd), a new game page and anything that goes to the owner; a
-   link in a free slot needs points 1 to 3 only.
+   link in a free slot needs points 1 to 3 and 5 only.
 5. **Every lead was followed.** Whatever you read outside the wiki is a source for as long as
    you read it, also one that will never be on our lists: an article, a post, a book, a photo,
    a site. Write down what it points to: the references under an article, the sources a book

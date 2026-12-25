@@ -77,10 +77,40 @@ def test_a_lead_becomes_an_item_and_its_own_leads_do_too(tmp_path):
     assert json.loads((tmp_path / "progress.json").read_text())["total"] == 4
 
 
-def test_items_covered_before_leads_were_asked_are_counted_as_not_checked(tmp_path):
+def test_items_covered_before_leads_were_asked_are_counted_and_can_say_them_later(tmp_path):
     (tmp_path / "crawl.json").write_text(json.dumps({"site": "x", "items": ["a", "b"]}))
     (tmp_path / "items.jsonl").write_text('{"item": "a", "skipped": ""}\n{"item": "b", "skipped": "empty"}\n')
     assert tool.totals(tmp_path)["leads_not_asked"] == 1
+    crawl = tool.Crawl(tmp_path, "x", ["a", "b"])
+    with pytest.raises(ValueError, match="still owes its leads"):
+        crawl.leads_of("b", [])  # skipped: it was not read, so it gave nothing
+    crawl.leads_of("a", ["ref"])
+    with pytest.raises(ValueError, match="still owes its leads"):
+        crawl.leads_of("a", [])
+    assert tool.totals(tmp_path)["leads_not_asked"] == 0 and crawl.open_items() == ["ref"]
+    with pytest.raises(ValueError, match="1 items unaccounted"):
+        crawl.finish()
+
+
+def test_a_lead_survives_a_second_crawl_open_on_the_same_folder(tmp_path):
+    first, second = tool.Crawl(tmp_path, "x", ["p", "q"]), tool.Crawl(tmp_path, "x", ["p", "q"])
+    first.covered("p", leads=["from p"])
+    second.covered("q", leads=["from q"])
+    for crawl in (first, second):
+        with pytest.raises(ValueError, match="2 items unaccounted"):
+            crawl.finish()
+    second.covered("from p", leads=[])  # a lead the other one gave
+    second.covered("from q", leads=[])
+    assert second.finish()["from_leads"] == 2
+
+
+def test_a_lead_given_on_a_first_partial_reading_stays_an_item(tmp_path):
+    crawl = tool.Crawl(tmp_path, "x", [PAGE])
+    crawl.covered(PAGE, ALL_READ | {"comments": {"read": 0, "of": None}}, leads=["a commenter"])
+    crawl.covered(PAGE, ALL_READ, leads=[])
+    with pytest.raises(ValueError, match="1 items unaccounted"):
+        crawl.finish()
+    assert tool.totals(tmp_path)["from_leads"] == 1
 
 
 def test_a_skip_needs_a_reason_and_an_item_is_closed_once(tmp_path):
