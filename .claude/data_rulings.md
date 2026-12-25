@@ -70,3 +70,6 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   (2026-12-22)
 - **Outside articles: one per player, season and game, two at most.** A "do not add" reason
   names what is wrong with that piece. (2026-12-21)
+- **No links on the wiki to posts by private people** on Facebook, TikTok or any other social
+  network. Such a post is a lead: what goes up is what a newspaper or an official source
+  confirms. Its link does not go into this repo either, which is public. (2026-12-25)
