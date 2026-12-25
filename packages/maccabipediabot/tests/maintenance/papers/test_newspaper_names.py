@@ -159,6 +159,22 @@ def test_table_runs_one_to_seven_days_after_the_game(published, ok):
         table(publish_date=date(1990, 10, published))
 
 
+@pytest.mark.parametrize("changes", [
+    dict(publish_date=date(1990, 10, 23)),  # inside the week: no reason needed
+    dict(publish_date=date(1991, 10, 17)),  # a wrong year
+    dict(publish_date=date(1990, 10, 15)),  # before the game
+    dict(publish_date=date(1990, 10, 26), classification="סיקור משחק"),
+])
+def test_a_late_table_reason_is_refused_where_it_does_not_belong(changes):
+    with pytest.raises(NewspaperClipError, match="late-table-because is for"):
+        table(late_table_because="פסק דין", **changes)
+
+
+def test_a_final_table_printed_after_a_ruling_is_taken_with_a_reason():
+    late = table(publish_date=date(1991, 1, 13), late_table_because="פסק דין")
+    assert late.file_name == table().file_name
+
+
 def test_table_takes_no_description():
     with pytest.raises(NewspaperClipError, match="drop --description"):
         table(description="טבלה שנייה")

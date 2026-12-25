@@ -127,6 +127,9 @@ MAX_DAYS_AFTER_GAME = 14
 TABLE_PREFIXES = {Sport.VOLLEYBALL: "טבלה לאחר משחק כדורעף ", Sport.BASKETBALL: "טבלת משחק כדורסל ",
                   Sport.FOOTBALL: "טבלת ליג"}
 TABLE_DAYS_AFTER_GAME = (1, 7)
+# A final table printed again later, once a ruling changed it, can wait for the next season's
+# opening (2000/01: the last game was awarded, and the right table ran 89 days after it).
+MAX_DAYS_LATE_TABLE = 120
 FOOTBALL_TABLE_FIELD = "טבלת ליגה"
 
 # What a football table's name ends with, by competition: nothing for the top league, the
@@ -178,6 +181,7 @@ class NewspaperClip:
     game_page: str
     description: str = ""
     league_round: LeagueRound | None = None  # a football league table only
+    late_table_because: str = ""  # a final table printed after the usual week: why it is still this round's
 
     def __post_init__(self) -> None:
         validate(self)
@@ -326,9 +330,16 @@ def _check_dates(clip: NewspaperClip) -> None:
         raise NewspaperClipError(f"a report must be published on the game day or up to "
                                  f"{MAX_DAYS_AFTER_GAME} days after it, not {days:+d} days")
     first, last = TABLE_DAYS_AFTER_GAME
+    if clip.late_table_because:
+        if not clip.is_table or not last < days <= MAX_DAYS_LATE_TABLE:
+            raise NewspaperClipError(f"--late-table-because is for a league table printed {last + 1}-"
+                                     f"{MAX_DAYS_LATE_TABLE} days after the game; this is a "
+                                     f"{clip.classification}, {days:+d} days")
+        return
     if clip.is_table and not first <= days <= last:
         raise NewspaperClipError(f"a league table runs {first}-{last} days after the game, not {days:+d} "
-                                 f"days; outside that it shows another round")
+                                 f"days; outside that it shows another round. The final table, printed again after "
+                                 f"a ruling: --late-table-because '<why>'")
 
 
 def _check_game_page(clip: NewspaperClip) -> None:

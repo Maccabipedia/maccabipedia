@@ -339,6 +339,10 @@ The standings printed after a game, one file per game (`--classification "טבל
   the small box headed `הטבלה`). The table has its own header, so it is its own file, not
   part of the report's or round-up's clip. Check that its games-played column matches the
   game's round.
+- **The last round, changed later by a ruling:** the table of the day after the game is not the
+  final one. Look for the one printed after the ruling, usually when the next season opens (the
+  Toto column), and by eye: a table drawn as a picture has no text to search. It goes up with
+  `--late-table-because "<the ruling>"`, and the maintainer decides (2000/01, 2026-12-25).
 - **Cut:** inside the table's frame, from its header to just under the last row. Leave out
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use

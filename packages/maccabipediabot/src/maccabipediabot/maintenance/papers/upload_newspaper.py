@@ -19,6 +19,9 @@ the same no-game file.
 a club piece): ``--classification אחר --about "<page>" --description "<what it is>"``.
 A football league table (``--classification "טבלת ליגה"``) takes its league, round and season
 from the game page, and ``--apply`` also names the file in that page's ``|טבלת ליגה=``.
+``--late-table-because`` takes the season's final table from a later issue, printed after a
+ruling changed it. With ``--replace`` it may come from another issue than the file it
+replaces, and the file page then gets the new issue's paper and date.
 """
 from __future__ import annotations
 
@@ -109,6 +112,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--no-edge-check-because", default="", help="required with --image")
     p.add_argument("--whole-page-because", default="",
                    help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the page is all one Maccabi story, or which Maccabi article the crop is")
+    p.add_argument("--late-table-because", default="",
+                   help="a season's final league table printed more than a week after the last game: "
+                        "why it is right (a ruling changed the result). The maintainer decides")
     p.add_argument("--replace", type=lambda s: re.sub(r"^(?:File|קובץ):", "", s.strip()),
                    help="existing newspaper file of this game (or no-game file) to upload a new version of")
     p.add_argument("--comment", default="", help="upload summary; a new file has none, a new version a short default")
@@ -129,6 +135,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     if args.no_game_because:
         game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
                                               ("--game-page", args.game_page), ("--tier", args.tier),
+                                              ("--late-table-because", args.late_table_because),
                                               ("--rename", args.rename), ("--rename-only", args.rename_only))
                      if value]
         if game_only:
@@ -353,10 +360,40 @@ def replace_base_problems(file_name: str, text: str | None) -> list[str]:
     return []
 
 
+def is_late_table(clip: NewspaperClip | NoGameClip) -> bool:
+    return isinstance(clip, NewspaperClip) and bool(clip.late_table_because)
+
+
+def issue_params(clip: NewspaperClip | NoGameClip) -> tuple[tuple[str, str], ...]:
+    return ("שם עיתון", clip.paper), ("תאריך פרסום", f"{clip.publish_date:%d-%m-%Y}")
+
+
+def with_issue(text: str, clip: NewspaperClip) -> str:
+    """The file page's text with the paper and date of the issue the new version is from."""
+    code = mwparserfromhell.parse(text)
+    found = [t for t in code.filter_templates() if t.name.strip() == TEMPLATES[clip.sport]]
+    if len(found) != 1:
+        raise NewspaperClipError(f"the file page has {len(found)} {TEMPLATES[clip.sport]!r} templates, not 1")
+    for param, value in issue_params(clip):
+        found[0].add(param, f"{value}\n", preserve_spacing=False)
+    return str(code)
+
+
+def retag_issue(site, file_name: str, clip: NewspaperClip) -> None:
+    import pywikibot as pw
+    page = pw.Page(site, f"File:{file_name}")
+    text = with_issue(page.text, clip)
+    if text == page.text:
+        return
+    page.text = text
+    page.save(summary="עדכון העיתון ותאריך הפרסום לפי התמונה החדשה", bot=True, quiet=True)
+    print(f"file page: {clip.paper} {clip.publish_date:%d-%m-%Y}")
+
+
 def replace_same_piece_problems(file_name: str, text: str, data: bytes,
                                 clip: NewspaperClip | NoGameClip) -> list[str]:
-    for param, wanted in (("שם עיתון", clip.paper), ("תאריך פרסום", f"{clip.publish_date:%d-%m-%Y}"),
-                          ("סיווג", clip.classification)):
+    issue = () if is_late_table(clip) else issue_params(clip)  # a late table comes from another issue
+    for param, wanted in (*issue, ("סיווג", clip.classification)):
         found = re.search(rf"{param}\s*=\s*([^\n|}}]*)", text)
         if not found or found.group(1).strip() != wanted:
             return [f"--replace: {file_name} has {param}={found.group(1).strip() if found else '(none)'!r}, "
@@ -380,7 +417,8 @@ def main(argv: list[str] | None = None) -> int:
         clip = NewspaperClip(paper=args.paper, publish_date=args.publish_date,
                              classification=args.classification, sport=sport, opponent=args.opponent,
                              game_date=args.game_date, game_page=game_page, description=args.description,
-                             league_round=league_round_of(game_text) if football_table else None)
+                             league_round=league_round_of(game_text) if football_table else None,
+                             late_table_because=args.late_table_because)
         if football_table:
             if args.replace and rename_target(args.replace, clip, args.rename):
                 raise NewspaperClipError("the game page names a football table in its own text, so a rename would "
@@ -432,13 +470,18 @@ def main(argv: list[str] | None = None) -> int:
     if not args.apply:
         print("dry run: everything passes; add --apply to upload")
         return 0
-    comment = upload_summary(args, "חיתוך לכתבה על מכבי בלבד")
+    comment = upload_summary(args, "הטבלה הסופית, מעיתון מאוחר יותר" if is_late_table(clip)
+                             else "חיתוך לכתבה על מכבי בלבד")
+    if is_late_table(clip):
+        overrides = [*overrides, f"late table: {clip.late_table_because}"]
     print_waived(overrides)
     from maccabipediabot.common.wiki_login import get_site
     # An existing file is named on the page before its new version goes up: a run that stops
     # between the two can then be run again. A new file must exist first.
     if clip.league_round and args.replace:
         name_table_on_game_page(get_site(), game_page, file_name)
+    if args.replace and is_late_table(clip):
+        retag_issue(get_site(), file_name, clip)
     if not already_uploaded:
         from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
         upload_file(get_site(), file_name, data, file_text(file_name) if args.replace else clip.page_text, comment)

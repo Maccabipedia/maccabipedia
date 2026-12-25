@@ -348,3 +348,38 @@ def test_a_replaced_table_is_named_first_so_a_stopped_run_can_be_repeated(table_
 @pytest.mark.parametrize("flags", [["--rename"], ["--rename", "--rename-only"]])
 def test_a_table_is_never_renamed_away_from_the_page_that_names_it(table_run, flags):
     assert table_run("--replace", "ישנה.jpg", *flags) == (2, [])
+
+
+LATE = ["--publish-date", "25-05-1948", "--late-table-because", "ruling"]
+
+
+def late_clip(**changes):
+    from maccabipediabot.maintenance.papers.newspaper_names import LeagueRound, NewspaperClip
+    return NewspaperClip(**{**dict(
+        paper="ידיעות אחרונות", publish_date=date(2001, 8, 23), classification="טבלת ליגה", sport=tool.Sport.FOOTBALL,
+        opponent="מכבי חיפה", game_date=date(2001, 5, 26),
+        game_page="משחק:26-05-2001 מכבי חיפה נגד מכבי תל אביב - ליגת העל",
+        league_round=LeagueRound("ליגת העל", "מחזור 38", "2000/01"), late_table_because="ruling"), **changes})
+
+
+def test_a_late_table_replaces_one_from_another_issue_and_retags_it(monkeypatch):
+    monkeypatch.setattr(tool, "current_sha1", lambda name: "other")
+    old = late_clip(publish_date=date(2001, 5, 27), late_table_because="")
+    late = late_clip()
+    assert tool.replace_same_piece_problems("א.jpg", old.page_text, b"x", late) == []
+    assert tool.with_issue(old.page_text, late) == late.page_text
+
+
+def test_a_table_from_another_issue_needs_the_late_reason():
+    old = late_clip(publish_date=date(2001, 5, 27), late_table_because="")
+    other_day = late_clip(publish_date=date(2001, 5, 28), late_table_because="")
+    assert "same piece" in tool.replace_same_piece_problems("א.jpg", old.page_text, b"x", other_day)[0]
+
+
+def test_a_late_replacement_retags_the_file_before_the_upload(table_run, monkeypatch):
+    calls = []
+    monkeypatch.setattr(tool, "retag_issue", lambda site, name, clip: calls.append((name, clip.publish_date)))
+    assert table_run("--replace", "ישנה.jpg", *LATE)[0] == 0
+    assert calls == [("ישנה.jpg", date(1948, 5, 25))]
+    assert table_run(*LATE)[0] == 0
+    assert len(calls) == 1  # a new file's page is written with its own date
