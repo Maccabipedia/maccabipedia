@@ -36,6 +36,10 @@ game hunt, start here. The folder holds only some seasons, 1906 to the 2020s, so
 - **Look-back articles sit with the game they recall.** `1936/.../המסע לאמריקה/כתבות מסביב/`
   holds 1956 pieces looking back on the 1936 tour. The date on a clip is not the game date.
 
+**Private people's social posts (`קישורים פרטיים למחקר.csv`, search for the name under `roee/`).**
+Leads only. The links and names never go on the wiki or in this repo; the rules are at the top of the
+`add-source` skill.
+
 **Not covered here yet, but worth a look:**
 - **The per-sport folders:**
   - `כדורסל/`: press per game, results, team photos, posters, tickets, programmes.

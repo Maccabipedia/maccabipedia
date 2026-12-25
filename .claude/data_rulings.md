@@ -70,3 +70,8 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   (2026-12-22)
 - **Outside articles: one per player, season and game, two at most.** A "do not add" reason
   names what is wrong with that piece. (2026-12-21)
+- **No links on the wiki to private people's posts, profiles or albums** on Facebook, TikTok or any
+  other social network, also when the post is in a public group. Such a post is a lead: a fact from
+  it goes up only when a newspaper or an official source confirms it, and a photo from it is asked
+  about first. The link does not go into this repo either, which is public: it is kept for research
+  in the private table on the Drive that the `add-source` skill names. (2026-12-25)

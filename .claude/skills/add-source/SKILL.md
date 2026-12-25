@@ -15,6 +15,18 @@ approval of its own.
 A source is added when three things are true: its findings were checked and handed over, the
 approved ones are on the wiki, and the source itself is in our two lists (step 6).
 
+**Links to private people's posts, profiles and albums never go in this repo.** It is public: not in a doc, a commit, a
+PR or an issue, and no names either. They never go on the wiki (`.claude/data_rulings.md`). Keep them
+for research in one private table on the shared Drive, `קישורים פרטיים למחקר.csv`: search for that
+file name under `מכביפדיה_ראשי/roee/` in your local Drive sync. Not found? Ask the owner, do not start
+a new one. A personal profile is private, also a former player's; a public page made for readers is not.
+- **Before crawling a social network, search the table.** The post may be there, with what was checked.
+- **Before you finish, add a row for every such post worth coming back to**: the link, what it shows,
+  the wiki page it belongs to, and what was checked. Add one row per person read, also when nothing
+  was found. Add to this file, do not start another one. Keep
+  its encoding (UTF-8 with BOM) and its rows.
+- No phone numbers, email addresses or private messages in it.
+
 ## 1. Before crawling
 
 - Grep `.claude/maccabipedia_research_sources.md` for the site. It may be crawled already, and
@@ -40,6 +52,19 @@ approved ones are on the wiki, and the source itself is in our two lists (step 6
   albums, photos, videos and links was read (`findings.PARTS`), and the check fails on a part left
   unread with no reason. Findings from it do not finish it: a rich one is read to its end before the
   next search, or goes to a session of its own. Tell the owner the same day, with what is unread.
+- **Follow every lead a source gives, and the leads of those.** An item is not `covered` before its
+  leads are listed and added as items. A site it links to, a group it was
+  shared in, a person who comments "I played there too", a collector, a relative: each becomes an
+  item of the same job and is read by the same rules. Stop a branch when its items give nothing on
+  Maccabi, and write that down. Search a person in Hebrew and in the Latin spelling, and read the
+  comments: former players answer each other. A matching name is a lead, not an identification.
+- **A private person is a source too, with limits.** Read their public posts about Maccabi and the
+  comments there. No personal albums, friend requests or messages; whether to contact someone is
+  the owner's call. Close what you may not read with a reason:
+  `"albums": {"read": 0, "of": None, "why": "personal, not read"}`.
+  The links go in the private table (top of this skill). A private person is never a `new_source`
+  finding, also when an error message offers it: make the person an item. Their post is never an
+  `article_link` either: a fact from it is a `field` or a `missing_game`, for the press to confirm.
 - `findings.KINDS` is the format. Another site worth crawling is a `new_source` finding. Write
   a score with Maccabi's points first, a value as the page words it, leave
   `wiki_value` out unless you looked at the wiki, and list a gallery's photo addresses in `images`.
@@ -103,6 +128,9 @@ Read the pieces, and see the articles rules in `.claude/data_rulings.md`.
 - Upload a row's clip with its edit (`upload-newspaper` skill).
 
 ## 6. Add the source to our two lists
+
+**Exception: a private person's profile, album or post goes in neither list.** Its row in the private
+table (top of this skill) is what finishes the job.
 
 **The job is not done until the source is in both**, also when the crawl found little: "crawled,
 nothing on Maccabi before 1990" saves the next session a day. Same for each `new_source` finding
