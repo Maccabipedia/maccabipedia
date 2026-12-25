@@ -88,6 +88,9 @@ PAPERS = (
     Paper("De Waarheid", country="הולנד", archive_name=ISO),
     Paper("Trouw", country="הולנד", archive_name=ISO),
     Paper("Deli Hírlap", country="רומניה", archive_name=ISO),
+    Paper("l'Unità", country="איטליה", archive_name=ISO),
+    Paper("The Glasgow Herald", country="סקוטלנד", archive_name=ISO),
+    Paper("Milliyet", country="טורקיה", archive_name=ISO),
 )
 KNOWN_PAPERS = tuple(p.name for p in PAPERS)
 # The opponent's press has a cap of its own, outside the tier's both ways: the maintainer wants
