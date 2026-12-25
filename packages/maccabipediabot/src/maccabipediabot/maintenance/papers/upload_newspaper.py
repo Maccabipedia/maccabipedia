@@ -43,7 +43,7 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
 from maccabipediabot.maintenance.papers.newspaper_names import (
     FOOTBALL_TABLE_FIELD, GAME_CAPS, NO_GAME_PARAM, TEMPLATES, LeagueRound, NewspaperClip, NewspaperClipError,
     NoGameClip, check_cap, game_cap, is_foreign,
-    game_page_title, counted_for_cap,
+    game_page_title, counted_for_cap, wiki_case,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
@@ -109,7 +109,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--no-edge-check-because", default="", help="required with --image")
     p.add_argument("--whole-page-because", default="",
                    help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the page is all one Maccabi story, or which Maccabi article the crop is")
-    p.add_argument("--replace", type=lambda s: re.sub(r"^(?:File|קובץ):", "", s.strip()),
+    p.add_argument("--replace", type=lambda s: wiki_case(re.sub(r"^(?:File|קובץ):", "", s.strip())),
                    help="existing newspaper file of this game (or no-game file) to upload a new version of")
     p.add_argument("--comment", default="", help="upload summary; a new file has none, a new version a short default")
     p.add_argument("--rename", action="store_true",
