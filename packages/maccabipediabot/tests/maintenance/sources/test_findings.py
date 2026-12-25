@@ -59,3 +59,89 @@ def test_an_item_that_was_never_listed_cannot_stand_in_for_one_that_was(tmp_path
     crawl = tool.Crawl(tmp_path, "x", ["a"])
     with pytest.raises(ValueError, match="not one of"):
         crawl.covered("z")
+
+
+PAGE = "https://www.facebook.com/some.page"
+ALL_READ = {part: {"read": 2, "of": 2} for part in tool.PARTS}
+SOURCE = {"kind": "new_source", "url": PAGE, "confidence": "high", "title": "t", "what": "w", "why_useful": "y"}
+
+
+def test_a_social_page_is_not_covered_without_saying_what_was_read(tmp_path):
+    crawl = tool.Crawl(tmp_path, "fb", [PAGE])
+    with pytest.raises(tool.BadFinding, match="posts, comments"):
+        crawl.covered(PAGE)
+    with pytest.raises(tool.BadFinding, match="its comments$"):
+        crawl.covered(PAGE, {part: account for part, account in ALL_READ.items() if part != "comments"})
+    assert not crawl.done(PAGE)
+    crawl.covered(PAGE, ALL_READ)
+    assert crawl.finish()["covered"] == 1 and not tool.partly_read(tmp_path)
+
+
+def test_a_part_left_unread_keeps_the_source_open_until_it_is_read_or_explained(tmp_path):
+    crawl = tool.Crawl(tmp_path, "fb", [PAGE])
+    crawl.add(**LINK)
+    crawl.covered(PAGE, ALL_READ | {"comments": {"read": 0, "of": None}})
+    assert not crawl.done(PAGE)
+    with pytest.raises(ValueError, match="say why not: .*some.page: comments"):
+        crawl.finish()
+
+    crawl = tool.Crawl(tmp_path, "fb", [PAGE])
+    assert not crawl.done(PAGE)
+    with pytest.raises(ValueError, match="read in part"):
+        crawl.skipped(PAGE, "did not load")
+    crawl.add(**{**LINK, "note": "worded otherwise"})
+    crawl.add(**{**LINK, "url": "https://x.co/2", "wikitext": "[https://x.co/2 תגובה]"})
+    crawl.covered(PAGE, ALL_READ | {"comments": {"read": 0, "of": None, "why": "closed to us"}})
+    assert crawl.done(PAGE) and crawl.finish()["covered"] == 1
+    assert list(tool.partly_read(tmp_path)) == [PAGE]
+    assert len(tool.load(tmp_path / "findings.jsonl")[0]) == 2
+
+
+@pytest.mark.parametrize("account", [
+    {"read": 1}, {"read": 3, "of": 2}, {"read": -1, "of": 2}, {"read": True, "of": 1}, {"read": "all", "of": None}, "all",
+    {"read": 1, "of": 2, "wy": "typo"},
+])
+def test_an_account_that_is_not_one_is_refused(account):
+    with pytest.raises(tool.BadFinding, match="comments"):
+        tool.clean_reading(PAGE, ALL_READ | {"comments": account})
+
+
+def test_a_new_source_says_how_far_it_was_read(tmp_path):
+    with pytest.raises(tool.BadFinding, match="missing reading"):
+        tool.clean({**SOURCE, "site": "x"})
+    with pytest.raises(tool.BadFinding, match="albums"):
+        tool.clean({**SOURCE, "site": "x", "reading": {"posts": {"read": 1, "of": 9}}})
+    crawl = tool.Crawl(tmp_path, "x", ["a"])
+    archive = {**SOURCE, "url": "https://archive.example"}
+    with pytest.raises(tool.BadFinding, match="say why .*issues"):
+        crawl.add(**archive, reading={"issues": {"read": 3, "of": 40}})
+    crawl.add(**archive, reading={"issues": {"read": 3, "of": 40, "why": "gets its own session"}})
+    crawl.covered("a")
+    crawl.finish()
+    assert list(tool.partly_read(tmp_path)) == ["https://archive.example"]
+
+
+def test_a_new_source_from_before_the_account_still_loads(tmp_path):
+    path = tmp_path / "findings.jsonl"
+    path.write_text(json.dumps({**SOURCE, "site": "x"}), encoding="utf-8")
+    rows, problems = tool.load(path)
+    assert not problems and "NOT CHECKED" in rows[0]["reading"]["comments"]["why"]
+
+
+def test_a_finding_from_a_social_page_brings_the_page_with_it(tmp_path):
+    crawl = tool.Crawl(tmp_path, "fb", ["search: maccabi"])
+    crawl.add(kind="other", url=PAGE + "/posts/1", confidence="high", title="t", what="w", why_useful="y")
+    with pytest.raises(tool.BadFinding, match="Make that page an item"):
+        crawl.covered("search: maccabi")
+    crawl.add(**SOURCE, reading=ALL_READ)
+    crawl.covered("search: maccabi")
+    crawl.finish()
+
+
+@pytest.mark.parametrize("url, social", [
+    ("https://www.facebook.com/a", True), ("https://m.facebook.com/a", True), ("https://x.com/a", True),
+    ("https://netflix.com/a", False), ("https://notfacebook.com/a", False), ("a", False),
+    ("www.facebook.com/a", True), ("[1] a title", False),
+])
+def test_which_sites_are_social(url, social):
+    assert tool.is_social(url) == social
