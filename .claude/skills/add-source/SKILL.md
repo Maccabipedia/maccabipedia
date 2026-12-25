@@ -15,7 +15,7 @@ approval of its own.
 A source is added when three things are true: its findings were checked and handed over, the
 approved ones are on the wiki, and the source itself is in our two lists (step 6).
 
-**Links to private people's posts never go in this repo.** It is public: not in a doc, a commit, a
+**Links to private people's posts, profiles and albums never go in this repo.** It is public: not in a doc, a commit, a
 PR or an issue, and no names either. They never go on the wiki (`.claude/data_rulings.md`). Keep them
 for research in one private table on the shared Drive, `קישורים פרטיים למחקר.csv`: search for that
 file name under `מכביפדיה_ראשי/roee/` in your local Drive sync. Not found? Ask the owner, do not start
@@ -103,6 +103,9 @@ Read the pieces, and see the articles rules in `.claude/data_rulings.md`.
 - Upload a row's clip with its edit (`upload-newspaper` skill).
 
 ## 6. Add the source to our two lists
+
+**Exception: a private person's profile, album or post goes in neither list.** Its row in the private
+table (top of this skill) is what finishes the job.
 
 **The job is not done until the source is in both**, also when the crawl found little: "crawled,
 nothing on Maccabi before 1990" saves the next session a day. Same for each `new_source` finding
