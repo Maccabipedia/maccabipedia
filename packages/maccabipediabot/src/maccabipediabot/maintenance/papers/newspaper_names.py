@@ -27,6 +27,12 @@ MONTH_FIRST = "{date:%m-%d-%Y}"
 MONTH_FIRST_AND_NAME = "{date:%m-%d-%Y}_{paper}"
 
 
+def wiki_case(title: str) -> str:
+    """A file title as the wiki stores it: the File namespace capitalizes the first letter
+    (``case: first-letter``), so ``l'Unità …`` is saved, linked and listed as ``L'Unità …``."""
+    return title[:1].upper() + title[1:]
+
+
 @dataclass(frozen=True)
 class Paper:
     """One paper: its name on the wiki, and where its scans go in the newspaper archive.
@@ -202,7 +208,7 @@ class NewspaperClip:
                 f"{self.opponent} ({self.game_date:%d.%m.%Y})")
         if self.description:
             name += f" {self.description}"
-        return f"{name}.jpg"
+        return wiki_case(f"{name}.jpg")
 
     @property
     def page_text(self) -> str:
@@ -250,7 +256,7 @@ class NoGameClip:
     @property
     def file_name(self) -> str:
         sport = "" if self.sport is Sport.FOOTBALL else f"{self.sport.value} "
-        return f"{self.paper} {self.publish_date:%d-%m-%Y} {self.classification} {sport}{self.description}.jpg"
+        return wiki_case(f"{self.paper} {self.publish_date:%d-%m-%Y} {self.classification} {sport}{self.description}.jpg")
 
     @property
     def page_text(self) -> str:
@@ -388,7 +394,7 @@ def counted_for_cap(clip: NewspaperClip, linked_files: list[str]) -> list[str]:
     cap. The opponent's press has a cap of its own (FOREIGN_CAP), outside the tier's."""
     if clip.is_table:
         return []
-    foreign = tuple(f"{p} " for p in FOREIGN_PAPERS)
+    foreign = tuple(wiki_case(f"{p} ") for p in FOREIGN_PAPERS)
     names = [(f, f.split(":", 1)[-1]) for f in linked_files]
     if is_foreign(clip):
         return [f for f, n in names if n.startswith(foreign)]
