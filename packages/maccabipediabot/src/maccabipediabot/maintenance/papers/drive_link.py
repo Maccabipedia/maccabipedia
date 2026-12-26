@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Drive for Desktop was not found on this machine")
     links = drive_links(paths, root, databases)
     for path in paths:
-        print(f"{path.name}: {links.get(path, 'NO LINK: not on the Drive yet')}")
+        print(f"{path.name}: {links.get(path, 'NO LINK: not on the Drive yet, or its database was busy; run again in a minute')}")
     return 0 if all(path in links for path in paths) else 1
 
 
