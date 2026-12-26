@@ -8,11 +8,12 @@ programmes, memorabilia and early tables. The newspaper scans have their own fil
 Each entry below was checked by opening sample files, not by reading folder names. Before
 you trust any of it, run the tips at the top of `.claude/maccabipedia_research_sources.md`.
 
-## Access: the local sync, and `mp-drive` for the text of Google Docs
+## Access: the local sync, and two MCP servers for Google Docs
 
 Google Drive for Desktop keeps the whole Drive as a local folder. Files are read, written and linked
-there. The one thing the folder does not hold is the text of a Google Doc or Sheet: that comes from the
-`mp-drive` MCP server, which runs as the MaccabiPedia account and sees only MaccabiPedia's Drive.
+there. The one thing the folder does not hold is the text of a Google Doc or Sheet: that comes from two
+MCP servers, `mp-docs` (reads and edits Google Docs) and `mp-drive` (finds and reads files). Both run as the
+MaccabiPedia account and see only MaccabiPedia's Drive. Google Sheets has no server of its own.
 
 Never use the claude.ai Google connectors (`mcp__claude_ai_Google_*`). They run as a personal account and
 see its private files. If they are blocked in your session, that is on purpose: do not look for a way around it.
@@ -20,10 +21,10 @@ see its private files. If they are blocked in your session, that is on purpose: 
 - **Where it is:** `$MACCABIPEDIA_GOOGLE_DRIVE_ROOT`, the folder that holds `מכביפדיה_ראשי`. The variables
   go in the `env` block of `.claude/settings.local.json`; the `upload-to-drive` skill lists the ones it
   needs. The newspaper tools take their own, `MACCABIPEDIA_NEWSPAPER_ARCHIVE`.
-- **Reading:** open the file at its local path, like any other file. For a `.gdoc` or `.gsheet`,
-  use the `mcp__mp-drive__` tools: `read_file_content` with the `doc_id` from the local file, or `search_files`
-  to find a doc by its words and `get_file_metadata` for its details.
-  - The server is set up per machine, outside this repo, and its client id and secret never go in the repo.
+- **Reading:** open the file at its local path, like any other file. A `.gdoc` or `.gsheet` holds
+  only a `doc_id`. Read a doc with `mcp__mp-docs__read_doc`, and a sheet with `mcp__mp-drive__read_file_content`.
+  `mcp__mp-drive__search_files` finds a doc by its words, and `get_file_metadata` gives its details.
+  - The servers are set up per machine, outside this repo, and their client id and secret never go in the repo.
     No such tools in your session? A session opened before the setup has to be reopened.
   - Still no tools, or the read fails? Use a text copy, or ask the owner to export the doc, and give them the
     link. Until then the source is NOT CHECKED, in those words.
@@ -32,8 +33,11 @@ see its private files. If they are blocked in your session, that is on purpose: 
   - a downloaded newspaper page → `save_newspaper` (`.claude/newspaper_archives.md`);
   - a game video → the `upload-game-video` skill;
   - files for a Trello card → its `trello_tasks` folder (`.claude/trello_board_structure.md`).
-  - new text for an existing Google Doc or Sheet → give the owner the text and the link. A session cannot
-    edit it, and nothing is written through `mp-drive`.
+  - a change to an existing Google Doc → `mcp__mp-docs__update_doc`, only when someone asked for that change.
+    Read the doc first, and read it again after the edit;
+  - a change to an existing Google Sheet → a session cannot make it: give the owner the text and the link.
+
+  Nothing is written through `mp-drive`.
 
   Any other write to the Drive needs the owner's yes. Nothing on the Drive is moved, renamed, overwritten or
   deleted without it.
@@ -112,7 +116,7 @@ people.
   image-only scan. Text that comes out as Latin junk (`Yrlti'glrt Ul]`) means the OCR ran
   without Hebrew, so treat that file as image-only too.
 - **`.gdoc` / `.gsheet` are only links.** The local file holds a `doc_id`, not the text.
-  Read the text with `mcp__mp-drive__read_file_content` ("Access" above). A few have a text copy of the same
+  Read the text through the MCP servers ("Access" above). A few have a text copy of the same
   name beside them (the volleyball 1932–56 project a PDF, the handball players sheet a CSV), which `grep` can search.
 - **Thumbs.db and desktop.ini** are Windows litter, not data.
 
@@ -162,10 +166,10 @@ gap: `מ.{0,3}דט`.
 
 | Folder | What it is | Years / sports | Form | Text | How to search |
 |---|---|---|---|---|---|
-| `פנזין/ראיונות/` | recorded interviews with former players and players' families, each with a typed transcript | 1960s–2000s memories, football | `.aac` audio + `.gdoc` transcript (the local file is only a link) | transcript yes | read the transcript with `mp-drive` ("Access" above). Its key marks the interviewer's questions in bold and editor notes underlined. A player's memory is a lead, not proof |
+| `פנזין/ראיונות/` | recorded interviews with former players and players' families, each with a typed transcript | 1960s–2000s memories, football | `.aac` audio + `.gdoc` transcript (the local file is only a link) | transcript yes | read the transcript with `mp-docs` ("Access" above). Its key marks the interviewer's questions in bold and editor notes underlined. A player's memory is a lead, not proof |
 | `תוכניות/<season>/<sport>/<competition>/<opponent (ב/ח) date>/` | match-day programmes, scanned page by page, with `מקור`/`ערוך` | 1995/96–2015/16 and 2022/23; mostly basketball (Euroleague), football 2010–14, volleyball 2009–12 and 2022/23 | jpg | no | browse by season and game folder. A personal subfolder holds a few older programmes (a 1978 game, Bnei Yehuda 2008–11, Chelsea away 2015) |
 | `אוספים/` | memorabilia photographed or scanned: `כרזות משחק` (match posters, football 1927–2006, named `כרזת משחק DD ב<month> YYYY.jpg`, so grep the year (a few names have typos, so `ls` the folder when a year finds nothing); basketball unnamed), `מדים` (kits per season and sport, cut-outs named `מדים_עונת_<season>_...`), `צעיפים` (scarves), `דגלוני משחק` (pennants), `מטבעות`, `קלפים ומדבקות`, `תוכניות` (Derby County 1966, Hajduk Split 2016, more), `תפאורות` and `ארגונים` (tifos and fan-group photos: Ultras, 12p, Fanatics, Sub11, mid-2000s on) | 1927–today, all sports | jpg/png, some raw `.cr2` and `.psd` | no | file names carry date, season or opponent for posters, kits and tifos; the fan-group folders are numbered photos, so browse by eye |
 | `היסטורי/רשימות משחקים וטבלאות 1920-1940/` | `רשימת משחקי כדורגל בארץ ישראל 1920-1929.xlsx`: every Eretz Israel game of 1920–1929, Maccabi TA's and everyone else's (date, competition, home, away, ground, referee, score, notes such as scorers and minutes, the source it came from), one tab per season; the `הגביע הנודד 1929` tab is Jerusalem's, its `מכבי א'/ב'` are Hashmonai's teams, not ours. Plus `תוצאות ליגה 1930-1931.pdf`, `תוצאות ליגה 1932-1940.pdf` (every league game: date, host, ground, referee, scorers) and `טבלאות ליגה 1930-1940.pdf`. It is a compilation, so it beats no source but loses to the paper it cites; for 1924–29 it agreed with the press on score and date in almost every official game checked | 1920–1940, football | xlsx + PDF | yes: `טקסט/` beside it holds one CSV per xlsx tab and a `.txt` per PDF | `grep -r` the `טקסט/` folder |
-| `היסטורי/קבוצות נוער מרכזיות במכבי תל.gdoc` | notes on the club's main youth teams | football | gdoc | yes | `mp-drive` |
-| `פנזין/` | MaccabiPedia's own printed fanzine "לספר אני הגעתי": each issue's final PDF at the top, drafts, edited texts, images and an English version in `גיליון N/` | 2022 on, all sports | PDF (no text) + gdoc texts | gdoc yes | the gdoc texts in each issue's folders (read them with `mp-drive`) hold the articles and interview transcripts. The press clips in `גיליון 1/תמונות` are copies of papers from the archive |
-| `כתיבה/` | MaccabiPedia's own writing projects: drafts for a "120 moments" book (one gdoc per moment, plus tracking sheets), a 1938–39 title piece, a 1986/87 season summary, posts | — | gdoc / gsheet | yes | `mp-drive`. It is secondary: our own writing, so check each fact against a primary source before reusing it |
+| `היסטורי/קבוצות נוער מרכזיות במכבי תל.gdoc` | notes on the club's main youth teams | football | gdoc | yes | `mp-docs` |
+| `פנזין/` | MaccabiPedia's own printed fanzine "לספר אני הגעתי": each issue's final PDF at the top, drafts, edited texts, images and an English version in `גיליון N/` | 2022 on, all sports | PDF (no text) + gdoc texts | gdoc yes | the gdoc texts in each issue's folders (read them with `mp-docs`) hold the articles and interview transcripts. The press clips in `גיליון 1/תמונות` are copies of papers from the archive |
+| `כתיבה/` | MaccabiPedia's own writing projects: drafts for a "120 moments" book (one gdoc per moment, plus tracking sheets), a 1938–39 title piece, a 1986/87 season summary, posts | — | gdoc / gsheet | yes | `mp-docs`; the sheets with `mp-drive`. It is secondary: our own writing, so check each fact against a primary source before reusing it |
