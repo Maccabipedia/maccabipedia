@@ -235,7 +235,7 @@ def test_no_game_clip_refuses_bad_params(changes, message):
         no_game(**changes)
 
 
-@pytest.mark.parametrize("paper", ["l'Unità", "The Glasgow Herald", "Milliyet"])
+@pytest.mark.parametrize("paper", ["l'Unità", "The Glasgow Herald", "Milliyet", "Der Bund", "Neue Zürcher Zeitung"])
 def test_new_opponent_papers_count_outside_the_tier_cap(paper):
     foreign = clip(paper=paper).file_name
     linked = [f"קובץ:{n}.jpg" for n in range(11)] + [f"קובץ:{foreign}"]
