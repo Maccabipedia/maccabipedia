@@ -149,8 +149,10 @@ def edit_row(row: dict, approval: str) -> dict | None:
     if not field:
         return None
     old = row["wiki"]["wiki_now"]
+    # The site is the source: wiki_apply refuses the row unless the page shows it in a כתבה slot,
+    # so its article goes up in the same file, or the owner says why it cannot (source_off_page).
     return {**edit, "field": field, "old": old, "new": str(finding["site_value"]).strip(),
-            "kind": wiki_apply.CHANGE_FIELD if old else wiki_apply.EMPTY_FIELD}
+            "kind": wiki_apply.CHANGE_FIELD if old else wiki_apply.EMPTY_FIELD, "source_url": finding["url"]}
 
 
 def write_approved(folder: Path, answers_file: Path) -> str:
