@@ -340,9 +340,9 @@ The standings printed after a game, one file per game (`--classification "טבל
   part of the report's or round-up's clip. Check that its games-played column matches the
   game's round.
 - **The season's final table** may be printed long after the game (a table of last season, a
-  summary issue): `--final-table-because "<every club played all its games>"` lifts the 7 days,
-  and with `--replace` puts it over an earlier, incomplete table from another issue. The tool
-  then writes the new paper and date on the file page (the maintainer, 2026-12-26).
+  summary issue): `--final-table-because "<every club played all its games>"` lifts the 7 days
+  (only on Maccabi's last game of those rounds), and with `--replace` puts it over an earlier, incomplete table from another issue, never
+  over a later one. The tool then writes the new paper and date on the file page (the maintainer, 2026-12-26).
 - **Cut:** inside the table's frame, from its header to just under the last row. Leave out
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
@@ -357,7 +357,7 @@ The standings printed after a game, one file per game (`--classification "טבל
   instead of linking the game, or the press gallery would show it a second time.
   The page shows the file named in its `|טבלת ליגה=`, and `--apply` fills that field. A
   competition with no agreed name, or a page that already names another table, is refused.
-- **Not here:** cup tables stay with their report; the tool refuses them as table files.
+- **Not here:** any other cup's table (`טבלת גביע`) stays with its report; the tool refuses it as a table file.
 
 ## Volleyball
 

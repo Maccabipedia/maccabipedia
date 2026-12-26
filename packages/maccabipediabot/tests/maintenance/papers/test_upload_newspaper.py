@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from maccabipediabot.maintenance.papers import upload_newspaper as tool
-from maccabipediabot.maintenance.papers.newspaper_names import NewspaperClip, NewspaperClipError, NoGameClip
+from maccabipediabot.maintenance.papers.newspaper_names import LeagueRound, NewspaperClip, NewspaperClipError, NoGameClip
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
 GAME = "כדורסל:29-10-1998 הכוכב האדום בלגרד נגד מכבי תל אביב - פיבא יורוליג"
@@ -376,12 +376,54 @@ def test_a_final_table_identical_to_the_one_on_the_wiki_is_refused(wiki):
     assert "exactly this image" in " ".join(tool.check_replace_target(FINAL_FILE, GAME, DATA, final))
 
 
-def test_a_replaced_final_table_names_its_new_issue_before_the_upload(table_run, monkeypatch):
-    seen = []
-    monkeypatch.setattr(tool, "name_new_issue", lambda site, name, text: seen.append((name, text)))
-    code, writes = table_run("--replace", TABLE, "--final-table-because", "all played")
+def test_a_final_table_never_gives_way_to_an_earlier_print(wiki):
+    wiki(files={FINAL_FILE: OTHER_ISSUE.replace("30-10-1998", "07-11-1999")}, sha1={FINAL_FILE: "old"})
+    final = NewspaperClip(**FINAL, final_table_because="all played 22")
+    assert "printed later (07-11-1999)" in " ".join(tool.check_replace_target(FINAL_FILE, GAME, DATA, final))
+
+
+TOTO = "טבלת גביע טוטו לאחר מחזור 6 עונת 1998-99.jpg"
+TOTO_CLIP = NewspaperClip(paper="ידיעות אחרונות", publish_date=date(1998, 10, 30), classification="טבלת ליגה",
+                          sport=Sport.FOOTBALL, opponent="בני סכנין", game_date=date(1998, 10, 29),
+                          game_page="משחק:29-10-1998 מכבי תל אביב נגד בני סכנין - גביע הטוטו",
+                          league_round=LeagueRound("גביע הטוטו", "שלב הבתים - מחזור 6", "1998/99"))
+
+
+@pytest.mark.parametrize("old_date, refused", [("30-10-1998", False), ("31-10-1998", True)])
+def test_a_toto_table_takes_a_better_crop_of_the_same_issue_only(wiki, old_date, refused):
+    wiki(files={TOTO: TOTO_CLIP.page_text.replace("30-10-1998", old_date)}, sha1={TOTO: "old"})
+    assert bool(tool.check_replace_target(TOTO, TOTO_CLIP.game_page, DATA, TOTO_CLIP)) is refused
+
+
+@pytest.fixture
+def final_run(table_run, monkeypatch):
+    """table_run for a replaced final table, its file-page rewrite recorded with the other writes."""
+    def run(later=(), sha1=None, page_text="old"):
+        import maccabipediabot.maintenance.tickets.wiki_tickets as wiki_tickets
+        texts = []
+        monkeypatch.setattr(wiki_tickets, "later_games_of_stage", lambda *a: list(later))
+        monkeypatch.setattr(tool, "name_new_issue", lambda site, name, text: texts.append(text))
+        monkeypatch.setattr(tool, "image_bytes", lambda *a: DATA)
+        monkeypatch.setattr(tool, "current_sha1", lambda name: sha1)
+        monkeypatch.setattr(tool, "file_text", lambda name: page_text)
+        return *table_run("--replace", TABLE, "--final-table-because", "all played"), texts
+    return run
+
+
+def test_a_replaced_final_table_is_uploaded_and_its_page_names_the_new_issue(final_run):
+    code, writes, texts = final_run()
     assert (code, writes) == (0, [("field", TABLE), ("upload", TABLE)])
-    assert seen[0][0] == TABLE and "|תאריך פרסום=17-03-1948" in seen[0][1]
+    assert len(texts) == 1 and "|תאריך פרסום=17-03-1948" in texts[0]
+
+
+def test_a_run_that_stopped_after_the_picture_only_writes_the_page(final_run):
+    code, writes, texts = final_run(sha1=hashlib.sha1(DATA).hexdigest())
+    assert (code, writes, len(texts)) == (0, [("field", TABLE)], 1)
+
+
+def test_a_round_that_is_not_the_last_has_no_final_table(final_run, capsys):
+    assert final_run(later=["משחק:20-03-1948 א נגד מכבי תל אביב - ליגת החירום"]) == (2, [], [])
+    assert "goes on the last one" in capsys.readouterr().out
 
 
 def test_without_the_flag_a_replaced_table_keeps_its_file_page(table_run, monkeypatch):
