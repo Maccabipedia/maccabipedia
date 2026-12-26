@@ -1001,7 +1001,8 @@ comment that no season page asks for, is not protected.
 - **Files linked as `[[:קובץ:X]]`** (a link, not a display) still show on UnusedImages.
 - **Unused archive files** (press scans, league-table clippings, programs, game videos): attach them to their
   game or season page. Not a press file tagged `ללא משחק=כן` with a `נושא:` line: it belongs to no game
-  (a youth or children's team, a club piece) on purpose; never tie it to a game. A ticket, poster, scarf or uniform file that looks unused usually has a bad or missing
+  (a youth or children's team, a club piece) on purpose; never tie it to a game. (A Toto Cup
+  table has the tag with no `נושא:` line; its game page shows it through `|טבלת ליגה=`.) A ticket, poster, scarf or uniform file that looks unused usually has a bad or missing
   tag (its tracking category says so): fix the tag.
 - **Redirects nobody links to inside the wiki** are still entry points from the search box, Google and old
   outside links. Delete only those left by renames in the file, template and category namespaces.

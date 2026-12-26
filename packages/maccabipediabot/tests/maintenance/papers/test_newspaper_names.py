@@ -122,6 +122,19 @@ def test_football_table_refuses_what_it_cannot_name(competition, stage, season):
         LeagueRound(competition, stage, season)
 
 
+@pytest.mark.parametrize("stage", ["שלב הבתים - מחזור 6", "מחזור 6"])
+def test_a_toto_table_is_named_by_its_round_and_kept_out_of_the_press_gallery(stage):
+    toto = NewspaperClip(**FOOTBALL_TABLE, league_round=LeagueRound("גביע הטוטו", stage, "2004/05"))
+    assert toto.file_name == "טבלת גביע טוטו לאחר מחזור 6 עונת 2004-05.jpg"
+    assert "|ללא משחק=כן\n" in toto.page_text and "שיוך משחק" not in toto.page_text
+
+
+@pytest.mark.parametrize("stage", ["רבע גמר - משחק 2", "חצי גמר", "שלב הבתים"])
+def test_a_knockout_stage_has_no_table(stage):
+    with pytest.raises(NewspaperClipError, match="needs 'מחזור N'"):
+        LeagueRound("גביע הטוטו", stage, "2016/17")
+
+
 def test_a_football_report_takes_no_league_round_and_its_cap_skips_tables():
     report = {**FOOTBALL_TABLE, "classification": "סיקור משחק"}
     with pytest.raises(NewspaperClipError, match="league round"):
@@ -157,6 +170,18 @@ def test_table_runs_one_to_seven_days_after_the_game(published, ok):
         return
     with pytest.raises(NewspaperClipError, match="1-7 days"):
         table(publish_date=date(1990, 10, published))
+
+
+def test_a_final_table_may_be_printed_late_but_never_before_the_next_day():
+    late = table(publish_date=date(1991, 11, 6), final_table_because="all clubs played 22")
+    assert late.file_name == table().file_name
+    with pytest.raises(NewspaperClipError, match="1-7 days"):
+        table(publish_date=date(1990, 10, 16), final_table_because="all clubs played 22")
+
+
+def test_only_a_table_can_be_final():
+    with pytest.raises(NewspaperClipError, match="only a league table"):
+        clip(final_table_because="all clubs played 22")
 
 
 def test_table_takes_no_description():

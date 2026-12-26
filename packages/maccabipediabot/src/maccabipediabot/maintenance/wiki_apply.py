@@ -31,8 +31,9 @@ nobody reading the page sees it.
   video field).
 * ``source_file``: a file on the wiki, such as a newspaper clip, an old scan or a modern paper.
   It must be shown on the page: its tag names the page (``שיוך משחק=`` / ``משחק=``), or the page
-  uses it. A clip not uploaded yet is listed as waiting in the dry run; upload it for the page
-  with upload_newspaper, and ``--apply`` refuses the page until then.
+  uses it, or the row itself puts that file in football's ``טבלת ליגה``. A clip not uploaded yet is listed as
+  waiting in the dry run; upload it for the page with upload_newspaper, and ``--apply`` refuses the
+  page until then.
 * ``source_off_page``: when the source cannot go on the page (the slots are full, a book), the
   owner's yes to that: who, when (a date) and why. With it the row goes up without the check.
 
@@ -72,8 +73,9 @@ from maccabipediabot.common.wiki_login import get_site
 from maccabipediabot.maintenance.media_links import wiki_api
 from maccabipediabot.maintenance.media_links.tags import find_game_tags
 from maccabipediabot.maintenance.media_links.wiki_api import api_get, page_texts
+from maccabipediabot.maintenance.papers.newspaper_names import FOOTBALL_TABLE_FIELD
 from maccabipediabot.maintenance.verify_page import BOT_ACCOUNT, ImageChecker, check_page, error_category_names, load_infos
-from maccabipediabot.maintenance.videos.sport_templates import SPORT_TEMPLATES, sport_for_page
+from maccabipediabot.maintenance.videos.sport_templates import FOOTBALL, SPORT_TEMPLATES, sport_for_page
 
 # The host answers 508 when saves come back to back.
 SAVE_PAUSE_SECONDS = 3
@@ -410,13 +412,14 @@ def plan_rows(page: str, text: str, rows: list[Row], *, uploads_may_wait: bool =
         new_text = apply_change(new_text, change)
         changes.append(change)
         applied.append(row)
-    waiting = check_sources(page, new_text, applied, uploads_may_wait=uploads_may_wait)
+    placed = {row.source_file for row, change in zip(applied, changes) if _shows_its_source(row, change)}
+    waiting = check_sources(page, new_text, applied, placed, uploads_may_wait=uploads_may_wait)
     return Plan(page, text, new_text, changes, applied, len(rows) - len(applied), waiting)
 
 
-def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait: bool) -> tuple[str, ...]:
+def check_sources(page: str, new_text: str, rows: list[Row], placed: set[str], *, uploads_may_wait: bool) -> tuple[str, ...]:
     """Refuses a row whose source the page will not show after the edit. Returns the source files
-    a dry run lets wait for their upload."""
+    a dry run lets wait for their upload. ``placed``: files this edit itself puts on the page."""
     slots = {_url_key(url) for url in shown_urls(new_text)}
     for row in rows:
         if row.source_url and not row.source_off_page and _url_key(row.source_url) not in slots:
@@ -431,7 +434,7 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
     waiting = []
     for name in files:
         fields = ", ".join(r.field for r in rows if r.source_file == name)
-        if status[name] == NOT_SHOWN:
+        if status[name] == NOT_SHOWN and name not in placed:
             raise Refused(f"{fields}: its source קובץ:{name} is on the wiki but not on this page; its tag must "
                           f"name the page exactly (שיוך משחק=). Or source_off_page: '<who>, <date>: <why>', the owner's yes")
         if status[name] == NOT_UPLOADED:
@@ -440,6 +443,12 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
                               f"(upload_newspaper) first, the edit and its evidence go up together")
             waiting.append(name)
     return tuple(waiting)
+
+
+def _shows_its_source(row: Row, change: Change) -> bool:
+    """The row puts its own source on the page: a league table picture in the field that displays it.
+    Only the football template does, and only for a bare file name (with ``קובץ:`` it shows a red link)."""
+    return (change.template, change.field) == (FOOTBALL.template_name, FOOTBALL_TABLE_FIELD) and row.new == row.source_file
 
 
 def article_urls(text: str) -> list[str]:

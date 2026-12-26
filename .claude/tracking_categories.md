@@ -77,7 +77,9 @@ So the complete set is **every category a template adds**: grep template source 
 - **A football press file can rightly sit outside both "no game link" lists with no game.** Since
   2026-12-10 `{{תיוג עיתונים|...|ללא משחק=כן}}` skips `קטעי עיתונות ללא שיוך למשחק` and `... עם שיוך לא
   תקין למשחק` for a clip that belongs to no game (a children's team title); it keeps every browse category
-  and has no per-game category. That is not a broken file. The reverse is the trap: never add
+  and has no per-game category. That is not a broken file. A Toto Cup table (`טבלת גביע טוטו לאחר מחזור …`)
+  carries it too, though it has a game: the game page names it in `|טבלת ליגה=`, and a link would show it
+  a second time in the press gallery. The reverse is the trap: never add
   `ללא משחק=כן` in bulk to the old files with an empty `שיוך משחק` to empty those lists. Each one is a
   clip whose game was never linked until someone reads it and finds that it has none.
 

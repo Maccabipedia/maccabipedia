@@ -28,7 +28,7 @@ LINK = "[https://web.archive.org/web/2005/http://www.hamaccabi.com/sikor.asp?ID=
 
 @pytest.fixture(autouse=True)
 def known_fields(monkeypatch):
-    fields = {"שופט ראשי", "גוף שידור", "כמות קהל", "במאי", *(f"כתבה{n}" for n in range(1, 11))}
+    fields = {"שופט ראשי", "גוף שידור", "כמות קהל", "במאי", "טבלת ליגה", *(f"כתבה{n}" for n in range(1, 11))}
     monkeypatch.setattr(tool, "template_fields", lambda template: fields)
 
 
@@ -452,6 +452,23 @@ def test_an_old_scan_counts_too_and_so_does_a_file_the_page_already_shows():
 def test_a_clip_of_another_game_is_refused():
     with pytest.raises(tool.Refused, match="not on this page"):
         plan(crowd(source_file=OLD_SCAN))
+
+
+def test_a_row_that_puts_the_table_picture_on_the_page_shows_its_own_source():
+    table = {"field": "טבלת ליגה", "old": "", "kind": "empty-field", "source_url": None}
+    assert plan(row(**table, new=OLD_SCAN, source_file=OLD_SCAN)).changes
+    with pytest.raises(tool.Refused, match="not on this page"):  # another file is still not shown
+        plan(row(**table, new=CLIP, source_file=OLD_SCAN))
+    with pytest.raises(tool.Refused, match="not on this page"):  # nor is a file named in a text field
+        plan(crowd(new=OLD_SCAN, source_file=OLD_SCAN))
+    with pytest.raises(tool.Refused, match="not on this page"):  # with the namespace it would be a red link
+        plan(row(**table, new=f"קובץ:{OLD_SCAN}", source_file=OLD_SCAN))
+    volleyball = "כדורעף:30-01-2005 מכבי תל אביב נגד הפועל חיפה - ליגת העל"
+    with pytest.raises(tool.Refused, match="not on this page"):  # volleyball's template does not show the field
+        plan(row(**table, page=volleyball, new=OLD_SCAN, source_file=OLD_SCAN), page=volleyball,
+             text="{{משחק כדורעף\n|טבלת ליגה=\n|כמות קהל=5\n}}")
+    with pytest.raises(tool.Refused, match="not on the wiki"):  # a file that does not exist shows nothing
+        plan(row(**table, new="אין כזה.jpg", source_file="אין כזה.jpg"))
 
 
 def test_a_clip_not_uploaded_yet_waits_in_the_dry_run_and_is_refused_on_apply():

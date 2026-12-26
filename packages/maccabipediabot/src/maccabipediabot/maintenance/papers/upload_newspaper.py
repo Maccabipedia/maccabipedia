@@ -111,6 +111,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                    help=f"required above {MAX_MEGAPIXELS:.0f} MP: why the page is all one Maccabi story, or which Maccabi article the crop is")
     p.add_argument("--replace", type=lambda s: wiki_case(re.sub(r"^(?:File|קובץ):", "", s.strip())),
                    help="existing newspaper file of this game (or no-game file) to upload a new version of")
+    p.add_argument("--final-table-because", default="", metavar="REASON",
+                   help="the table is the season's final one (every club played all its games): it may be printed "
+                        "more than a week after the game, and --replace may put it over another issue's table")
     p.add_argument("--comment", default="", help="upload summary; a new file has none, a new version a short default")
     p.add_argument("--rename", action="store_true",
                    help="with --replace: rename to the convention name even without an 'עמוד N' suffix")
@@ -129,7 +132,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     if args.no_game_because:
         game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
                                               ("--game-page", args.game_page), ("--tier", args.tier),
-                                              ("--rename", args.rename), ("--rename-only", args.rename_only))
+                                              ("--rename", args.rename), ("--rename-only", args.rename_only),
+                                              ("--final-table-because", args.final_table_because))
                      if value]
         if game_only:
             p.error(f"--no-game-because has no game: drop {', '.join(game_only)}")
@@ -231,6 +235,25 @@ def name_table_on_game_page(site, game_page: str, file_name: str) -> None:
     print(f"game page: |{FOOTBALL_TABLE_FIELD}={file_name}")
 
 
+def name_new_issue(site, file_name: str, page_text: str) -> None:
+    """The file page says which paper and day the picture is from; a table from another issue changes both."""
+    import pywikibot as pw
+    page = pw.FilePage(site, f"File:{file_name}")
+    if page.text.strip() == page_text:
+        return
+    print(f"file page was: {page.text!r}")
+    page.text = page_text
+    page.save(summary="עדכון העיתון שממנו הטבלה", bot=True, quiet=True)
+
+
+def check_season_over(sport: Sport, game_page: str, game_date: date) -> None:
+    from maccabipediabot.maintenance.tickets.wiki_tickets import later_games_of_stage
+    later = later_games_of_stage(sport, game_page, game_date)
+    if later:
+        raise NewspaperClipError(f"--final-table-because: Maccabi played {len(later)} more game(s) in these rounds "
+                                 f"after this one, up to {later[-1]!r}; the final table goes on the last one")
+
+
 def build_image(args: argparse.Namespace) -> tuple[Image.Image, list[str], list[str], Image.Image | None]:
     """The crop, the problems that block the upload, the waived checks, and a before/after preview."""
     overrides = []
@@ -315,14 +338,30 @@ def current_sha1(file_name: str) -> str | None:
 
 def check_replace_target(file_name: str, game_page: str, data: bytes, clip: NewspaperClip) -> list[str]:
     text = file_text(file_name)
+    if clip.final_table_because and file_name == clip.file_name and text is not None:
+        # The game's own table file, by its exact name: another issue's print may replace it, and
+        # its page may have no tagging template yet. name_new_issue() writes the new issue there.
+        return final_table_replace_problems(file_name, text, data, clip)
     problems = replace_base_problems(file_name, text)
     if problems:
         return problems
+    if clip.league_round and clip.league_round.in_press_gallery and file_name == clip.file_name:
+        return replace_same_piece_problems(file_name, text, data, clip)  # its page has no game link on purpose
     link = re.search(r"שיוך משחק\s*=\s*([^\n|}]*)", text)
     linked = link.group(1).strip() if link else ""
     if not linked or resolved_title(linked) != game_page:
         return [f"--replace: {file_name} is linked to {linked or 'no game'!r}, not to {game_page!r}"]
     return replace_same_piece_problems(file_name, text, data, clip)
+
+
+def final_table_replace_problems(file_name: str, text: str, data: bytes, clip: NewspaperClip) -> list[str]:
+    if current_sha1(file_name) == hashlib.sha1(data).hexdigest():
+        return [f"--replace: the wiki already has exactly this image as {file_name}"]
+    printed = re.search(r"תאריך פרסום\s*=\s*(\d\d-\d\d-\d{4})", text)
+    if printed and _date(printed[1]) > clip.publish_date:
+        return [f"--replace: the table on the wiki was printed later ({printed[1]}); an earlier print can't "
+                f"be more final"]
+    return []
 
 
 def check_no_game_replace_target(file_name: str, data: bytes, clip: NoGameClip) -> list[str]:
@@ -380,12 +419,15 @@ def main(argv: list[str] | None = None) -> int:
         clip = NewspaperClip(paper=args.paper, publish_date=args.publish_date,
                              classification=args.classification, sport=sport, opponent=args.opponent,
                              game_date=args.game_date, game_page=game_page, description=args.description,
-                             league_round=league_round_of(game_text) if football_table else None)
+                             league_round=league_round_of(game_text) if football_table else None,
+                             final_table_because=args.final_table_because.strip())
         if football_table:
             if args.replace and rename_target(args.replace, clip, args.rename):
                 raise NewspaperClipError("the game page names a football table in its own text, so a rename would "
                                          "break it: drop --rename / --rename-only")
             with_table_field(game_text, args.replace or clip.file_name)  # refuses before the upload, not after
+        if clip.final_table_because:
+            check_season_over(sport, game_page, args.game_date)
         file_name = args.replace or clip.file_name
         linked = linked_newspaper_files(game_page)
         existing = counted_for_cap(clip, linked)
@@ -393,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.replace and not args.rename_only and rename_target(args.replace, clip, args.rename):
             print(f"rename to: {rename_target(args.replace, clip, args.rename)}  (after the new version)")
         print(file_text(file_name) if args.replace else clip.page_text)
+        if args.replace and clip.final_table_because:
+            print(f"page text becomes:\n{clip.page_text}")
         foreign = is_foreign(clip)
         cap = game_cap(args.tier, foreign)
         cap_note = ("a table is outside the cap" if clip.is_table
@@ -418,7 +462,9 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"image:     {image.width}x{image.height} ({image.width * image.height / 1e6:.1f} MP)")
     data = image_bytes(args, image)
-    already_uploaded = (not args.replace and current_sha1(file_name) == hashlib.sha1(data).hexdigest())
+    names_new_issue = bool(args.replace and clip.final_table_because and file_name == clip.file_name)
+    already_uploaded = (current_sha1(file_name) == hashlib.sha1(data).hexdigest()
+                        and (not args.replace or (names_new_issue and file_text(file_name) != clip.page_text)))
     if already_uploaded:
         print(f"finish:    the wiki already has exactly this image as {file_name} (an earlier --apply "
               f"stopped after the upload); --apply now only finishes the game page and checks the link")
@@ -442,13 +488,16 @@ def main(argv: list[str] | None = None) -> int:
     if not already_uploaded:
         from maccabipediabot.maintenance.tickets.wiki_tickets import upload_file
         upload_file(get_site(), file_name, data, file_text(file_name) if args.replace else clip.page_text, comment)
+    if names_new_issue:  # after the picture; a run that stops between the two finishes here when run again
+        name_new_issue(get_site(), file_name, clip.page_text)
     if clip.league_round and not args.replace:
         name_table_on_game_page(get_site(), game_page, file_name)
-    finish(file_name, game_page, sport)
+    finish(file_name, game_page, game_category=sport is Sport.FOOTBALL and "שיוך משחק=" in clip.page_text)
     target = rename_target(args.replace, clip, args.rename) if args.replace else None
     if target:
         rename(file_name, target, game_page)
-    return verify_after(game_page, target or file_name, require_media=True)
+    # A table shows apart from the press gallery, so it doesn't make a page one "with a newspaper".
+    return verify_after(game_page, target or file_name, require_media=not clip.is_table)
 
 
 def main_no_game(args: argparse.Namespace, sport: Sport) -> int:
@@ -651,7 +700,7 @@ def save_previews(args: argparse.Namespace, image: Image.Image, comparison: Imag
         print(f"compare:   {comparison_path}  (show this to the maintainer)")
 
 
-def finish(file_name: str, game_page: str, sport: Sport) -> None:
+def finish(file_name: str, game_page: str, game_category: bool) -> None:
     """After the upload: purge, then confirm the game link took. Safe to re-run."""
     import pywikibot as pw
 
@@ -674,7 +723,7 @@ def finish(file_name: str, game_page: str, sport: Sport) -> None:
         raise RuntimeError(f"uploaded, but the game link is broken: {', '.join(bad)}")
     # Football files also land in a per-game category ("עיתונות למשחק מה-..."); its absence
     # means the template did not recognise the game.
-    if sport is Sport.FOOTBALL and not any("עיתונות למשחק" in c for c in categories):
+    if game_category and not any("עיתונות למשחק" in c for c in categories):
         raise RuntimeError(f"uploaded, but {file_name} is not in its per-game category: check the game link")
     print(f"uploaded: https://www.maccabipedia.co.il/File:{file_name.replace(' ', '_')}")
 
