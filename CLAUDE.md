@@ -31,7 +31,14 @@ Rules that hold in every column:
   through the raw `create_page` / `edit_page` / `upload_file` tools when a repo tool covers it.
   No repo tool for it? A one-off script in `.claude/tmp/` with a dry run and a log needs no PR.
   A repo tool that refuses is a finding to report, not something to route around.
-- An edit and its evidence go up together or not at all.
+- An edit and its evidence go up together or not at all. The evidence is on the page itself: a
+  newspaper clip shown on that page (an old scan or a modern paper, already there or uploaded
+  for it with the edit), a link to the source in one of that page's article slots, or the game's
+  video in one of its video fields (highlights, full game, fans), each already there or added in
+  the same batch. A source written only in the row's evidence, the log or a
+  report does not count. `wiki_apply` refuses a field row whose `source_url` / `source_file` the
+  page will not show. When the source cannot go on the page (the slots are full, a book), the
+  row needs the owner's yes in `source_off_page`, written `<who>, <date>: <why>`.
 - After each save, check the page: `uv run python -m maccabipediabot.maintenance.verify_page
   "<title>"` (no error text, images load at the size the page uses, no new red link), or
   `--hours N` for everything the bot edited. Exit 1 means fix it before the next save.
