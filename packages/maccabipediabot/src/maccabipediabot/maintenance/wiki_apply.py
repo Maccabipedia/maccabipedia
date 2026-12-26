@@ -47,6 +47,7 @@ Exit code: 0 fine, 1 stopped at a page that is not right, 2 something was refuse
 from __future__ import annotations
 
 import argparse
+import html
 import difflib
 import hashlib
 import json
@@ -71,7 +72,6 @@ from maccabipediabot.common.wiki_login import get_site
 from maccabipediabot.maintenance.media_links import wiki_api
 from maccabipediabot.maintenance.media_links.tags import find_game_tags
 from maccabipediabot.maintenance.media_links.wiki_api import api_get, page_texts
-from maccabipediabot.maintenance.sources.wiki_side import original
 from maccabipediabot.maintenance.verify_page import BOT_ACCOUNT, ImageChecker, check_page, error_category_names, load_infos
 from maccabipediabot.maintenance.videos.sport_templates import SPORT_TEMPLATES, sport_for_page
 
@@ -89,7 +89,9 @@ _OPTIONAL = ("approval", "template", "source_url", "source_file", "source_off_pa
 _ARTICLE_FIELD = re.compile(r"כתבה(\d*)")
 # The video of the game itself: highlights, the full game, fans footage. Not a tifo clip (סרטון תפאורה).
 _VIDEO_FIELD = re.compile(r"(?:תקציר וידאו|משחק מלא|וידאו אוהדים)\d*")
-_YOUTUBE_ID = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/)|youtu\.be/)([\w-]{11})")
+_YOUTUBE_ID = re.compile(r"(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/|v/)|youtu\.be/)"
+                         r"(?!videoseries)([\w-]{11})(?![\w-])")
+_ARCHIVE = re.compile(r"^https?://web\.archive\.org/web/\d+[a-z_]*/", re.I)
 _ARTICLE_VALUE = re.compile(r"\[(https?://\S+) [^\[\]]+\]")
 _MAX_ARTICLES = 10
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
@@ -421,7 +423,7 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
             raise Refused(f"{row.field}: its source {row.source_url} is not in a כתבה slot or a video field of the "
                           f"page. Add an {ARTICLE_LINK} row for it in this file (a video: a row that fills its video "
                           f"field), or, if it cannot go on the page, "
-                          f"source_off_page: the owner's yes, who, when and why")
+                          f"source_off_page: '<who>, <date>: <why>', the owner's yes")
     files = list(dict.fromkeys(r.source_file for r in rows if r.source_file and not r.source_off_page))
     if not files:
         return ()
@@ -431,7 +433,7 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
         fields = ", ".join(r.field for r in rows if r.source_file == name)
         if status[name] == NOT_SHOWN:
             raise Refused(f"{fields}: its source קובץ:{name} is on the wiki but not on this page; its tag must "
-                          f"name the page (שיוך משחק=). Or source_off_page: the owner's yes, who, when and why")
+                          f"name the page exactly (שיוך משחק=). Or source_off_page: '<who>, <date>: <why>', the owner's yes")
         if status[name] == NOT_UPLOADED:
             if not uploads_may_wait:
                 raise Refused(f"{fields}: its source קובץ:{name} is not on the wiki; upload it for this page "
@@ -454,10 +456,15 @@ def shown_urls(text: str) -> list[str]:
 
 
 def _url_key(url: str) -> str:
-    """One key for one source: a YouTube video by its id, any other address by ``original``
-    (no scheme, www, port, archive prefix or entities)."""
+    """One key for one source: a YouTube video by its id; any other address without its archive
+    prefix, scheme, www, port, entities and last slash, and with its host in small letters. Unlike
+    ``wiki_side.original`` the path keeps its case: on some sites /p/AbC and /p/abc are two articles."""
     video = _YOUTUBE_ID.search(url)
-    return f"youtube:{video[1]}" if video else original(url)
+    if video:
+        return f"youtube:{video[1]}"
+    bare = re.sub(r"^(?:https?://)?(?:www\d?\.)?", "", _ARCHIVE.sub("", html.unescape(url).strip()), flags=re.I)
+    host, slash, rest = bare.partition("/")
+    return (host.lower().removesuffix(":80") + slash + rest).rstrip("/")
 
 
 def file_status(page: str, files: list[str]) -> dict[str, str]:
@@ -766,8 +773,9 @@ def run(pages: list[str], planner, *, apply: bool, limit: int | None, summary: s
                   + "".join(f" | {k}: {getattr(row, k)}" for k in ("source_url", "source_file", "source_off_page")
                             if getattr(row, k)))
         for change in plan.changes:
-            gone = set(_URL.findall(change.before or "")) - set(_URL.findall(change.after or ""))
-            if _ARTICLE_FIELD.fullmatch(change.field) and gone:
+            after = {_url_key(u) for u in _URL.findall(change.after or "")}
+            gone = [u for u in _URL.findall(change.before or "") if _url_key(u) not in after]
+            if (_ARTICLE_FIELD.fullmatch(change.field) or _VIDEO_FIELD.fullmatch(change.field)) and gone:
                 print(f"    NOTE: this takes {', '.join(sorted(gone))} off the page; a value saved since with it "
                       f"as its source would be left without one")
         for name in plan.waiting:

@@ -38,7 +38,7 @@ Rules that hold in every column:
   the same batch. A source written only in the row's evidence, the log or a
   report does not count. `wiki_apply` refuses a field row whose `source_url` / `source_file` the
   page will not show. When the source cannot go on the page (the slots are full, a book), the
-  row needs the owner's yes in `source_off_page`: who, when and why.
+  row needs the owner's yes in `source_off_page`, written `<who>, <date>: <why>`.
 - After each save, check the page: `uv run python -m maccabipediabot.maintenance.verify_page
   "<title>"` (no error text, images load at the size the page uses, no new red link), or
   `--hours N` for everything the bot edited. Exit 1 means fix it before the next save.

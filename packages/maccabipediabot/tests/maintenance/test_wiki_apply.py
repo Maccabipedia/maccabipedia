@@ -548,3 +548,29 @@ def test_a_revert_that_takes_an_article_off_says_so(monkeypatch, rows_file, caps
     capsys.readouterr()
     assert tool.main(["--revert", only_log(path)]) == 0
     assert "NOTE: this takes https://web.archive.org/web/2005/" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("a, b, same", [
+    ("https://www.youtube-nocookie.com/embed/FLsSQB6_vk8", "https://youtu.be/FLsSQB6_vk8", True),
+    ("https://www.youtube.com/v/FLsSQB6_vk8", "https://youtu.be/FLsSQB6_vk8", True),
+    ("https://www.youtube.com/embed/videoseries?list=PL1", "https://www.youtube.com/embed/videoseries?list=PL2", False),
+    ("https://instagram.com/p/AbCdE/", "https://www.instagram.com/p/abcde", False),
+    ("HTTPS://WWW.Ynet.co.il/a?x=1&amp;y=2", "https://ynet.co.il/a?x=1&y=2", True),
+])
+def test_url_keys(a, b, same):
+    assert (tool._url_key(a) == tool._url_key(b)) is same
+
+
+def test_a_revert_that_takes_a_video_off_says_so_and_a_rewritten_address_does_not(monkeypatch, rows_file, capsys):
+    monkeypatch.setattr(tool, "template_fields", lambda template: {"משחק מלא"})
+    video = "https://www.youtube.com/watch?v=BBBBBBBBBBB"
+    yes = "Roee, 2026-12-26: the video is its own source"
+    FakeWiki(monkeypatch, {GAME: TEXT})
+    path = rows_file(row(field="משחק מלא", old="", new=video, kind="empty-field", source_url=None, source_off_page=yes),
+                     row(field="כתבה1", old="[https://sports.walla.co.il/item/663074 סיקור המשחק בWalla sport]",
+                         new="[http://www.sports.walla.co.il/item/663074/ סיקור המשחק]", source_url=None, source_off_page=yes))
+    assert tool.main([str(path), *APPLY]) == 0
+    assert "NOTE" not in capsys.readouterr().out
+    assert tool.main(["--revert", only_log(path)]) == 0
+    out = capsys.readouterr().out
+    assert f"NOTE: this takes {video} off" in out and "walla" not in out.split("NOTE")[1]
