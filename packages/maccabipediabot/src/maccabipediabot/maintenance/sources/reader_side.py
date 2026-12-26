@@ -40,7 +40,11 @@ _GAME = re.compile(r"^[^:]+:(\d\d)-(\d\d)-(\d{4}) (.+?) נגד (.+?) - ")
 _IMAGE_LINK = re.compile(r"\.(jpe?g|png|gif)(\?|$)", re.I)
 _GALLERY_WORDS = re.compile(r"גלרי|תמונות")
 _COMMON_HEBREW = {"של", "את", "על", "מכבי", "עם", "אחרי"}  # backwards, none is a word a report uses
-_LEFT_TO_RIGHT = re.compile(r"[0-9A-Za-z](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?")
+_LEFT_TO_RIGHT = re.compile(  # a Latin phrase, or one number, score or date
+    r"[A-Za-z](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?(?: [A-Za-z](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?)*"
+    r"|[0-9](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?")
+_NEW_LINE_TAGS = ["address", "blockquote", "br", "center", "dd", "div", "dl", "dt", "form", "h1", "h2", "h3", "h4", "h5",
+                  "h6", "hr", "li", "ol", "p", "pre", "table", "tbody", "td", "th", "tr", "ul"]
 _BRACKETS = str.maketrans("()[]{}<>", ")(][}{><")
 _OUR_WORDS = {"דקה", "פנדל", "צהובים"}  # how a crawl words a value, not what the page must say
 _COMMON_WORDS = {squash(w) for w in ("הפועל", "מכבי", "בני", "עירוני", "קבוצת", "נבחרת", "תל", "אביב", "fc")}
@@ -133,7 +137,7 @@ def text_of(html: str) -> str:
         tag.decompose()
     text = unescape(soup.get_text("\n"))
     if _is_backwards(text):
-        text = "\n".join(_turned(line) if re.search("[א-ת]", line) else line for line in text.split("\n"))
+        text = "\n".join(_turned(line) if re.search("[א-ת]", line) else line for line in _drawn_lines(soup))
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -141,6 +145,17 @@ def _is_backwards(text: str) -> bool:
     """Sites from before about 2005 stored each Hebrew line in the order it is drawn, so מכבי is written יבכמ."""
     words = re.findall("[א-ת]+", text)
     return sum(w[::-1] in _COMMON_HEBREW for w in words) > sum(w in _COMMON_HEBREW for w in words)
+
+
+def _drawn_lines(soup: BeautifulSoup) -> list[str]:
+    """The page's lines as a browser breaks them. A line has to be whole before it is turned: turning
+    the pieces around a <font> one by one swaps who replaced whom."""
+    for piece in soup.find_all(string=True):
+        piece.replace_with(re.sub(r"\s+", " ", piece))
+    for tag in soup.find_all(_NEW_LINE_TAGS):
+        tag.insert_before("\n")
+        tag.insert_after("\n")
+    return [re.sub(r"\s+", " ", line).strip() for line in unescape(soup.get_text("")).split("\n")]
 
 
 def _turned(line: str) -> str:

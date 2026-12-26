@@ -160,3 +160,9 @@ def test_a_page_stored_in_drawing_order_is_read_like_any_other():
     page = "<html><p>30.1.2005 םויב הפיח לעופה לע 3-1 החצינ יבכמ</p><p>םיפוצ 13,000 יניעל (רצק) יבכמ לש</p></html>"
     assert tool.text_of(page) == "מכבי ניצחה 3-1 על הפועל חיפה ביום 30.1.2005 של מכבי (קצר) לעיני 13,000 צופים"
     assert field("13,000", page).status == tool.OK
+
+
+def test_a_drawn_line_is_turned_whole_across_its_tags_and_source_newlines():
+    page = """<html><p>יבכמ לש קחשמה חוד</p><table><tr><td><b>.66-ה הקדב</b> ןהכ ןועמש
+        תא <font color="blue">ףילחה</font> יול ןד</td></tr></table>רצ<br>west side ultras תריש</html>"""
+    assert tool.text_of(page) == "דוח המשחק של מכבי דן לוי החליף את שמעון כהן בדקה ה-66. צר שירת west side ultras"
