@@ -35,7 +35,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from maccabipediabot.maintenance.papers.drive_link import drive_databases, drive_link
+from maccabipediabot.maintenance.papers.drive_link import drive_databases, drive_links
 from maccabipediabot.maintenance.papers.newspaper_names import ISO, MONTH_FIRST, PAPERS, Paper
 from maccabipediabot.maintenance.papers.search_newspaper_archive import ARCHIVE_ROOT_ENV
 
@@ -284,11 +284,9 @@ def report_drive_links(archive: Path, paths: list[Path], wait_seconds: int) -> N
     deadline = time.monotonic() + wait_seconds
     waiting = list(dict.fromkeys(paths))
     while waiting:
-        for path in list(waiting):
-            link = drive_link(path, len(path.relative_to(archive).parts), databases)
-            if link:
-                _say(f"on the Drive: {path.name} {link}")
-                waiting.remove(path)
+        for path, link in drive_links(waiting, archive.parent, databases).items():
+            _say(f"on the Drive: {path.name} {link}")
+            waiting.remove(path)
         if not waiting or time.monotonic() >= deadline:
             break
         time.sleep(DRIVE_POLL_SECONDS)
