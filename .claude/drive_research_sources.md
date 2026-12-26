@@ -3,10 +3,36 @@
 The research folders on the MaccabiPedia shared Drive: books, archives, interviews,
 programmes, memorabilia and early tables. The newspaper scans have their own file
 (`.claude/newspaper_archives.md`). All paths are relative to the Drive folder
-`מכביפדיה_ראשי/`. Reach them through your local Drive sync.
+`מכביפדיה_ראשי/`. How to reach them is under "Access" below.
 
 Each entry below was checked by opening sample files, not by reading folder names. Before
 you trust any of it, run the tips at the top of `.claude/maccabipedia_research_sources.md`.
+
+## Access: the local sync, no connector
+
+Google Drive for Desktop keeps the whole Drive as a local folder, and that folder is the only way in:
+for reading, for writing and for links. MaccabiPedia sessions on the owner's machine have no Google
+connectors (Drive, Docs, Sheets, Slides), because those run as a personal account and see its
+private files. Do not look for a way around that.
+
+- **Where it is:** `$MACCABIPEDIA_GOOGLE_DRIVE_ROOT`, the folder that holds `מכביפדיה_ראשי`. The variables
+  go in the `env` block of `.claude/settings.local.json`; the `upload-to-drive` skill lists the ones it
+  needs. The newspaper tools take their own, `MACCABIPEDIA_NEWSPAPER_ARCHIVE`.
+- **Reading:** open the file at its local path, like any other file. `.gdoc` and `.gsheet` are the
+  exception; see "Searching it" below.
+- **Writing:** copying a file into the folder uploads it, so where it goes matters:
+  - an upload someone asked for ("put it on the Drive") → the `upload-to-drive` skill;
+  - a downloaded newspaper page → `save_newspaper` (`.claude/newspaper_archives.md`);
+  - a game video → the `upload-game-video` skill;
+  - files for a Trello card → its `trello_tasks` folder (`.claude/trello_board_structure.md`).
+
+  Anything else needs the owner's yes. Nothing on the Drive is moved, renamed, overwritten or
+  deleted without it.
+- **Linking:** `uv run python -m maccabipediabot.maintenance.papers.drive_link <path> [<path> ...]` prints the
+  Drive link of each local file or folder, `.gdoc` and `.gsheet` included. For a file, a link also proves
+  the upload finished.
+
+## Clippings and folders not covered
 
 **Press clippings already picked out for Maccabi (`כתבות מסוננות של …/`).** For a football
 game hunt, start here. The folder holds only some seasons, 1906 to the 2020s, so
@@ -76,9 +102,12 @@ people.
 - **PDFs:** run `pdftotext -l 5 <pdf> -` before anything else. Empty output means an
   image-only scan. Text that comes out as Latin junk (`Yrlti'glrt Ul]`) means the OCR ran
   without Hebrew, so treat that file as image-only too.
-- **`.gdoc` / `.gsheet` are only links.** The local file holds a `doc_id`, not the text.
-  Read the content through the Google Drive connector (`get_file_metadata` gives a snippet,
-  `read_file_content` the whole doc) or open the doc in a browser.
+- **`.gdoc` / `.gsheet` are only links.** The local file holds a `doc_id`, not the text,
+  and there is no connector to read it with ("Access" above).
+  - Look for a text copy in the same folder first: a `.pdf`, `.docx`, `.csv` or `.txt` of the same name.
+    The volleyball 1932–56 project has a PDF, and the handball players sheet a CSV.
+  - No copy? Ask the owner to export it (File → Download) or to paste the part you need, and give
+    them the link. Until then the source is NOT CHECKED, in those words.
 - **Thumbs.db and desktop.ini** are Windows litter, not data.
 
 ## Books — `ספרים/`
@@ -127,10 +156,10 @@ gap: `מ.{0,3}דט`.
 
 | Folder | What it is | Years / sports | Form | Text | How to search |
 |---|---|---|---|---|---|
-| `ראיונות/` | recorded interviews with former players and players' families, each with a typed transcript | 1960s–2000s memories, football | `.aac` audio + `.gdoc` transcript (the local file is only a link) | transcript yes | read the transcript through the Drive connector. Its key marks the interviewer's questions in bold and editor notes underlined. A player's memory is a lead, not proof |
+| `פנזין/ראיונות/` | recorded interviews with former players and players' families, each with a typed transcript | 1960s–2000s memories, football | `.aac` audio + `.gdoc` transcript (the local file is only a link) | transcript yes | no text copy beside them: ask the owner for the transcript. Its key marks the interviewer's questions in bold and editor notes underlined. A player's memory is a lead, not proof |
 | `תוכניות/<season>/<sport>/<competition>/<opponent (ב/ח) date>/` | match-day programmes, scanned page by page, with `מקור`/`ערוך` | 1995/96–2015/16 and 2022/23; mostly basketball (Euroleague), football 2010–14, volleyball 2009–12 and 2022/23 | jpg | no | browse by season and game folder. A personal subfolder holds a few older programmes (a 1978 game, Bnei Yehuda 2008–11, Chelsea away 2015) |
 | `אוספים/` | memorabilia photographed or scanned: `כרזות משחק` (match posters, football 1927–2006, named `כרזת משחק DD ב<month> YYYY.jpg`, so grep the year (a few names have typos, so `ls` the folder when a year finds nothing); basketball unnamed), `מדים` (kits per season and sport, cut-outs named `מדים_עונת_<season>_...`), `צעיפים` (scarves), `דגלוני משחק` (pennants), `מטבעות`, `קלפים ומדבקות`, `תוכניות` (Derby County 1966, Hajduk Split 2016, more), `תפאורות` and `ארגונים` (tifos and fan-group photos: Ultras, 12p, Fanatics, Sub11, mid-2000s on) | 1927–today, all sports | jpg/png, some raw `.cr2` and `.psd` | no | file names carry date, season or opponent for posters, kits and tifos; the fan-group folders are numbered photos, so browse by eye |
 | `היסטורי/רשימות משחקים וטבלאות 1920-1940/` | `רשימת משחקי כדורגל בארץ ישראל 1920-1929.xlsx`: every Eretz Israel game of 1920–1929, Maccabi TA's and everyone else's (date, competition, home, away, ground, referee, score, notes such as scorers and minutes, the source it came from), one tab per season; the `הגביע הנודד 1929` tab is Jerusalem's, its `מכבי א'/ב'` are Hashmonai's teams, not ours. Plus `תוצאות ליגה 1930-1931.pdf`, `תוצאות ליגה 1932-1940.pdf` (every league game: date, host, ground, referee, scorers) and `טבלאות ליגה 1930-1940.pdf`. It is a compilation, so it beats no source but loses to the paper it cites; for 1924–29 it agreed with the press on score and date in almost every official game checked | 1920–1940, football | xlsx + PDF | yes: `טקסט/` beside it holds one CSV per xlsx tab and a `.txt` per PDF | `grep -r` the `טקסט/` folder |
-| `היסטורי/קבוצות נוער מרכזיות במכבי תל.gdoc` | notes on the club's main youth teams | football | gdoc | yes | Drive connector |
-| `פנזין/` | MaccabiPedia's own printed fanzine "לספר אני הגעתי": each issue's final PDF at the top, drafts, edited texts, images and an English version in `גיליון N/` | 2022 on, all sports | PDF (no text) + gdoc texts | gdoc yes | the gdoc texts in each issue's folders hold the articles and interview transcripts. The press clips in `גיליון 1/תמונות` are copies of papers from the archive |
-| `כתיבה/` | MaccabiPedia's own writing projects: drafts for a "120 moments" book (one gdoc per moment, plus tracking sheets), a 1938–39 title piece, a 1986/87 season summary, posts | — | gdoc / gsheet | yes | Drive connector. It is secondary: our own writing, so check each fact against a primary source before reusing it |
+| `היסטורי/קבוצות נוער מרכזיות במכבי תל.gdoc` | notes on the club's main youth teams | football | gdoc | yes | no text copy: ask the owner |
+| `פנזין/` | MaccabiPedia's own printed fanzine "לספר אני הגעתי": each issue's final PDF at the top, drafts, edited texts, images and an English version in `גיליון N/` | 2022 on, all sports | PDF (no text) + gdoc texts | gdoc yes | the gdoc texts in each issue's folders (almost none has a text copy: `ls` the folder for a `.docx`, as in `גיליון 1/דראפטים של כל התוכן/`, then ask the owner) hold the articles and interview transcripts. The press clips in `גיליון 1/תמונות` are copies of papers from the archive |
+| `כתיבה/` | MaccabiPedia's own writing projects: drafts for a "120 moments" book (one gdoc per moment, plus tracking sheets), a 1938–39 title piece, a 1986/87 season summary, posts | — | gdoc / gsheet | yes | no text copies: ask the owner. It is secondary: our own writing, so check each fact against a primary source before reusing it |
