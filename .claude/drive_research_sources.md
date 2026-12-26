@@ -22,7 +22,8 @@ see its private files. If they are blocked in your session, that is on purpose: 
   go in the `env` block of `.claude/settings.local.json`; the `upload-to-drive` skill lists the ones it
   needs. The newspaper tools take their own, `MACCABIPEDIA_NEWSPAPER_ARCHIVE`.
 - **Reading:** open the file at its local path, like any other file. A `.gdoc` or `.gsheet` holds
-  only a `doc_id`. Read a doc with `mcp__mp-docs__read_doc`, and a sheet with `mcp__mp-drive__read_file_content`.
+  only a `doc_id`. Read a doc with `mcp__mp-docs__read_doc`, and a sheet with `mcp__mp-drive__read_file_content`
+  (tried on a sheet with one table; with several tabs, check that all of them came back).
   `mcp__mp-drive__search_files` finds a doc by its words, and `get_file_metadata` gives its details.
   - The servers are set up per machine, outside this repo, and their client id and secret never go in the repo.
     No such tools in your session? A session opened before the setup has to be reopened.
@@ -33,7 +34,7 @@ see its private files. If they are blocked in your session, that is on purpose: 
   - a downloaded newspaper page → `save_newspaper` (`.claude/newspaper_archives.md`);
   - a game video → the `upload-game-video` skill;
   - files for a Trello card → its `trello_tasks` folder (`.claude/trello_board_structure.md`);
-  - a change to an existing Google Doc → `mcp__mp-docs__update_doc`, only when someone asked for that change.
+  - a change to an existing Google Doc → `mcp__mp-docs__update_doc`, only when the owner asked for that change.
     Not yet tried on a real doc: read the doc first, make one small edit, and read it again;
   - a change to an existing Google Sheet → a session cannot make it: give the owner the text and the link.
 
