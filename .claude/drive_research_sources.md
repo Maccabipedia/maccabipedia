@@ -15,7 +15,7 @@ there. The one thing the folder does not hold is the text of a Google Doc or She
 `mp-drive` MCP server, which runs as the MaccabiPedia account and sees only MaccabiPedia's Drive.
 
 Never use the claude.ai Google connectors (`mcp__claude_ai_Google_*`). They run as a personal account and
-see its private files, so sessions on the owner's machine are denied them. Do not look for a way around that.
+see its private files. If they are blocked in your session, that is on purpose: do not look for a way around it.
 
 - **Where it is:** `$MACCABIPEDIA_GOOGLE_DRIVE_ROOT`, the folder that holds `מכביפדיה_ראשי`. The variables
   go in the `env` block of `.claude/settings.local.json`; the `upload-to-drive` skill lists the ones it
@@ -24,18 +24,18 @@ see its private files, so sessions on the owner's machine are denied them. Do no
   use the `mcp__mp-drive__` tools: `read_file_content` with the `doc_id` from the local file, or `search_files`
   to find a doc by its words and `get_file_metadata` for its details.
   - The server is set up per machine, outside this repo, and its client id and secret never go in the repo.
-    No such tools in your session? A session opened before the setup has to be reopened. If they are still
-    missing, use a text copy, or ask the owner to export the doc.
+    No such tools in your session? A session opened before the setup has to be reopened.
+  - Still no tools, or the read fails? Use a text copy, or ask the owner to export the doc, and give them the
+    link. Until then the source is NOT CHECKED, in those words.
 - **Writing:** copying a file into the folder uploads it, so where it goes matters:
   - an upload someone asked for ("put it on the Drive") → the `upload-to-drive` skill;
   - a downloaded newspaper page → `save_newspaper` (`.claude/newspaper_archives.md`);
   - a game video → the `upload-game-video` skill;
   - files for a Trello card → its `trello_tasks` folder (`.claude/trello_board_structure.md`).
+  - new text for an existing Google Doc or Sheet → give the owner the text and the link. A session cannot
+    edit it, and nothing is written through `mp-drive`.
 
-  - an existing Google Doc or Sheet → a session cannot edit it: `mp-drive` reads, and changes only files it
-    created itself. Give the owner the new text and the link.
-
-  Nothing is written through `mp-drive`. Anything else needs the owner's yes. Nothing on the Drive is moved, renamed, overwritten or
+  Any other write to the Drive needs the owner's yes. Nothing on the Drive is moved, renamed, overwritten or
   deleted without it.
 - **Linking:** `uv run python -m maccabipediabot.maintenance.papers.drive_link <path> [<path> ...]` prints the
   Drive link of each local file or folder, `.gdoc` and `.gsheet` included. For a file, a link also proves
