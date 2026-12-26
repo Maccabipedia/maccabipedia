@@ -59,9 +59,10 @@ job; then your answer starts with `coverage | given by an earlier call`.
 4. **Check it against the rulings** in `.claude/data_rulings.md`. Name the ruling a row breaks.
 5. **The page will show the row's source.** For a row that fills or changes a field, proposed or
    made: once the batch is applied, its source must be on that page, as a newspaper clip tagged
-   for it (old scan or modern paper, already up or uploaded for it in the same batch) or as a
-   link in one of its כתבה slots (already there, or added by an article-link row of the same
-   batch). A source only in the row's evidence, the log or a report is not on the page:
+   for it (old scan or modern paper, already up or uploaded for it in the same batch), as a
+   link in one of its כתבה slots, or as the game's video in one of its video fields
+   (highlights, full game, fans; not a tifo clip), each already there or added by a row of the
+   same batch. A source only in the row's evidence, the log or a report is not on the page:
    **disagree**, however good the source. The one exception is a row whose `source_off_page`
    records the owner's yes, who and when; say so in its verdict line. `wiki_apply` refuses such
    rows by itself; you check it for writes that do not go through it, and you check that the

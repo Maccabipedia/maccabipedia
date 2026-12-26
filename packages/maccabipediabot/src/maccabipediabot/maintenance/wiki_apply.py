@@ -25,8 +25,10 @@ A row that fills or changes a field names its source, and the page must show it 
 saved (CLAUDE.md 0.1: an edit and its evidence go up together). ``evidence`` alone is not enough:
 nobody reading the page sees it.
 
-* ``source_url``: the outside article. After the edit it must be in one of the page's כתבה
-  slots: already there, or put there by an ``article-link`` row for the same page in this file.
+* ``source_url``: the outside article or the game's video. After the edit it must be in one of
+  the page's כתבה slots or video fields (highlights, full game, fans): already there, or put
+  there by a row for the same page in this file (an ``article-link`` row, or one that fills the
+  video field).
 * ``source_file``: a file on the wiki, such as a newspaper clip, an old scan or a modern paper.
   It must be shown on the page: its tag names the page (``שיוך משחק=`` / ``משחק=``), or the page
   uses it. A clip not uploaded yet is listed as waiting in the dry run; upload it for the page
@@ -83,6 +85,9 @@ _REQUIRED = ("page", "field", "old", "new", "evidence", "kind")
 _OPTIONAL = ("approval", "template", "source_url", "source_file", "source_off_page")
 
 _ARTICLE_FIELD = re.compile(r"כתבה(\d*)")
+# The video of the game itself: highlights, the full game, fans footage. Not a tifo clip (סרטון תפאורה).
+_VIDEO_FIELD = re.compile(r"(?:תקציר וידאו|משחק מלא|וידאו אוהדים)\d*")
+_YOUTUBE_ID = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/)|youtu\.be/)([\w-]{11})")
 _ARTICLE_VALUE = re.compile(r"\[(https?://\S+) [^\[\]]+\]")
 _MAX_ARTICLES = 10
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
@@ -405,11 +410,12 @@ def plan_rows(page: str, text: str, rows: list[Row], *, uploads_may_wait: bool =
 def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait: bool) -> tuple[str, ...]:
     """Refuses a row whose source the page will not show after the edit. Returns the source files
     a dry run lets wait for their upload."""
-    slots = {_url_key(url) for url in article_urls(new_text)}
+    slots = {_url_key(url) for url in shown_urls(new_text)}
     for row in rows:
         if row.source_url and not row.source_off_page and _url_key(row.source_url) not in slots:
-            raise Refused(f"{row.field}: its source {row.source_url} is not in a כתבה slot of the page. Add an "
-                          f"{ARTICLE_LINK} row for it in this file, or, if it cannot go on the page, "
+            raise Refused(f"{row.field}: its source {row.source_url} is not in a כתבה slot or a video field of the "
+                          f"page. Add an {ARTICLE_LINK} row for it in this file (a video: a row that fills its video "
+                          f"field), or, if it cannot go on the page, "
                           f"source_off_page: the owner's yes, who, when and why")
     files = list(dict.fromkeys(r.source_file for r in rows if r.source_file and not r.source_off_page))
     if not files:
@@ -429,15 +435,19 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
     return tuple(waiting)
 
 
-def article_urls(text: str) -> list[str]:
-    """Every web address in a כתבה field on the page."""
+def shown_urls(text: str) -> list[str]:
+    """Every web address the page shows as a source: in a כתבה slot or a game video field."""
     return [url for template in mw.parse(text).filter_templates() for param in template.params
-            if _ARTICLE_FIELD.fullmatch(_name(param)) for url in _URL.findall(str(param.value))]
+            if _ARTICLE_FIELD.fullmatch(_name(param)) or _VIDEO_FIELD.fullmatch(_name(param))
+            for url in _URL.findall(str(param.value))]
 
 
 def _url_key(url: str) -> str:
-    """The same address written with or without https, www or a last slash."""
-    return re.sub(r"^https?://(?:www\.)?", "", url.strip()).rstrip("/").lower()
+    """The same address written with or without https, www or a last slash; a YouTube video by its id."""
+    video = _YOUTUBE_ID.search(url)
+    if video:
+        return f"youtube:{video[1]}"
+    return re.sub(r"^https?://(?:www\.|m\.)?", "", url.strip()).rstrip("/").lower()
 
 
 def file_status(page: str, files: list[str], new_text: str) -> dict[str, str]:

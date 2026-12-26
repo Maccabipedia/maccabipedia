@@ -426,8 +426,10 @@ def test_a_url_put_in_a_slot_by_the_same_batch_is_the_source():
 def test_a_url_the_page_will_not_show_is_refused_with_its_whole_page():
     with pytest.raises(tool.Refused, match="not in a כתבה slot"):
         plan(crowd(source_url="https://www.maariv.co.il/sport/1"))
-    with pytest.raises(tool.Refused, match="not in a כתבה slot"):  # a link elsewhere on the page is not a slot
-        plan(crowd(source_url="https://www.youtube.com/watch?v=FLsSQB6_vk8"))
+    with pytest.raises(tool.Refused, match="not in a כתבה slot"):  # a link in another field is not a slot
+        plan(crowd(source_url="https://tv.co.il/live"), text=TEXT.replace("|גוף שידור= ", "|גוף שידור=https://tv.co.il/live "))
+    with pytest.raises(tool.Refused, match="not in a כתבה slot"):  # nor is a tifo clip
+        plan(crowd(source_url="https://youtu.be/AAAAAAAAAAA"), text=TEXT.replace("|מדים=", "|סרטון תפאורה1=https://youtu.be/AAAAAAAAAAA\n|מדים="))
     with pytest.raises(tool.Refused, match="not in a כתבה slot"):  # the other row still holds the page back
         plan(row(field="גוף שידור", old="", new="ערוץ 5", kind="empty-field"), crowd(source_url="https://x.co/1"))
 
@@ -499,3 +501,19 @@ def test_apply_saves_nothing_whose_source_the_page_will_not_show(monkeypatch, ro
     wiki = FakeWiki(monkeypatch, {GAME: TEXT})
     assert tool.main([str(rows_file(crowd(source_url="https://x.co/1"))), *APPLY]) == 2
     assert wiki.saves == []
+
+
+@pytest.mark.parametrize("url", ["https://www.youtube.com/watch?v=FLsSQB6_vk8", "https://youtu.be/FLsSQB6_vk8",
+                                 "https://m.youtube.com/watch?feature=share&v=FLsSQB6_vk8"])
+def test_the_game_video_on_the_page_is_the_source(url):
+    assert plan(crowd(source_url=url)).changes  # the page's highlights, however the address is written
+
+
+@pytest.mark.parametrize("field", ["משחק מלא", "תקציר וידאו2", "וידאו אוהדים3"])
+def test_a_game_video_filled_in_the_same_batch_is_the_source(monkeypatch, field):
+    monkeypatch.setattr(tool, "template_fields", lambda template: {field})
+    video = "https://www.youtube.com/watch?v=BBBBBBBBBBB"
+    fill = row(field=field, old="", new=video, kind="empty-field", source_url=None, source_off_page="Roee, 2026-12-26: the video is its own source")
+    assert len(plan(crowd(source_url="https://youtu.be/BBBBBBBBBBB"), fill).changes) == 2
+    with pytest.raises(tool.Refused, match="video field"):
+        plan(crowd(source_url="https://youtu.be/BBBBBBBBBBB"))
