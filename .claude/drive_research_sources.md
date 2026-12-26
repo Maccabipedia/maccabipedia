@@ -32,9 +32,9 @@ see its private files. If they are blocked in your session, that is on purpose: 
   - an upload someone asked for ("put it on the Drive") → the `upload-to-drive` skill;
   - a downloaded newspaper page → `save_newspaper` (`.claude/newspaper_archives.md`);
   - a game video → the `upload-game-video` skill;
-  - files for a Trello card → its `trello_tasks` folder (`.claude/trello_board_structure.md`).
+  - files for a Trello card → its `trello_tasks` folder (`.claude/trello_board_structure.md`);
   - a change to an existing Google Doc → `mcp__mp-docs__update_doc`, only when someone asked for that change.
-    Read the doc first, and read it again after the edit;
+    Not yet tried on a real doc: read the doc first, make one small edit, and read it again;
   - a change to an existing Google Sheet → a session cannot make it: give the owner the text and the link.
 
   Nothing is written through `mp-drive`.
