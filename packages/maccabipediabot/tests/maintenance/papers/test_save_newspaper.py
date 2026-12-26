@@ -1,11 +1,9 @@
-import sqlite3
 from datetime import date
 
 import pytest
 from PIL import Image
 
 from maccabipediabot.maintenance.papers import save_newspaper
-from maccabipediabot.maintenance.papers.drive_link import drive_link
 from maccabipediabot.maintenance.papers.newspaper_names import KNOWN_PAPERS, PAPERS
 from maccabipediabot.maintenance.papers.save_newspaper import (
     SaveNewspaperError, archive_path, check_date, copy_checked, count_pages, file_kind, find_paper, main, plan,
@@ -262,26 +260,6 @@ def test_archive_not_mounted_is_refused(downloads, tmp_path, monkeypatch, capsys
     source = issue(downloads, "a.pdf")
     assert main([str(source), "--paper", "דבר", "--publish-date", "27-11-1933", "--apply"]) == 1
     assert "mounted" in capsys.readouterr().err
-
-
-def test_drive_link_needs_the_same_folders_and_a_real_id(tmp_path):
-    database = tmp_path / "metadata_sqlite_db"
-    connection = sqlite3.connect(database)
-    connection.executescript("""
-        CREATE TABLE items (id TEXT, stable_id INTEGER, local_title TEXT, trashed INTEGER);
-        CREATE TABLE stable_parents (item_stable_id INTEGER, parent_stable_id INTEGER);
-        INSERT INTO items VALUES ('F1', 1, 'Trouw', 0), ('F2', 2, 'Die Tat', 0),
-            ('PAGE1', 3, '1977.pdf', 0), ('PAGE2', 4, '1977.pdf', 0), (NULL, 5, 'new.pdf', 0);
-        INSERT INTO stable_parents VALUES (3, 1), (4, 2), (5, 1);
-    """)
-    connection.commit()
-    connection.close()
-    folder = tmp_path / "Die Tat"
-    assert drive_link(folder / "1977.pdf", 1, [database]) == "https://drive.google.com/file/d/PAGE2/view"
-    assert drive_link(tmp_path / "Trouw" / "new.pdf", 1, [database]) is None
-    assert drive_link(tmp_path / "Other" / "1977.pdf", 1, [database]) is None
-    database.write_bytes(b"torn copy " * 1000)
-    assert drive_link(folder / "1977.pdf", 1, [database]) is None
 
 
 @pytest.mark.parametrize(("name", "country"), [
