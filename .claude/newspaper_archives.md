@@ -111,6 +111,12 @@ local Drive sync, so ask the Drive owner to add a shortcut to it under My Drive 
 5. **Yedioth's 1990s text layer replaces some spaces with junk characters** (`בת ים`
    extracts as `בת‪Î‬ים`), so a search for the literal phrase misses. Match the two
    words with a gap instead: `בת.{0,8}ים`.
+6. **Yedioth of the 2000s prints a full basketball box the day after a game**: 2-point,
+   3-point and free-throw shots, rebounds, assists, minutes and points per player, `*` for a
+   starter, a total row, and the running score after each quarter in brackets by each team.
+   Shots are printed in either order, so the larger number is the attempts. Check each row
+   (points = 2a + 3b + c) and each column against the total row. On a double-page file the
+   printed page can be the file's number plus one.
 
 ## Bulk OCR of Hadashot HaSport, to search across months
 
