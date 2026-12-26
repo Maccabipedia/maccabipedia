@@ -44,9 +44,9 @@ WIKI_FILES = {
 SHOWN_BY_PAGE = {"טבלה.jpg"}
 
 
-def fake_file_status(page, files, new_text):
+def fake_file_status(page, files):
     return {f: tool.NOT_UPLOADED if f not in WIKI_FILES
-            else tool.SHOWN if f in SHOWN_BY_PAGE or f in new_text or tool.tags_page(WIKI_FILES[f], page)
+            else tool.SHOWN if f in SHOWN_BY_PAGE or tool.tags_page(WIKI_FILES[f], page)
             else tool.NOT_SHOWN for f in files}
 
 
@@ -93,7 +93,10 @@ def plan(*rows, text=TEXT, page=GAME):
     ({"source_url": " "}, "must show this row's source"),
     ({"source_file": CLIP}, "one source per row"),
     ({"source_url": "maariv 31-01-2005"}, "not a web address"),
-    ({"source_url": None, "source_off_page": "the owner said so"}, "when \\(a date\\)"),
+    ({"source_url": None, "source_off_page": "the owner said so"}, "<who>, <date>: <why>"),
+    ({"source_url": None, "source_off_page": "12-03-1950 ספר"}, "<who>, <date>: <why>"),
+    ({"source_url": None, "source_off_page": "2026-12-26: slots full"}, "<who>, <date>: <why>"),
+    ({"source_url": None, "source_off_page": "Roee, 2026-12-26:"}, "<who>, <date>: <why>"),
     ({"kind": "article-link", "old": "", "field": "כתבה", "new": LINK}, "its own source"),
 ])
 def test_a_bad_row_is_refused(changes, reason):
@@ -434,7 +437,7 @@ def test_a_url_the_page_will_not_show_is_refused_with_its_whole_page():
         plan(row(field="גוף שידור", old="", new="ערוץ 5", kind="empty-field"), crowd(source_url="https://x.co/1"))
 
 
-@pytest.mark.parametrize("name", [CLIP, f"קובץ:{CLIP}", f"File:{CLIP.replace(' ', '_')}"])
+@pytest.mark.parametrize("name", [CLIP, f"קובץ:{CLIP}", f"File:{CLIP.replace(' ', '_')}", f"\u200f{CLIP.replace(' ', '  ')}"])
 def test_a_newspaper_clip_tagged_for_the_page_is_the_source(name):
     done = plan(crowd(source_file=name))
     assert done.changes and done.waiting == () and done.rows[0].source_file == CLIP
@@ -470,9 +473,13 @@ def test_a_row_already_on_the_page_needs_no_source_check():
     assert plan(row(new="13,000", old="12,000", source_url="https://x.co/not-on-page")).changes == []
 
 
-def test_tags_page_reads_the_game_param_of_a_media_tag_only():
-    assert tool.tags_page(f"{{{{תיוג עיתוני כדורסל|שיוך משחק={GAME.replace(' ', '_')} }}}}", GAME)
+def test_tags_page_reads_the_game_param_of_a_media_tag_written_exactly():
+    assert tool.tags_page(f"{{{{תיוג עיתוני כדורסל|שיוך משחק={GAME} }}}}", GAME)
     assert tool.tags_page(f"{{{{תיוג כרזת כדורסל|משחק={GAME}}}}}", GAME)
+    # Cargo matches the exact title, so these drop off the gallery and do not show the clip
+    assert not tool.tags_page(f"{{{{תיוג עיתוני כדורסל|שיוך משחק={GAME.replace(' ', '_')}}}}}", GAME)
+    assert not tool.tags_page(f"{{{{תיוג עיתונים|שיוך משחק=[[{GAME}]]}}}}", GAME)
+    assert not tool.tags_page(f"{{{{תיוג עיתונים|<!--שיוך משחק={GAME}-->}}}}", GAME)
     assert not tool.tags_page(f"{{{{תיוג עיתונים|נושא={GAME}}}}}", GAME)
     assert not tool.tags_page(f"{{{{הערה|משחק={GAME}}}}}", GAME)
 
@@ -482,7 +489,7 @@ def test_file_status_asks_the_wiki(monkeypatch):
     monkeypatch.setattr(tool, "page_texts", lambda titles: {t: texts[t] for t in titles if t in texts})
     monkeypatch.setattr(tool, "api_get", lambda params: {"query": {"pages": [{"images": [{"title": "קובץ:טבלה.jpg"}]}]}})
     files = [CLIP, OLD_SCAN, "טבלה.jpg", "חדש.jpg"]
-    assert tool.file_status(GAME, files, TEXT) == {
+    assert tool.file_status(GAME, files) == {
         CLIP: tool.SHOWN, OLD_SCAN: tool.NOT_SHOWN, "טבלה.jpg": tool.SHOWN, "חדש.jpg": tool.NOT_UPLOADED}
 
 
@@ -517,3 +524,27 @@ def test_a_game_video_filled_in_the_same_batch_is_the_source(monkeypatch, field)
     assert len(plan(crowd(source_url="https://youtu.be/BBBBBBBBBBB"), fill).changes) == 2
     with pytest.raises(tool.Refused, match="video field"):
         plan(crowd(source_url="https://youtu.be/BBBBBBBBBBB"))
+
+
+def test_an_article_cited_elsewhere_on_the_page_still_gets_its_slot_and_counts():
+    url = "https://web.archive.org/web/2005/http://www.hamaccabi.com/sikor.asp?ID=1261"
+    cited = TEXT.replace("|מדים=", f"|סיכום משחק=ניצחון. {LINK}\n|מדים=")
+    done = plan(crowd(source_url=url), article(), text=cited)
+    assert f"|כתבה2={LINK}\n" in done.new_text and "12,000" in done.new_text
+
+
+@pytest.mark.parametrize("slot, source", [
+    ("[https://ynet.co.il/a?x=1&amp;y=2 כתבה]", "https://www.ynet.co.il/a?x=1&y=2"),
+    ("[https://web.archive.org/web/2005/http://hamaccabi.com:80/s.asp?ID=1 כתבה]", "http://www.hamaccabi.com/s.asp?ID=1"),
+])
+def test_one_source_written_two_ways_matches(slot, source):
+    assert plan(crowd(source_url=source), text=TEXT.replace("|מדים=", f"|כתבה2={slot}\n|מדים=")).changes
+
+
+def test_a_revert_that_takes_an_article_off_says_so(monkeypatch, rows_file, capsys):
+    FakeWiki(monkeypatch, {GAME: TEXT})
+    path = rows_file(article())
+    assert tool.main([str(path), *APPLY]) == 0
+    capsys.readouterr()
+    assert tool.main(["--revert", only_log(path)]) == 0
+    assert "NOTE: this takes https://web.archive.org/web/2005/" in capsys.readouterr().out

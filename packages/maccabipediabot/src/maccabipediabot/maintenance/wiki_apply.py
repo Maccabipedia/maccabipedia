@@ -69,7 +69,9 @@ from mwparserfromhell.nodes.extras import Parameter
 
 from maccabipediabot.common.wiki_login import get_site
 from maccabipediabot.maintenance.media_links import wiki_api
+from maccabipediabot.maintenance.media_links.tags import find_game_tags
 from maccabipediabot.maintenance.media_links.wiki_api import api_get, page_texts
+from maccabipediabot.maintenance.sources.wiki_side import original
 from maccabipediabot.maintenance.verify_page import BOT_ACCOUNT, ImageChecker, check_page, error_category_names, load_infos
 from maccabipediabot.maintenance.videos.sport_templates import SPORT_TEMPLATES, sport_for_page
 
@@ -98,7 +100,10 @@ _OWNER_CHANGES = re.compile(r"תוצא|נקודות|מערכ|פנדלים|האר
 _OWNER_ALWAYS = re.compile(r"^סיכום")
 _URL = re.compile(r"https?://[^\s\[\]|<>{}]+")
 _FILE_PREFIX = re.compile(r"^(?:File|Image|קובץ|תמונה)\s*:\s*", re.I)
-_DATE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4}")
+_DATE = r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})"
+# "<who>, <date>: <why>", e.g. "the owner (Kosh), 2026-12-26: all ten slots are full".
+_OFF_PAGE = re.compile(rf"(?P<who>[^,:]*[^\W\d_][^,:]*),\s*{_DATE}\s*:\s*\S.*", re.S)
+_DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e"))
 # The parameter of a media tag that names the game it belongs to (structure knowledge §7b).
 _TAG_GAME_PARAMS = ("שיוך משחק", "משחק")
 SHOWN, NOT_UPLOADED, NOT_SHOWN = "shown", "not uploaded", "not shown"
@@ -167,7 +172,7 @@ def parse_row(data: object) -> Row:
 
 def file_name(text: str) -> str:
     """A file's name as the wiki writes it: no namespace, spaces, a capital first letter."""
-    name = _FILE_PREFIX.sub("", text.strip()).replace("_", " ").strip()
+    name = re.sub(r"\s+", " ", _FILE_PREFIX.sub("", text.translate(_DIRECTION_MARKS).strip()).replace("_", " ")).strip()
     return name[:1].upper() + name[1:]
 
 
@@ -181,13 +186,13 @@ def _check_source(row: Row) -> None:
         raise Refused("one source per row: source_url or source_file; name the other in evidence")
     if row.source_url and not _URL.fullmatch(row.source_url):
         raise Refused(f"source_url {row.source_url!r} is not a web address")
-    if row.source_off_page and not _DATE.search(row.source_off_page):
-        raise Refused("source_off_page is the owner's yes to a source the page cannot show: who said it, "
-                      "when (a date) and why")
+    if row.source_off_page and not _OFF_PAGE.fullmatch(row.source_off_page):
+        raise Refused("source_off_page is the owner's yes to a source the page cannot show, written "
+                      "'<who>, <date>: <why>', e.g. 'the owner, 2026-12-26: all ten slots are full'")
     if not named and not row.source_off_page:
         raise Refused("the page must show this row's source (CLAUDE.md 0.1): add source_url (an article in a "
-                      "כתבה slot) or source_file (a clip on the page); evidence alone stays off the page. "
-                      "If it cannot go on the page, source_off_page: the owner's yes, who, when and why")
+                      "כתבה slot, or the game's video) or source_file (a clip on the page); evidence alone stays "
+                      "off the page. If it cannot go on the page, source_off_page: '<who>, <date>: <why>'")
 
 
 def _check_kind(row: Row) -> None:
@@ -292,8 +297,8 @@ def plan_row(text: str, row: Row) -> Change | None:
     code = mw.parse(text)
     field, index = row.field, None
     if row.kind == ARTICLE_LINK:
-        url = _ARTICLE_VALUE.fullmatch(row.new)[1]
-        if f"[{url} " in text or f"[{url}]" in text:
+        # Already there only in a slot: the same address in a summary or a ref is no slot.
+        if _url_key(_ARTICLE_VALUE.fullmatch(row.new)[1]) in {_url_key(u) for u in article_urls(text)}:
             return None
     if field == "כתבה":
         # The article fields live together, so whichever slot exists names the template.
@@ -420,7 +425,7 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
     files = list(dict.fromkeys(r.source_file for r in rows if r.source_file and not r.source_off_page))
     if not files:
         return ()
-    status = file_status(page, files, new_text)
+    status = file_status(page, files)
     waiting = []
     for name in files:
         fields = ", ".join(r.field for r in rows if r.source_file == name)
@@ -435,6 +440,12 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
     return tuple(waiting)
 
 
+def article_urls(text: str) -> list[str]:
+    """Every web address in a כתבה field on the page."""
+    return [url for template in mw.parse(text).filter_templates() for param in template.params
+            if _ARTICLE_FIELD.fullmatch(_name(param)) for url in _URL.findall(str(param.value))]
+
+
 def shown_urls(text: str) -> list[str]:
     """Every web address the page shows as a source: in a כתבה slot or a game video field."""
     return [url for template in mw.parse(text).filter_templates() for param in template.params
@@ -443,16 +454,15 @@ def shown_urls(text: str) -> list[str]:
 
 
 def _url_key(url: str) -> str:
-    """The same address written with or without https, www or a last slash; a YouTube video by its id."""
+    """One key for one source: a YouTube video by its id, any other address by ``original``
+    (no scheme, www, port, archive prefix or entities)."""
     video = _YOUTUBE_ID.search(url)
-    if video:
-        return f"youtube:{video[1]}"
-    return re.sub(r"^https?://(?:www\.|m\.)?", "", url.strip()).rstrip("/").lower()
+    return f"youtube:{video[1]}" if video else original(url)
 
 
-def file_status(page: str, files: list[str], new_text: str) -> dict[str, str]:
-    """For each file: SHOWN when the page shows it (its tag names the page, the page uses it, or
-    the new text names it), NOT_UPLOADED when the wiki has no such file, else NOT_SHOWN."""
+def file_status(page: str, files: list[str]) -> dict[str, str]:
+    """For each file: SHOWN when the page shows it (its tag names the page, or the page uses it),
+    NOT_UPLOADED when the wiki has no such file, else NOT_SHOWN."""
     titles = {name: f"קובץ:{name}" for name in files}
     texts = page_texts(list(titles.values()))
     used = api_get({"action": "query", "prop": "images", "titles": page, "imlimit": "max",
@@ -463,7 +473,7 @@ def file_status(page: str, files: list[str], new_text: str) -> dict[str, str]:
         text = texts.get(title)
         if text is None:
             status[name] = NOT_UPLOADED
-        elif name in used or name in new_text.replace("_", " ") or tags_page(text, page):
+        elif name in used or tags_page(text, page):
             status[name] = SHOWN
         else:
             status[name] = NOT_SHOWN
@@ -471,10 +481,10 @@ def file_status(page: str, files: list[str], new_text: str) -> dict[str, str]:
 
 
 def tags_page(file_text: str, page: str) -> bool:
-    """The file's media tag names this page as its game."""
-    return any(_name(param) in _TAG_GAME_PARAMS and str(param.value).strip().replace("_", " ") == page
-               for template in mw.parse(file_text).filter_templates() if _template_name(template).startswith("תיוג")
-               for param in template.params)
+    """The file's media tag names this page as its game, written exactly: the gallery finds it by
+    an exact-title Cargo lookup, so a tag with an underscore or a [[link]] does not show it."""
+    return any(tag.template.startswith("תיוג") and tag.param in _TAG_GAME_PARAMS and not tag.malformed and tag.title == page
+               for tag in find_game_tags(_COMMENT.sub("", file_text)))
 
 
 def plan_undo(page: str, text: str, changes: list[Change]) -> Plan:
@@ -755,6 +765,11 @@ def run(pages: list[str], planner, *, apply: bool, limit: int | None, summary: s
             print(f"    evidence ({row.field}): {row.evidence}" + (f" | approval: {row.approval}" if row.approval else "")
                   + "".join(f" | {k}: {getattr(row, k)}" for k in ("source_url", "source_file", "source_off_page")
                             if getattr(row, k)))
+        for change in plan.changes:
+            gone = set(_URL.findall(change.before or "")) - set(_URL.findall(change.after or ""))
+            if _ARTICLE_FIELD.fullmatch(change.field) and gone:
+                print(f"    NOTE: this takes {', '.join(sorted(gone))} off the page; a value saved since with it "
+                      f"as its source would be left without one")
         for name in plan.waiting:
             print(f"    WAITS FOR ITS CLIP: upload קובץ:{name} for this page before --apply")
     refused = len(pages) - len(plans)
