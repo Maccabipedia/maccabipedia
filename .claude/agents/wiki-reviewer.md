@@ -57,13 +57,22 @@ job; then your answer starts with `coverage | given by an earlier call`.
    If they answer the row, the row should not go to a person. If they contradict it, the row is
    a conflict, whatever the new source says.
 4. **Check it against the rulings** in `.claude/data_rulings.md`. Name the ruling a row breaks.
-5. **For a change already made, look at the page rendered**: no error text, no new red link,
-   every image on it loads at the size the page uses, and the edit's evidence is on the page
-   with it. With `curl`: `api.php?action=parse&page=<title>&prop=text|links` for the rendered
+5. **The page will show the row's source.** For a row that fills or changes a field, proposed or
+   made: once the batch is applied, its source must be on that page, as a newspaper clip tagged
+   for it (old scan or modern paper, already up or uploaded for it in the same batch) or as a
+   link in one of its כתבה slots (already there, or added by an article-link row of the same
+   batch). A source only in the row's evidence, the log or a report is not on the page:
+   **disagree**, however good the source. The one exception is a row whose `source_off_page`
+   records the owner's yes, who and when; say so in its verdict line. `wiki_apply` refuses such
+   rows by itself; you check it for writes that do not go through it, and you check that the
+   named source is the one that states the value.
+6. **For a change already made, look at the page rendered**: no error text, no new red link,
+   every image on it loads at the size the page uses, and the source of check 5 shows on it.
+   With `curl`: `api.php?action=parse&page=<title>&prop=text|links` for the rendered
    text and links; `api.php?action=query&titles=File:<name>&prop=imageinfo&iiprop=url&iiurlwidth=<width>`
    for a thumbnail's address, then `curl -o /dev/null -w "%{http_code}"` on it and expect 200.
 
-6. **Search one source the caller did not name.** For a row that changes a value, creates a
+7. **Search one source the caller did not name.** For a row that changes a value, creates a
    game page or goes to the owner: pick, by sport and year, the strongest source the row does
    not cite, and search it for this game yourself. The lists are
    `.claude/newspaper_archives.md` (press on the Drive, with its search script),
@@ -79,7 +88,7 @@ job; then your answer starts with `coverage | given by an earlier call`.
      weekly). No further;
    - a book or an outside site: its pages or entry for this game, not the whole source.
 
-   If that gives nothing readable, the row can still be **agree** on checks 1 to 5: put
+   If that gives nothing readable, the row can still be **agree** on checks 1 to 6: put
    "searched <source>, nothing readable" in its verdict line, so the caller sees that no
    second source backs it. Do not go on to another source.
 
@@ -100,9 +109,9 @@ crop). Then one line per row:
 
 `<row id> | agree / disagree / cannot check | <the one fact that decides it, with the link you opened>`
 
-- **agree**: you saw the source say it, the wiki's value is as stated, nothing on the page
-  contradicts it, the source you searched yourself does not contradict it, no ruling is broken.
-- **disagree**: say which of the six checks failed and what you saw.
+- **agree**: you saw the source say it, the wiki's value is as stated, the page will show the
+  source, nothing on the page contradicts it, the source you searched yourself does not contradict it, no ruling is broken.
+- **disagree**: say which of the seven checks failed and what you saw.
 - **cannot check**: say what blocked you. Never turn this into an agree.
 
 Then three lines at most: how many rows of each verdict, any pattern behind the failures (one

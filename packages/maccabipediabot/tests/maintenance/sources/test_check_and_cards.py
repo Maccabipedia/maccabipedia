@@ -132,6 +132,7 @@ def test_only_a_yes_becomes_an_edit_and_wiki_apply_takes_it(folder):
     assert [(p.field, p.old, p.new, p.kind) for p in parsed] == [
         ("כתבה", "", "[https://old.co.il/1 סיקור המשחק]", "article-link"), ("שעת המשחק", "20:40", "20:00", "change-field")]
     assert "the owner, decisions page card" in parsed[0].approval
+    assert parsed[1].source_url == "https://old.co.il/1" and not parsed[0].source_url  # the change names its site
 
 
 def test_a_note_without_an_answer_is_not_accepted_with_the_rest(folder):

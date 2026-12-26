@@ -21,6 +21,19 @@ the live value is refused. ``kind`` is the row of the table in CLAUDE.md section
 Scores, dates, times and prose are the owner's call, so those rows also need ``approval``: who
 said yes, and when. ``template`` names the template when more than one has the field.
 
+A row that fills or changes a field names its source, and the page must show it once the edit is
+saved (CLAUDE.md 0.1: an edit and its evidence go up together). ``evidence`` alone is not enough:
+nobody reading the page sees it.
+
+* ``source_url``: the outside article. After the edit it must be in one of the page's כתבה
+  slots: already there, or put there by an ``article-link`` row for the same page in this file.
+* ``source_file``: a file on the wiki, such as a newspaper clip, an old scan or a modern paper.
+  It must be shown on the page: its tag names the page (``שיוך משחק=`` / ``משחק=``), or the page
+  uses it. A clip not uploaded yet is listed as waiting in the dry run; upload it for the page
+  with upload_newspaper, and ``--apply`` refuses the page until then.
+* ``source_off_page``: when the source cannot go on the page (the slots are full, a book), the
+  owner's yes to that: who, when (a date) and why. With it the row goes up without the check.
+
 All rows of a page are one edit: if one row is refused, the page is left alone, so a score never
 changes without its halves. A row whose new value is already on the page is skipped, so the same
 file can be run for one page, then five, then all. A new field is written only if the template
@@ -67,7 +80,7 @@ _LANDS_WITHIN = timedelta(minutes=2)
 ARTICLE_LINK, EMPTY_FIELD, CHANGE_FIELD = "article-link", "empty-field", "change-field"
 KINDS = (ARTICLE_LINK, EMPTY_FIELD, CHANGE_FIELD)
 _REQUIRED = ("page", "field", "old", "new", "evidence", "kind")
-_OPTIONAL = ("approval", "template")
+_OPTIONAL = ("approval", "template", "source_url", "source_file", "source_off_page")
 
 _ARTICLE_FIELD = re.compile(r"כתבה(\d*)")
 _ARTICLE_VALUE = re.compile(r"\[(https?://\S+) [^\[\]]+\]")
@@ -78,6 +91,12 @@ _REDIRECT = re.compile(r"\s*#(?:הפניה|redirect)", re.I)
 # CLAUDE.md 0.1, right-hand column. Changing one of these is never the session's decision.
 _OWNER_CHANGES = re.compile(r"תוצא|נקודות|מערכ|פנדלים|הארכה|טכני|תאריך|שעת")
 _OWNER_ALWAYS = re.compile(r"^סיכום")
+_URL = re.compile(r"https?://[^\s\[\]|<>{}]+")
+_FILE_PREFIX = re.compile(r"^(?:File|Image|קובץ|תמונה)\s*:\s*", re.I)
+_DATE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4}")
+# The parameter of a media tag that names the game it belongs to (structure knowledge §7b).
+_TAG_GAME_PARAMS = ("שיוך משחק", "משחק")
+SHOWN, NOT_UPLOADED, NOT_SHOWN = "shown", "not uploaded", "not shown"
 
 
 class Refused(Exception):
@@ -102,6 +121,9 @@ class Row:
     kind: str
     approval: str = ""
     template: str = ""
+    source_url: str = ""
+    source_file: str = ""
+    source_off_page: str = ""
 
 
 @dataclass(frozen=True)
@@ -129,9 +151,38 @@ def parse_row(data: object) -> Row:
     not_text = [k for k, v in data.items() if not isinstance(v, str)]
     if not_text:
         raise Refused(f"must be text: {', '.join(not_text)}")
-    row = Row(**{k: v.strip() for k, v in data.items()})
+    values = {k: v.strip() for k, v in data.items()}
+    if "source_file" in values:
+        values["source_file"] = file_name(values["source_file"])
+    row = Row(**values)
     _check_kind(row)
+    _check_source(row)
     return row
+
+
+def file_name(text: str) -> str:
+    """A file's name as the wiki writes it: no namespace, spaces, a capital first letter."""
+    name = _FILE_PREFIX.sub("", text.strip()).replace("_", " ").strip()
+    return name[:1].upper() + name[1:]
+
+
+def _check_source(row: Row) -> None:
+    named = [k for k in ("source_url", "source_file") if getattr(row, k)]
+    if row.kind == ARTICLE_LINK:
+        if named or row.source_off_page:
+            raise Refused(f"an {ARTICLE_LINK} row is its own source; leave out source_url, source_file and source_off_page")
+        return
+    if len(named) > 1:
+        raise Refused("one source per row: source_url or source_file; name the other in evidence")
+    if row.source_url and not _URL.fullmatch(row.source_url):
+        raise Refused(f"source_url {row.source_url!r} is not a web address")
+    if row.source_off_page and not _DATE.search(row.source_off_page):
+        raise Refused("source_off_page is the owner's yes to a source the page cannot show: who said it, "
+                      "when (a date) and why")
+    if not named and not row.source_off_page:
+        raise Refused("the page must show this row's source (CLAUDE.md 0.1): add source_url (an article in a "
+                      "כתבה slot) or source_file (a clip on the page); evidence alone stays off the page. "
+                      "If it cannot go on the page, source_off_page: the owner's yes, who, when and why")
 
 
 def _check_kind(row: Row) -> None:
@@ -323,6 +374,7 @@ class Plan:
     changes: list[Change]
     rows: list[Row]
     done_before: int  # rows whose value is already on the page
+    waiting: tuple[str, ...] = ()  # source files the dry run let through, to upload before --apply
 
     def diff(self) -> str:
         lines = list(difflib.unified_diff(self.text.split("\n"), self.new_text.split("\n"), lineterm="", n=0))
@@ -330,7 +382,9 @@ class Plan:
         return "\n".join(f"    {line}" for line in lines[2:] if not line.startswith("@@"))
 
 
-def plan_rows(page: str, text: str, rows: list[Row]) -> Plan:
+def plan_rows(page: str, text: str, rows: list[Row], *, uploads_may_wait: bool = False) -> Plan:
+    """The page's one edit. ``uploads_may_wait``: in a dry run, a source file that is not on the
+    wiki yet is listed as waiting instead of refused."""
     _check_page(text)
     new_text, changes, applied = text, [], []
     seen = set()
@@ -344,7 +398,73 @@ def plan_rows(page: str, text: str, rows: list[Row]) -> Plan:
         new_text = apply_change(new_text, change)
         changes.append(change)
         applied.append(row)
-    return Plan(page, text, new_text, changes, applied, len(rows) - len(applied))
+    waiting = check_sources(page, new_text, applied, uploads_may_wait=uploads_may_wait)
+    return Plan(page, text, new_text, changes, applied, len(rows) - len(applied), waiting)
+
+
+def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait: bool) -> tuple[str, ...]:
+    """Refuses a row whose source the page will not show after the edit. Returns the source files
+    a dry run lets wait for their upload."""
+    slots = {_url_key(url) for url in article_urls(new_text)}
+    for row in rows:
+        if row.source_url and not row.source_off_page and _url_key(row.source_url) not in slots:
+            raise Refused(f"{row.field}: its source {row.source_url} is not in a כתבה slot of the page. Add an "
+                          f"{ARTICLE_LINK} row for it in this file, or, if it cannot go on the page, "
+                          f"source_off_page: the owner's yes, who, when and why")
+    files = list(dict.fromkeys(r.source_file for r in rows if r.source_file and not r.source_off_page))
+    if not files:
+        return ()
+    status = file_status(page, files, new_text)
+    waiting = []
+    for name in files:
+        fields = ", ".join(r.field for r in rows if r.source_file == name)
+        if status[name] == NOT_SHOWN:
+            raise Refused(f"{fields}: its source קובץ:{name} is on the wiki but not on this page; its tag must "
+                          f"name the page (שיוך משחק=). Or source_off_page: the owner's yes, who, when and why")
+        if status[name] == NOT_UPLOADED:
+            if not uploads_may_wait:
+                raise Refused(f"{fields}: its source קובץ:{name} is not on the wiki; upload it for this page "
+                              f"(upload_newspaper) first, the edit and its evidence go up together")
+            waiting.append(name)
+    return tuple(waiting)
+
+
+def article_urls(text: str) -> list[str]:
+    """Every web address in a כתבה field on the page."""
+    return [url for template in mw.parse(text).filter_templates() for param in template.params
+            if _ARTICLE_FIELD.fullmatch(_name(param)) for url in _URL.findall(str(param.value))]
+
+
+def _url_key(url: str) -> str:
+    """The same address written with or without https, www or a last slash."""
+    return re.sub(r"^https?://(?:www\.)?", "", url.strip()).rstrip("/").lower()
+
+
+def file_status(page: str, files: list[str], new_text: str) -> dict[str, str]:
+    """For each file: SHOWN when the page shows it (its tag names the page, the page uses it, or
+    the new text names it), NOT_UPLOADED when the wiki has no such file, else NOT_SHOWN."""
+    titles = {name: f"קובץ:{name}" for name in files}
+    texts = page_texts(list(titles.values()))
+    used = api_get({"action": "query", "prop": "images", "titles": page, "imlimit": "max",
+                    "imimages": "|".join(titles.values())})["query"]["pages"][0].get("images", [])
+    used = {file_name(image["title"]) for image in used}
+    status = {}
+    for name, title in titles.items():
+        text = texts.get(title)
+        if text is None:
+            status[name] = NOT_UPLOADED
+        elif name in used or name in new_text.replace("_", " ") or tags_page(text, page):
+            status[name] = SHOWN
+        else:
+            status[name] = NOT_SHOWN
+    return status
+
+
+def tags_page(file_text: str, page: str) -> bool:
+    """The file's media tag names this page as its game."""
+    return any(_name(param) in _TAG_GAME_PARAMS and str(param.value).strip().replace("_", " ") == page
+               for template in mw.parse(file_text).filter_templates() if _template_name(template).startswith("תיוג")
+               for param in template.params)
 
 
 def plan_undo(page: str, text: str, changes: list[Change]) -> Plan:
@@ -622,9 +742,15 @@ def run(pages: list[str], planner, *, apply: bool, limit: int | None, summary: s
     for plan in chosen:
         print(f"\n{plan.page}  (in {', '.join(dict.fromkeys(c.template for c in plan.changes))})\n{plan.diff()}")
         for row in plan.rows:
-            print(f"    evidence ({row.field}): {row.evidence}" + (f" | approval: {row.approval}" if row.approval else ""))
+            print(f"    evidence ({row.field}): {row.evidence}" + (f" | approval: {row.approval}" if row.approval else "")
+                  + "".join(f" | {k}: {getattr(row, k)}" for k in ("source_url", "source_file", "source_off_page")
+                            if getattr(row, k)))
+        for name in plan.waiting:
+            print(f"    WAITS FOR ITS CLIP: upload קובץ:{name} for this page before --apply")
     refused = len(pages) - len(plans)
-    print(f"\n{len(todo)} page(s) to edit, {len(plans) - len(todo)} already there, {refused} refused")
+    waiting = sum(len(p.waiting) for p in chosen)
+    print(f"\n{len(todo)} page(s) to edit, {len(plans) - len(todo)} already there, {refused} refused"
+          + (f", {waiting} source file(s) still to upload" if waiting else ""))
     if not apply:
         print("dry run: nothing was saved; add --apply")
         return 2 if refused else 0
@@ -675,7 +801,7 @@ def main(argv: list[str] | None = None) -> int:
     rows, refused = load_rows(args.rows)
     for page, reasons in refused.items():
         print(f"REFUSED {page}\n    " + "\n    ".join(reasons))
-    code = run([p for p in rows if p not in refused], lambda page, text: plan_rows(page, text, rows[page]),
+    code = run([p for p in rows if p not in refused], lambda page, text: plan_rows(page, text, rows[page], uploads_may_wait=not args.apply),
                apply=args.apply, limit=args.limit, summary=args.summary, log=new_log(args.rows, "applied"))
     return code or (2 if refused else 0)
 

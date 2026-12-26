@@ -22,6 +22,11 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
 - **A score is never changed on one newspaper.** Open the links already on the game page, and
   check the result against the halves and the players' points. (2026-12-19; a batch in 2026-09
   overwrote seven correct scores this way.)
+- **A value goes up only with its source shown on the page**: a newspaper clip on that page (old
+  or new paper) or a link in one of its article slots. A source only in a log or a row's notes
+  does not count. When it cannot be shown (the slots are full), the owner's yes is recorded on
+  the row. Whether such a link counts toward the one-or-two articles cap is not decided yet.
+  (2026-12-26; 30 basketball pages got player stats whose source no page linked.)
 - **A game's video settles a disputed score.** Check the page's video before asking anyone.
   (2026-11-21)
 - **An empty kick-off time with two agreeing sources is filled without asking.** A disagreement,
