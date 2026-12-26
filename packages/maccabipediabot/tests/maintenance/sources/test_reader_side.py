@@ -154,3 +154,9 @@ def test_a_score_the_other_way_round_is_left_to_a_person():
 ])
 def test_a_number_beside_a_name_is_never_a_full_pass(value, says, status):
     assert field(value, f"הפועל חיפה 30.1.2005 {says}").status == status
+
+
+def test_a_page_stored_in_drawing_order_is_read_like_any_other():
+    page = "<html><p>30.1.2005 םויב הפיח לעופה לע 3-1 החצינ יבכמ</p><p>םיפוצ 13,000 יניעל (רצק) יבכמ לש</p></html>"
+    assert tool.text_of(page) == "מכבי ניצחה 3-1 על הפועל חיפה ביום 30.1.2005 של מכבי (קצר) לעיני 13,000 צופים"
+    assert field("13,000", page).status == tool.OK

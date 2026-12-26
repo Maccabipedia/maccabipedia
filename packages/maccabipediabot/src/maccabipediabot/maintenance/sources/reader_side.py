@@ -39,6 +39,9 @@ _ARCHIVE = re.compile(r"(https?://web\.archive\.org/web/\d+)[a-z_]*/")
 _GAME = re.compile(r"^[^:]+:(\d\d)-(\d\d)-(\d{4}) (.+?) נגד (.+?) - ")
 _IMAGE_LINK = re.compile(r"\.(jpe?g|png|gif)(\?|$)", re.I)
 _GALLERY_WORDS = re.compile(r"גלרי|תמונות")
+_COMMON_HEBREW = {"של", "את", "על", "מכבי", "עם", "אחרי"}  # backwards, none is a word a report uses
+_LEFT_TO_RIGHT = re.compile(r"[0-9A-Za-z](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?")
+_BRACKETS = str.maketrans("()[]{}<>", ")(][}{><")
 _OUR_WORDS = {"דקה", "פנדל", "צהובים"}  # how a crawl words a value, not what the page must say
 _COMMON_WORDS = {squash(w) for w in ("הפועל", "מכבי", "בני", "עירוני", "קבוצת", "נבחרת", "תל", "אביב", "fc")}
 
@@ -128,7 +131,21 @@ def text_of(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
-    return re.sub(r"\s+", " ", unescape(soup.get_text(" "))).strip()
+    text = unescape(soup.get_text("\n"))
+    if _is_backwards(text):
+        text = "\n".join(_turned(line) if re.search("[א-ת]", line) else line for line in text.split("\n"))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _is_backwards(text: str) -> bool:
+    """Sites from before about 2005 stored each Hebrew line in the order it is drawn, so מכבי is written יבכמ."""
+    words = re.findall("[א-ת]+", text)
+    return sum(w[::-1] in _COMMON_HEBREW for w in words) > sum(w in _COMMON_HEBREW for w in words)
+
+
+def _turned(line: str) -> str:
+    """One line in reading order. Numbers, scores, dates and Latin words were stored the right way already."""
+    return _LEFT_TO_RIGHT.sub(lambda run: run[0][::-1], line[::-1].translate(_BRACKETS))
 
 
 def _game(finding: dict) -> tuple[date | None, str]:
