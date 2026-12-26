@@ -319,7 +319,7 @@ def table_run(monkeypatch, tmp_path):
         "file_text": lambda name: None, "current_sha1": lambda name: None, "upload_problems": lambda *a: [],
         "build_image": lambda a: (image, [], [], None), "save_previews": lambda *a: None,
         "name_table_on_game_page": lambda site, page, name: writes.append(("field", name)),
-        "finish": lambda *a: None, "verify_after": lambda *a, **k: 0,
+        "finish": lambda *a, **k: None, "verify_after": lambda *a, **k: 0,
         "rename": lambda *a: writes.append(("rename",)),
     }.items():
         monkeypatch.setattr(tool, name, fake)
@@ -348,3 +348,42 @@ def test_a_replaced_table_is_named_first_so_a_stopped_run_can_be_repeated(table_
 @pytest.mark.parametrize("flags", [["--rename"], ["--rename", "--rename-only"]])
 def test_a_table_is_never_renamed_away_from_the_page_that_names_it(table_run, flags):
     assert table_run("--replace", "ישנה.jpg", *flags) == (2, [])
+
+
+FINAL = dict(paper="חדשות הספורט", publish_date=date(1999, 11, 6), classification="טבלת ליגה", sport=Sport.BASKETBALL,
+             opponent="הכוכב האדום בלגרד", game_date=date(1998, 10, 29), game_page=GAME)
+FINAL_FILE = "טבלת משחק כדורסל 29-10-1998.jpg"
+OTHER_ISSUE = TEXT.replace("סיווג=סיקור משחק", "סיווג=טבלת ליגה")
+
+
+@pytest.mark.parametrize("old_text", [OTHER_ISSUE, ""])
+def test_a_final_table_replaces_another_issues_table_of_the_same_game(wiki, old_text):
+    wiki(files={FINAL_FILE: old_text}, sha1={FINAL_FILE: "old"})
+    final = NewspaperClip(**FINAL, final_table_because="all played 22")
+    assert tool.check_replace_target(FINAL_FILE, GAME, DATA, final) == []
+
+
+@pytest.mark.parametrize("target, reason", [("אחר.jpg", "not a newspaper file"), ("חסר.jpg", "does not exist")])
+def test_a_final_table_replaces_only_the_games_own_table_file(wiki, target, reason):
+    wiki(files={"אחר.jpg": ""}, sha1={"אחר.jpg": "old"})
+    final = NewspaperClip(**FINAL, final_table_because="all played 22")
+    assert reason in " ".join(tool.check_replace_target(target, GAME, DATA, final))
+
+
+def test_a_final_table_identical_to_the_one_on_the_wiki_is_refused(wiki):
+    wiki(files={FINAL_FILE: OTHER_ISSUE}, sha1={FINAL_FILE: hashlib.sha1(DATA).hexdigest()})
+    final = NewspaperClip(**FINAL, final_table_because="all played 22")
+    assert "exactly this image" in " ".join(tool.check_replace_target(FINAL_FILE, GAME, DATA, final))
+
+
+def test_a_replaced_final_table_names_its_new_issue_before_the_upload(table_run, monkeypatch):
+    seen = []
+    monkeypatch.setattr(tool, "name_new_issue", lambda site, name, text: seen.append((name, text)))
+    code, writes = table_run("--replace", TABLE, "--final-table-because", "all played")
+    assert (code, writes) == (0, [("field", TABLE), ("upload", TABLE)])
+    assert seen[0][0] == TABLE and "|תאריך פרסום=17-03-1948" in seen[0][1]
+
+
+def test_without_the_flag_a_replaced_table_keeps_its_file_page(table_run, monkeypatch):
+    monkeypatch.setattr(tool, "name_new_issue", lambda *a: pytest.fail("the file page was rewritten"))
+    assert table_run("--replace", TABLE)[0] == 0

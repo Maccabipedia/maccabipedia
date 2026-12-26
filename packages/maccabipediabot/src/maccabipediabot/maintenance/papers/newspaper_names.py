@@ -131,18 +131,25 @@ MAX_DAYS_AFTER_GAME = 14
 # A league table is named for its game: the volleyball and basketball game templates find it
 # by this exact name and show it apart from the newspaper gallery, so a table is outside the
 # cap. It runs 1-7 days after the game (109 of 116 basketball tables: 1-3 days); later, it
-# may show the next round. A football table is named for its league, round and season, and the
+# may show the next round, unless it is the season's final table (``final_table_because``). A football table is named for its league, round and season, and the
 # game page names the file in |טבלת ליגה=.
 TABLE_PREFIXES = {Sport.VOLLEYBALL: "טבלה לאחר משחק כדורעף ", Sport.BASKETBALL: "טבלת משחק כדורסל ",
                   Sport.FOOTBALL: "טבלת ליג"}
 TABLE_DAYS_AFTER_GAME = (1, 7)
 FOOTBALL_TABLE_FIELD = "טבלת ליגה"
 
-# What a football table's name ends with, by competition: nothing for the top league, the
-# league's own name for one that ran beside it. A new one is a naming decision: ask the
-# maintainer. Every name starts "טבלת ליגה": the game page's press gallery leaves out files by
-# those exact words, so "טבלת ליגת ..." would show there too.
-FOOTBALL_TABLE_ENDINGS = {"ליגת העל": "", "ליגה לאומית": "", "ליגה א": "", "ליגת החירום": " - ליגת החירום"}
+# A football table's name, by competition: a league that ran beside the top one adds its own
+# name at the end. A new competition is a naming decision: ask the maintainer.
+# The game page's press gallery leaves out files by the exact words "טבלת ליגה", so a league
+# table is never "טבלת ליגת ...". A Toto Cup table has other words (the form its 88 files have),
+# so its file page carries no game link: the game page names the file itself.
+_LEAGUE_TABLE = "טבלת ליגה לאחר {round} עונת {season}"
+FOOTBALL_TABLE_NAMES = {
+    "ליגת העל": _LEAGUE_TABLE, "ליגה לאומית": _LEAGUE_TABLE, "ליגה א": _LEAGUE_TABLE,
+    "ליגת החירום": f"{_LEAGUE_TABLE} - ליגת החירום",
+    "גביע הטוטו": "טבלת גביע טוטו לאחר {round} עונת {season}",
+}
+_STAGE = re.compile(r"(?:שלב הבתים - )?(מחזור \d+)")
 
 MAX_FILE_NAME_BYTES = 240  # MediaWiki's title limit is 255 bytes, minus "File:" and slack
 
@@ -158,22 +165,28 @@ class NewspaperClipError(ValueError):
 class LeagueRound:
     """Which football league table this is, as the game page itself says it."""
     competition: str  # מפעל
-    stage: str        # שלב במפעל, "מחזור N"
+    stage: str        # שלב במפעל, "מחזור N", in a cup's groups "שלב הבתים - מחזור N"
     season: str       # עונה, "YYYY/YY"
 
     def __post_init__(self) -> None:
-        if self.competition not in FOOTBALL_TABLE_ENDINGS:
+        if self.competition not in FOOTBALL_TABLE_NAMES:
             raise NewspaperClipError(f"no file name is agreed for a table of {self.competition!r}; known: "
-                                     f"{', '.join(FOOTBALL_TABLE_ENDINGS)}. Ask the maintainer for one")
-        if not re.fullmatch(r"מחזור \d+", self.stage):
+                                     f"{', '.join(FOOTBALL_TABLE_NAMES)}. Ask the maintainer for one")
+        if not _STAGE.fullmatch(self.stage):
             raise NewspaperClipError(f"the game page's שלב במפעל is {self.stage!r}; a league table needs 'מחזור N'")
         if not re.fullmatch(r"\d{4}/\d\d", self.season):
             raise NewspaperClipError(f"the game page's עונה is {self.season!r}; a league table needs 'YYYY/YY'")
 
     @property
     def file_name(self) -> str:
-        return (f"טבלת ליגה לאחר {self.stage} עונת {self.season.replace('/', '-')}"
-                f"{FOOTBALL_TABLE_ENDINGS[self.competition]}.jpg")
+        name = FOOTBALL_TABLE_NAMES[self.competition].format(
+            round=_STAGE.fullmatch(self.stage)[1], season=self.season.replace("/", "-"))
+        return f"{name}.jpg"
+
+    @property
+    def in_press_gallery(self) -> bool:
+        """Whether a file linked to the game would show in its press gallery too, a second time."""
+        return FOOTBALL_TABLE_FIELD not in self.file_name
 
 
 @dataclass(frozen=True)
@@ -187,6 +200,7 @@ class NewspaperClip:
     game_page: str
     description: str = ""
     league_round: LeagueRound | None = None  # a football league table only
+    final_table_because: str = ""  # a season's final table: it may be printed long after the game
 
     def __post_init__(self) -> None:
         validate(self)
@@ -212,11 +226,12 @@ class NewspaperClip:
 
     @property
     def page_text(self) -> str:
+        link = f"{NO_GAME_PARAM}=כן" if self.league_round and self.league_round.in_press_gallery else f"שיוך משחק={self.game_page}"
         return (f"{{{{{TEMPLATES[self.sport]}\n"
                 f"|שם עיתון={self.paper}\n"
                 f"|תאריך פרסום={self.publish_date:%d-%m-%Y}\n"
                 f"|סיווג={self.classification}\n"
-                f"|שיוך משחק={self.game_page}\n"
+                f"|{link}\n"
                 f"}}}}")
 
 
@@ -335,9 +350,12 @@ def _check_dates(clip: NewspaperClip) -> None:
         raise NewspaperClipError(f"a report must be published on the game day or up to "
                                  f"{MAX_DAYS_AFTER_GAME} days after it, not {days:+d} days")
     first, last = TABLE_DAYS_AFTER_GAME
-    if clip.is_table and not first <= days <= last:
+    if clip.final_table_because and not clip.is_table:
+        raise NewspaperClipError("only a league table can be a season's final table")
+    if clip.is_table and not (first <= days and (days <= last or clip.final_table_because)):
         raise NewspaperClipError(f"a league table runs {first}-{last} days after the game, not {days:+d} "
-                                 f"days; outside that it shows another round")
+                                 f"days; outside that it shows another round (later is right only for the "
+                                 f"season's final table: --final-table-because)")
 
 
 def _check_game_page(clip: NewspaperClip) -> None:

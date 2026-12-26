@@ -339,6 +339,10 @@ The standings printed after a game, one file per game (`--classification "טבל
   the small box headed `הטבלה`). The table has its own header, so it is its own file, not
   part of the report's or round-up's clip. Check that its games-played column matches the
   game's round.
+- **The season's final table** may be printed long after the game (a table of last season, a
+  summary issue): `--final-table-because "<every club played all its games>"` lifts the 7 days,
+  and with `--replace` puts it over an earlier, incomplete table from another issue. The tool
+  then writes the new paper and date on the file page (the maintainer, 2026-12-26).
 - **Cut:** inside the table's frame, from its header to just under the last row. Leave out
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
@@ -348,6 +352,9 @@ The standings printed after a game, one file per game (`--classification "טבל
   its name at the end (`טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg`; the maintainer, 2026-12-23).
   Never `טבלת ליגת …`: the press gallery leaves tables out by the words `טבלת ליגה`, so such a
   file shows twice.
+  A Toto Cup group table: `טבלת גביע טוטו לאחר מחזור N עונת YYYY-YY.jpg` (the maintainer,
+  2026-12-26: the league's pattern; 88 files already had it). Its file page says `|ללא משחק=כן`
+  instead of linking the game, or the press gallery would show it a second time.
   The page shows the file named in its `|טבלת ליגה=`, and `--apply` fills that field. A
   competition with no agreed name, or a page that already names another table, is refused.
 - **Not here:** cup tables stay with their report; the tool refuses them as table files.
@@ -403,7 +410,7 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
 
 They are listed here so a reader knows they exist. Change them in the code and its tests.
 - Preview published 0–7 days before the game; report or photo 0–14 days after it;
-  league table 1–7 days after it (`newspaper_names.py`).
+  league table 1–7 days after it, a final table any time from the next day (`newspaper_names.py`).
 - Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
   redirects too. League tables don't count, in any sport. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
 - Tables: `טבלת ליגה` only; `טבלת גביע` is refused, and so is renaming a football table.
