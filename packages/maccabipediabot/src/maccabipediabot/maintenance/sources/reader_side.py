@@ -14,6 +14,7 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
+from bs4.element import PreformattedString
 from PIL import Image, UnidentifiedImageError
 
 from maccabipediabot.maintenance.sources import wayback_gate
@@ -39,12 +40,12 @@ _ARCHIVE = re.compile(r"(https?://web\.archive\.org/web/\d+)[a-z_]*/")
 _GAME = re.compile(r"^[^:]+:(\d\d)-(\d\d)-(\d{4}) (.+?) נגד (.+?) - ")
 _IMAGE_LINK = re.compile(r"\.(jpe?g|png|gif)(\?|$)", re.I)
 _GALLERY_WORDS = re.compile(r"גלרי|תמונות")
-_COMMON_HEBREW = {"של", "את", "על", "מכבי", "עם", "אחרי"}  # backwards, none is a word a report uses
-_LEFT_TO_RIGHT = re.compile(  # a Latin phrase, or one number, score or date
-    r"[A-Za-z](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?(?: [A-Za-z](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?)*"
-    r"|[0-9](?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?")
-_NEW_LINE_TAGS = ["address", "blockquote", "br", "center", "dd", "div", "dl", "dt", "form", "h1", "h2", "h3", "h4", "h5",
-                  "h6", "hr", "li", "ol", "p", "pre", "table", "tbody", "td", "th", "tr", "ul"]
+_COMMON_HEBREW = {"של", "את", "על", "מכבי", "עם", "אחרי"}  # backwards, only את is a word (תא)
+_WORD = r"(?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?"
+_LEFT_TO_RIGHT = re.compile(  # a Latin phrase with the number after it, or one number, score or date; read on the turned line
+    rf"(?:[0-9]{_WORD} )?[A-Za-z]{_WORD}(?: [A-Za-z]{_WORD})*|[0-9]{_WORD}")
+_IN_LINE_TAGS = {"a", "abbr", "b", "bdi", "bdo", "big", "em", "font", "i", "img", "nobr", "s", "small", "span", "strike",
+                 "strong", "sub", "sup", "tt", "u"}  # every other tag starts a line of its own
 _BRACKETS = str.maketrans("()[]{}<>", ")(][}{><")
 _OUR_WORDS = {"דקה", "פנדל", "צהובים"}  # how a crawl words a value, not what the page must say
 _COMMON_WORDS = {squash(w) for w in ("הפועל", "מכבי", "בני", "עירוני", "קבוצת", "נבחרת", "תל", "אביב", "fc")}
@@ -142,17 +143,20 @@ def text_of(html: str) -> str:
 
 
 def _is_backwards(text: str) -> bool:
-    """Sites from before about 2005 stored each Hebrew line in the order it is drawn, so מכבי is written יבכמ."""
+    """Sites from before about 2005 stored each Hebrew line in the order it is drawn, so מכבי is written יבכמ.
+    One answer for the whole page: on a page that mixes both, the smaller part is not matched."""
     words = re.findall("[א-ת]+", text)
-    return sum(w[::-1] in _COMMON_HEBREW for w in words) > sum(w in _COMMON_HEBREW for w in words)
+    backwards = [w for w in words if w[::-1] in _COMMON_HEBREW]
+    return len(set(backwards)) > 1 and len(backwards) > sum(w in _COMMON_HEBREW for w in words)
 
 
 def _drawn_lines(soup: BeautifulSoup) -> list[str]:
     """The page's lines as a browser breaks them. A line has to be whole before it is turned: turning
     the pieces around a <font> one by one swaps who replaced whom."""
     for piece in soup.find_all(string=True):
-        piece.replace_with(re.sub(r"\s+", " ", piece))
-    for tag in soup.find_all(_NEW_LINE_TAGS):
+        if not isinstance(piece, PreformattedString) and not piece.find_parent("pre"):  # a comment stays hidden
+            piece.replace_with(re.sub(r"\s+", " ", piece))
+    for tag in soup.find_all(lambda tag: tag.name not in _IN_LINE_TAGS):
         tag.insert_before("\n")
         tag.insert_after("\n")
     return [re.sub(r"\s+", " ", line).strip() for line in unescape(soup.get_text("")).split("\n")]
