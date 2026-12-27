@@ -147,6 +147,11 @@ text layer is listed below.
 | `עלייתם ונפילתם של כתבי העת הספורטיביים בישראל.pdf` | essay on Israel's sports magazines, which helps tell which paper covered which years | PDF | **yes** |
 | `קשור למכבי בעקיפין/` | general Israeli football and basketball books that mention Maccabi: `100_שנות_כדורגל` and `ספר_הכדורסל_הישראלי` (PDF, no text), Hapoel Ramat Gan's league games, the 1910–28 beginnings of Hebrew football, a second copy of the Mandate league book (PDF, text), two illustrated histories of Israeli sport for 1916–48 and 1948–58, a hall of fame of 50 basketball players, and a study of club ownership (jpg) | mixed | mixed |
 
+**Citing a book on a game page:** put `<title> (ספר), עמ' 162` in a `כתבה` slot, through `wiki_apply`
+(kind `book-reference`, and `source_book` on the rows it supports). In the Mandate league book the
+printed page number is also the PDF's page number, and its title there is
+`ליגת ההתאחדות לכדורגל בתקופת המנדט הבריטי 1930-1948`.
+
 The PDFs marked **yes** above (and the Mandate league book and the 1910–28 article in `קשור למכבי בעקיפין/`) carry text, so `pdftotext <pdf> - | grep`
 searches them. The bidi output scrambles some letters (`מ‪ð‬דט` for מנדט), so search with a
 gap: `מ.{0,3}דט`.

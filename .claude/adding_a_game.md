@@ -46,10 +46,10 @@ none there (see step 7).
   date>).jpg`) and others only the publication date, so a date search misses them.
 - **Drive archive:** `maintenance/papers/search_newspaper_archive.py`. Look at the days
   after the game, not the day itself. See `.claude/newspaper_archives.md`.
-- **Compiled lists and books on the Drive** (`.claude/drive_research_sources.md`): game lists, books, results docs. Many have a searchable text copy beside them. Use them to find a game and to know what to look for, not as proof.
+- **Compiled lists and books on the Drive** (`.claude/drive_research_sources.md`): game lists, books, results docs. Many have a searchable text copy beside them. Use them to find a game and to know what to look for; the page itself still needs a press score. A printed book may support a single field (below).
 - Other sources: `.claude/maccabipedia_research_sources.md`.
 
-Every field on the page needs evidence from the time of the game: the press, or a document of the day such as the match poster or programme. A list, a book or a website written later is a lead: it tells you which issues to open. When it is the only source for a field, leave the field blank.
+Every field on the page needs evidence from the time of the game: the press, or a document of the day such as the match poster or programme. A list, a book or a website written later is a lead: it tells you which issues to open. When a list or a website is the only source for a field, leave the field blank. When a printed book is, and the press for that date was searched, fill the field and name the book with its page in a `כתבה` slot (`<title> (ספר), עמ' 162`; `wiki_apply`, kind `book-reference`).
 
 ## 3. Read the scans
 

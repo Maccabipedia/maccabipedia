@@ -11,6 +11,10 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
 
 - **A book against a newspaper has no general winner.** It depends on which book, which paper
   and when. A collision goes to the owner with both sources named. (2026-12-22)
+- **A printed book is a source a page can show**: `<title> (ספר), עמ' 162` in a כתבה slot, with the
+  exact page, and the title as the book's cover has it. Read the footnotes: when they name papers that
+  disagree, that is a collision. The book itself is never uploaded. A hand-kept list of games is not
+  a book. (2026-12-27)
 - **A game page needs a source of our own that states the score** before it is created.
   (2026-12-18)
 - **Everything handed to the owner to decide carries press support**: at least one clipping that
