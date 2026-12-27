@@ -119,7 +119,7 @@ same params.
       That keeps 100% of the "scan", so give `--whole-page-because` (the file is already
       the cropped item; only the marker is added) and a `--comment` saying a marker was
       added, since the default comment says it was re-cropped.
-  - **A table:** the table and its header only (`טבלת ליגה`, `טבלה לאחר משחק …`).
+  - **A table:** the table and its header only (`טבלת ליגה`).
   - **A photo:** the photo with its caption, classified `רגע ממשחק` (see "`סיווג`"). A
     game photo that stands apart from the article (another spot on the page, or another
     library clip) is its own file, even when the article went up from the same paper and
@@ -331,9 +331,18 @@ same params.
 ## League tables
 
 The standings printed after a game, one file per game (`--classification "טבלת ליגה"`).
-- **Name:** by the game date, which the tool builds: `טבלה לאחר משחק כדורעף DD-MM-YYYY.jpg`
-  or `טבלת משחק כדורסל DD-MM-YYYY.jpg` (football: below). The game page finds the table by this exact name
-  and shows it apart from the newspaper gallery, so a table is outside the cap.
+- **Name:** one form in every sport, which the tool builds from the game page's `מפעל`, `שלב במפעל`
+  and `עונה` (the maintainer, 2026-12-27): `טבלת <מפעל> לאחר <שלב> עונת <YYYY-YY> (<ענף>).jpg`, such as
+  `טבלת הליגה הלאומית לאחר מחזור 26 עונת 1967-68 (כדורסל).jpg` or
+  `טבלת גביע הטוטו לאחר שלב הבתים - מחזור 6 עונת 2004-05 (כדורגל).jpg`. The game page builds the same
+  name, finds the file by it and shows it apart from the newspaper gallery, so nothing is written on
+  the page and a table is outside the cap.
+  - It must be `.jpg`, in small letters: the page looks for no other ending.
+  - Correcting a game's competition, stage or season cuts it off from its table: rename the file too.
+  - A file named in the page's own field (`|טבלת ליגה=`, basketball `|טבלת משחק=`) comes first while
+    that file exists.
+  - A game page with no stage has no table name, and the tool refuses it.
+  - The press galleries leave tables out by the word `טבלת`, so never start a clip's own name with it.
   `קטגוריה:משחקי כדורעף ללא טבלה לאחר משחק` lists the volleyball games still missing one.
 - **Where:** in the paper 1–7 days after the game, beside the round's report (volleyball:
   the small box headed `הטבלה`). The table has its own header, so it is its own file, not
@@ -347,16 +356,6 @@ The standings printed after a game, one file per game (`--classification "טבל
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
   `--replace`.
-- **Football:** the file is named for the league, round and season, which the tool reads from the
-  game page: `טבלת ליגה לאחר מחזור N עונת YYYY-YY.jpg`. A league that ran beside the top one adds
-  its name at the end (`טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg`; the maintainer, 2026-12-23).
-  Never `טבלת ליגת …`: the press gallery leaves tables out by the words `טבלת ליגה`, so such a
-  file shows twice.
-  A Toto Cup group table: `טבלת גביע טוטו לאחר מחזור N עונת YYYY-YY.jpg` (the maintainer,
-  2026-12-26: the league's pattern; 88 files already had it). Its file page says `|ללא משחק=כן`
-  instead of linking the game, or the press gallery would show it a second time.
-  The page shows the file named in its `|טבלת ליגה=`, and `--apply` fills that field. A
-  competition with no agreed name, or a page that already names another table, is refused.
 - **Not here:** any other cup's table (`טבלת גביע`) stays with its report; the tool refuses it as a table file.
 
 ## Volleyball

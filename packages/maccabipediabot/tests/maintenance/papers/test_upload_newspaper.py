@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from maccabipediabot.maintenance.papers import upload_newspaper as tool
-from maccabipediabot.maintenance.papers.newspaper_names import LeagueRound, NewspaperClip, NewspaperClipError, NoGameClip
+from maccabipediabot.maintenance.papers.newspaper_names import NewspaperClip, NewspaperClipError, NoGameClip, TableRound
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
 GAME = "כדורסל:29-10-1998 הכוכב האדום בלגרד נגד מכבי תל אביב - פיבא יורוליג"
@@ -284,26 +284,27 @@ def test_the_page_is_checked_after_the_upload(monkeypatch, capsys, answer, code,
 
 
 GAME_TEXT = "{{קטלוג משחקים\n|עונה=1947/48\n|מפעל=ליגת החירום\n|שלב במפעל=מחזור 1\n%s|מדים=\n|אירועי שחקנים=\n}}"
-TABLE = "טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg"
+TABLE = "טבלת ליגת החירום לאחר מחזור 1 עונת 1947-48 (כדורגל).jpg"
 
 
-def test_league_round_is_read_from_the_game_page():
-    assert tool.league_round_of(GAME_TEXT % "").file_name == TABLE
+@pytest.mark.parametrize("sport, template", [
+    (Sport.FOOTBALL, "קטלוג משחקים"), (Sport.BASKETBALL, "משחק כדורסל"), (Sport.VOLLEYBALL, "משחק כדורעף")])
+def test_the_table_round_is_read_from_each_sports_game_page(sport, template):
+    text = (GAME_TEXT % "").replace("קטלוג משחקים", template)
+    assert tool.table_round_of(text, sport) == TableRound("ליגת החירום", "מחזור 1", "1947/48")
 
 
-@pytest.mark.parametrize("field", ["", "|טבלת ליגה=\n", f"|טבלת ליגה={TABLE}\n"])
-def test_the_table_is_named_once_on_the_game_page_and_nothing_else_changes(field):
-    assert tool.with_table_field(GAME_TEXT % field, TABLE) == GAME_TEXT % f"|טבלת ליגה={TABLE}\n"
-
-
-def test_a_table_already_named_with_underscores_is_left_alone():
-    text = GAME_TEXT % f"|טבלת ליגה={TABLE.replace(' ', '_')}\n"
-    assert tool.with_table_field(text, TABLE) == text
-
-
-def test_another_table_on_the_game_page_is_never_overwritten():
-    with pytest.raises(NewspaperClipError, match="already shows another table"):
-        tool.with_table_field(GAME_TEXT % "|טבלת ליגה=אחרת.jpg\n", TABLE)
+@pytest.mark.parametrize("field, refused", [
+    ("", False), ("|טבלת ליגה=\n", False), (f"|טבלת ליגה={TABLE.replace(' ', '_')}\n", False),
+    ("|טבלת ליגה=נמחקה.jpg\n", False), ("|טבלת ליגה=אחרת.jpg\n", True)])
+def test_a_table_the_page_would_not_show_is_refused(wiki, field, refused):
+    """The page's own field wins while its file exists, so another table would stay hidden behind it."""
+    wiki(files={"אחרת.jpg": ""})
+    if refused:
+        with pytest.raises(NewspaperClipError, match="already shows another table"):
+            tool.check_table_field(GAME_TEXT % field, Sport.FOOTBALL, TABLE)
+    else:
+        tool.check_table_field(GAME_TEXT % field, Sport.FOOTBALL, TABLE)
 
 
 @pytest.fixture
@@ -318,7 +319,6 @@ def table_run(monkeypatch, tmp_path):
         "page_text_of": lambda title: GAME_TEXT % "", "linked_newspaper_files": lambda page: [],
         "file_text": lambda name: None, "current_sha1": lambda name: None, "upload_problems": lambda *a: [],
         "build_image": lambda a: (image, [], [], None), "save_previews": lambda *a: None,
-        "name_table_on_game_page": lambda site, page, name: writes.append(("field", name)),
         "finish": lambda *a, **k: None, "verify_after": lambda *a, **k: 0,
         "rename": lambda *a: writes.append(("rename",)),
     }.items():
@@ -337,22 +337,18 @@ def table_run(monkeypatch, tmp_path):
     return run
 
 
-def test_a_new_table_is_uploaded_and_then_named_on_the_page(table_run):
-    assert table_run() == (0, [("upload", TABLE), ("field", TABLE)])
+def test_a_table_is_uploaded_and_the_game_page_is_left_alone(table_run):
+    assert table_run() == (0, [("upload", TABLE)])
 
 
-def test_a_replaced_table_is_named_first_so_a_stopped_run_can_be_repeated(table_run):
-    assert table_run("--replace", "ישנה.jpg") == (0, [("field", "ישנה.jpg"), ("upload", "ישנה.jpg")])
-
-
-@pytest.mark.parametrize("flags", [["--rename"], ["--rename", "--rename-only"]])
-def test_a_table_is_never_renamed_away_from_the_page_that_names_it(table_run, flags):
-    assert table_run("--replace", "ישנה.jpg", *flags) == (2, [])
+def test_an_old_name_is_replaced_and_renamed(table_run):
+    assert table_run("--replace", "ישנה.jpg", "--rename") == (0, [("upload", "ישנה.jpg"), ("rename",)])
 
 
 FINAL = dict(paper="חדשות הספורט", publish_date=date(1999, 11, 6), classification="טבלת ליגה", sport=Sport.BASKETBALL,
-             opponent="הכוכב האדום בלגרד", game_date=date(1998, 10, 29), game_page=GAME)
-FINAL_FILE = "טבלת משחק כדורסל 29-10-1998.jpg"
+             opponent="הכוכב האדום בלגרד", game_date=date(1998, 10, 29), game_page=GAME,
+             table_round=TableRound("יורוליג", "מחזור 6", "1998/99"))
+FINAL_FILE = "טבלת יורוליג לאחר מחזור 6 עונת 1998-99 (כדורסל).jpg"
 OTHER_ISSUE = TEXT.replace("סיווג=סיקור משחק", "סיווג=טבלת ליגה")
 
 
@@ -382,19 +378,6 @@ def test_a_final_table_never_gives_way_to_an_earlier_print(wiki):
     assert "printed later (07-11-1999)" in " ".join(tool.check_replace_target(FINAL_FILE, GAME, DATA, final))
 
 
-TOTO = "טבלת גביע טוטו לאחר מחזור 6 עונת 1998-99.jpg"
-TOTO_CLIP = NewspaperClip(paper="ידיעות אחרונות", publish_date=date(1998, 10, 30), classification="טבלת ליגה",
-                          sport=Sport.FOOTBALL, opponent="בני סכנין", game_date=date(1998, 10, 29),
-                          game_page="משחק:29-10-1998 מכבי תל אביב נגד בני סכנין - גביע הטוטו",
-                          league_round=LeagueRound("גביע הטוטו", "שלב הבתים - מחזור 6", "1998/99"))
-
-
-@pytest.mark.parametrize("old_date, refused", [("30-10-1998", False), ("31-10-1998", True)])
-def test_a_toto_table_takes_a_better_crop_of_the_same_issue_only(wiki, old_date, refused):
-    wiki(files={TOTO: TOTO_CLIP.page_text.replace("30-10-1998", old_date)}, sha1={TOTO: "old"})
-    assert bool(tool.check_replace_target(TOTO, TOTO_CLIP.game_page, DATA, TOTO_CLIP)) is refused
-
-
 @pytest.fixture
 def final_run(table_run, monkeypatch):
     """table_run for a replaced final table, its file-page rewrite recorded with the other writes."""
@@ -412,13 +395,13 @@ def final_run(table_run, monkeypatch):
 
 def test_a_replaced_final_table_is_uploaded_and_its_page_names_the_new_issue(final_run):
     code, writes, texts = final_run()
-    assert (code, writes) == (0, [("field", TABLE), ("upload", TABLE)])
+    assert (code, writes) == (0, [("upload", TABLE)])
     assert len(texts) == 1 and "|תאריך פרסום=17-03-1948" in texts[0]
 
 
 def test_a_run_that_stopped_after_the_picture_only_writes_the_page(final_run):
     code, writes, texts = final_run(sha1=hashlib.sha1(DATA).hexdigest())
-    assert (code, writes, len(texts)) == (0, [("field", TABLE)], 1)
+    assert (code, writes, len(texts)) == (0, [], 1)
 
 
 def test_a_round_that_is_not_the_last_has_no_final_table(final_run, capsys):
