@@ -41,6 +41,9 @@ class Paper:
     the wiki it counts as the opponent's press. ``pages_folder`` and ``issues_folder`` are for a
     paper whose archive keeps single pages apart from full issues. ``not_archived_because``
     is set when its scans are not filed by date, so ``save_newspaper`` refuses it.
+    ``opponent_press=False`` marks a paper from abroad that is not the opponent's press (a
+    Jewish weekly, an English daily printed in Paris or Amman): it is filed under its country
+    but takes the game's regular cap, not ``FOREIGN_CAP``.
     """
     name: str
     country: str = ""
@@ -48,6 +51,7 @@ class Paper:
     pages_folder: str = ""
     issues_folder: str = ""
     not_archived_because: str = ""
+    opponent_press: bool = True
 
 
 # Every paper the tools know. A new paper is one line here, added on purpose, so a typo
@@ -97,12 +101,49 @@ PAPERS = (
     Paper("l'Unità", country="איטליה", archive_name=ISO),
     Paper("The Glasgow Herald", country="סקוטלנד", archive_name=ISO),
     Paper("Milliyet", country="טורקיה", archive_name=ISO),
+    # Full issues found by archive.org's text search (2026-12): each names Maccabi Tel Aviv.
+    Paper("The Jerusalem Post"),
+    Paper("שבוע ספורט"),
+    Paper("Israel Nachrichten"),
+    Paper("MARCA", country="ספרד", archive_name=ISO),
+    Paper("El Diario Palentino", country="ספרד", archive_name=ISO),
+    Paper("El Adelantado", country="ספרד", archive_name=ISO),
+    Paper("Don Balón", country="ספרד", archive_name=ISO),
+    Paper("Il Piccolo", country="איטליה", archive_name=ISO),
+    Paper("La Stampa", country="איטליה", archive_name=ISO),
+    Paper("Stampa Sera", country="איטליה", archive_name=ISO),
+    Paper("Diario Crónica", country="ארגנטינה", archive_name=ISO),
+    Paper("Página 12", country="ארגנטינה", archive_name=ISO),
+    Paper("Clarín", country="ארגנטינה", archive_name=ISO),
+    Paper("A Noite", country="ברזיל", archive_name=ISO),
+    Paper("La Nación (Chile)", country="צ'ילה", archive_name=ISO),
+    Paper("Presencia", country="בוליביה", archive_name=ISO),
+    Paper("The Canadian Jewish News", country="קנדה", archive_name=ISO, opponent_press=False),
+    Paper("The Jewish Post", country="ארצות הברית", archive_name=ISO, opponent_press=False),
+    Paper("The Jewish Chronicle", country="אנגליה", archive_name=ISO, opponent_press=False),
+    Paper("The Times", country="אנגליה", archive_name=ISO),
+    Paper("The Guardian", country="אנגליה", archive_name=ISO),
+    Paper("The Independent", country="אנגליה", archive_name=ISO),
+    Paper("The Daily Telegraph", country="אנגליה", archive_name=ISO),
+    Paper("Match", country="אנגליה", archive_name=ISO),
+    Paper("Shoot", country="אנגליה", archive_name=ISO),
+    Paper("International Herald Tribune", country="צרפת", archive_name=ISO, opponent_press=False),
+    Paper("Le Monde diplomatique", country="צרפת", archive_name=ISO, opponent_press=False),
+    Paper("France Football", country="צרפת", archive_name=ISO),
+    Paper("Die Welt", country="גרמניה", archive_name=ISO),
+    Paper("Amigoe", country="קוראסאו", archive_name=ISO),
+    Paper("Jordan Times", country="ירדן", archive_name=ISO, opponent_press=False),
+    Paper("Sawt Al-Shaab", country="ירדן", archive_name=ISO, opponent_press=False),
+    Paper("Arab News", country="ערב הסעודית", archive_name=ISO, opponent_press=False),
+    Paper("Al-Qabas", country="כווית", archive_name=ISO, opponent_press=False),
+    Paper("Arab Times", country="כווית", archive_name=ISO, opponent_press=False),
+    Paper("Flacăra", country="רומניה", archive_name=ISO),
 )
 KNOWN_PAPERS = tuple(p.name for p in PAPERS)
 # The opponent's press has a cap of its own, outside the tier's both ways: the maintainer wants
 # the opponent's view on every international game (2026-12-22), and it never pushes out an
 # Israeli clip.
-FOREIGN_PAPERS = tuple(p.name for p in PAPERS if p.country)
+FOREIGN_PAPERS = tuple(p.name for p in PAPERS if p.country and p.opponent_press)
 FOREIGN_CAP = 6
 
 # The values the tagging templates accept.

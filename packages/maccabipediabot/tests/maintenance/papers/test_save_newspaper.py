@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 
 from maccabipediabot.maintenance.papers import save_newspaper
-from maccabipediabot.maintenance.papers.newspaper_names import KNOWN_PAPERS, PAPERS
+from maccabipediabot.maintenance.papers.newspaper_names import FOREIGN_PAPERS, KNOWN_PAPERS, PAPERS
 from maccabipediabot.maintenance.papers.save_newspaper import (
     SaveNewspaperError, archive_path, check_date, copy_checked, count_pages, file_kind, find_paper, main, plan,
 )
@@ -60,6 +60,13 @@ def test_path_matches_what_the_archive_already_has(archive, paper, day, page, se
 
 def test_a_paper_is_listed_once():
     assert len(set(KNOWN_PAPERS)) == len(PAPERS)
+
+
+def test_a_paper_from_abroad_that_is_not_the_opponents_press_is_filed_abroad_but_not_capped_as_foreign(archive):
+    assert archive_path(archive, find_paper("The Jewish Chronicle"), date(1950, 1, 6), ".pdf") == \
+        archive / "ארכיון עיתונות זרה/אנגליה/The Jewish Chronicle/1950/1950-01-06.pdf"
+    assert "The Jewish Chronicle" not in FOREIGN_PAPERS
+    assert "MARCA" in FOREIGN_PAPERS
 
 
 def test_unknown_paper_and_a_paper_not_filed_by_date_are_refused():
