@@ -19,6 +19,10 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
 - **A big batch of additions from a new source is reviewed by the owner first.** Asked about 165
   article links at once: "I can't trust addition of such huge bulk, I need to review it."
   (2026-12-19)
+- **A book is cited by name and page; a newspaper goes up as a clip.** "עיתונות אפשר להעלות, לספר
+  אפשר לרפרנס (שם + עמ)." In a summary or an intro the citation is a footnote:
+  `<ref>author, "title", עמ' N</ref>`. A field value that rests on a book still needs the owner's
+  yes in `source_off_page`. (2026-12-27)
 - **A score is never changed on one newspaper.** Open the links already on the game page, and
   check the result against the halves and the players' points. (2026-12-19; a batch in 2026-09
   overwrote seven correct scores this way.)
@@ -45,6 +49,13 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   named by its year. (2026-12-14)
 - **Kiryat Shmona**: the opponent is "הפועל קרית שמונה" before the 2000 merger and
   "עירוני קריית שמונה" from 2000. (2026-12-09)
+
+- **Round numbers of an old league follow the original schedule, as far as it is known**, a
+  postponed game included; the rest are numbered by date. (2026-12-27; football 1931/32, where
+  only November's schedule was found in the press.)
+- **The Tel Aviv city league of 1938 is a competition of its own**, `הליגה העירונית בתל אביב`,
+  not a stage of the national league. Its return games (19.11.1938, 17.12.1938, 14.1.1939) counted
+  for the national table too, so that table has games the wiki files only here. (2026-12-27)
 
 ## What goes on the wiki
 
