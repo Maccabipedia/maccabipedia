@@ -113,10 +113,11 @@ Do not wait to be asked for a reviewer.
   link or a local path.
 - A question carries its proof image, what the page's own sources say, and your recommendation.
   One question per message, asked so that "yes" is a complete answer.
-- On a question about a value, quote what every source says about it, the page's own sources
-  and the new one alike, in that source's words ("כעשרת אלפים", "oltre 20.000"), and read each
-  quote off the image yourself. A summary from memory or from a crawl's notes is how a "yes" got
-  given to a value its sources did not support. A yes given on a wrong quote is no yes: ask again.
+- On a question about a value, quote every source you tried under 0.2 point 4 in its own words
+  ("כעשרת אלפים", "oltre 20.000", or "nothing there"), and read each quote off the source itself:
+  the clip, the article, the video. A summary from memory or from a crawl's notes is how the
+  owner once said yes to a value its sources did not support. A yes given on a wrong quote is no
+  yes: ask again (this overrides "do not ask again" below).
 - Reports and pages use Maccabi's yellow and blue, never red.
 - A job with many items to decide (a crawl, a sweep) puts them on one decisions page. The
   owner's pick on a card approves exactly that card's action: act on it and do not ask again
