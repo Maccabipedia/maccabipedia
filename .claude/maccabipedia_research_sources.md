@@ -170,7 +170,7 @@ Pace for every Wayback source in this file, whatever its section: all sessions o
 
 ## Football
 
-- **maccabi-tlv.nana.co.il** (the football club's official site, 2001–2004): https://web.archive.org/web/2003/http://maccabi-tlv.nana.co.il/ — 8,781 archived addresses. About 120 game pages with shirt numbers, minutes of goals, cards and substitutions, crowd and referee; 820 articles; league tables from 1948/49; photos; 67 wmv clips. Traps: the score is printed away-first, Hebrew is in visual order, and some event lines carry the wrong player, so compare a name with the press before using it. Minutes and numbers fill fields the wiki has empty
+- **maccabi-tlv.nana.co.il** (the football club's official site, 2001–2004): https://web.archive.org/web/2003/http://maccabi-tlv.nana.co.il/ — 8,781 archived addresses. About 120 game pages with shirt numbers, minutes of goals, cards and substitutions, crowd and referee; 820 articles; league tables from 1948/49; photos; 67 wmv clips. Traps: the score is printed away-first, Hebrew is in visual order, and some event lines carry the wrong player, so compare a name with the press before using it. The minutes were compared with Yedioth of the next day on 118 games (2000/01–2005/06): where the wiki and the site differ by two minutes or more, Yedioth backed the wiki 15 times and the site 4, so a minute that only the site gives is a lead. Its shirt numbers are never used (`data_rulings.md`). A game page's address is `Reports/ShowGame.asp?GameID=N`
 
 **Stats & results:**
 - RSSSF league tables: http://www.rsssf.com/tablesi/israhist.html

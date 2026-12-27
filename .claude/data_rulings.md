@@ -42,6 +42,12 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   or a page that already has a time, is still the owner's call. (2026-12-21)
 - **A goal minute that differs by exactly one is skipped.** Do not propose it or show it.
   (2026-12-18)
+- **A shirt number goes in only when we are sure the player wore it in that game**, for example from
+  the game's video. A web page that lists it is not enough, the club's own old site included: nobody
+  knows where its number came from. (2026-12-28; 1,103 numbers from maccabi-tlv.nana.co.il refused.)
+- **A blank substitution minute that a site and a newspaper both give goes in; one minute apart,
+  the newspaper's minute.** A minute that only the site gives waits. Every such edit still needs its
+  source on the game page. (2026-12-28)
 
 ## Names and status
 

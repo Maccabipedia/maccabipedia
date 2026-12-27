@@ -122,6 +122,10 @@ local Drive sync, so ask the Drive owner to add a shortcut to it under My Drive 
    Shots are printed in either order, so the larger number is the attempts. Check each row
    (points = 2a + 3b + c) and each column against the total row. On a double-page file the
    printed page can be the file's number plus one.
+7. **Yedioth of the 2000s prints a football line-up the same way**: a box beside the report, or a
+   paragraph of ratings at its end (`ביטון 5 (תמיר כהן, 73)`), with the minute next to each player
+   who went off and came on, the referee, the cards and the crowd. The text layer mixes the box's
+   columns, so read the minutes off the page image. The paragraph sometimes leaves a change out.
 
 ## Bulk OCR of Hadashot HaSport, to search across months
 
