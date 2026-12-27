@@ -285,6 +285,9 @@ def _check_description(description: str, required: bool = False) -> None:
                                  f"piece is in Hebrew (e.g. 'תגובות המאמן')")
     if not _HEBREW.search(description):
         raise NewspaperClipError("description must be Hebrew words saying what the piece is")
+    if "טבלת" in description:
+        raise NewspaperClipError("the press galleries leave out every file with the word טבלת in its name "
+                                 "(it marks a table picture); say it another way")
 
 
 def _check_name_length(file_name: str) -> None:

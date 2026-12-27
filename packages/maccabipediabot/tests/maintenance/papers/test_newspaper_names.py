@@ -183,6 +183,11 @@ def test_only_a_table_can_be_final():
         clip(final_table_because="all clubs played 22")
 
 
+def test_a_clip_the_press_gallery_would_hide_is_refused():
+    with pytest.raises(NewspaperClipError, match="press galleries"):
+        clip(description="ניתוח טבלת הליגה")
+
+
 def test_table_takes_no_description():
     with pytest.raises(NewspaperClipError, match="drop --description"):
         table(description="טבלה שנייה")

@@ -342,7 +342,8 @@ The standings printed after a game, one file per game (`--classification "טבל
   - A file named in the page's own field (`|טבלת ליגה=`, basketball `|טבלת משחק=`) comes first while
     that file exists.
   - A game page with no stage has no table name, and the tool refuses it.
-  - The press galleries leave tables out by the word `טבלת`, so never start a clip's own name with it.
+  - The press galleries leave out every name with the word `טבלת` in it, so the tool refuses it in a description.
+  - Two games with one competition, stage and season would share a table: the stage of one of them is wrong.
   `קטגוריה:משחקי כדורעף ללא טבלה לאחר משחק` lists the volleyball games still missing one.
 - **Where:** in the paper 1–7 days after the game, beside the round's report (volleyball:
   the small box headed `הטבלה`). The table has its own header, so it is its own file, not

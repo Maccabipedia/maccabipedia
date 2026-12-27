@@ -296,7 +296,7 @@ def test_the_table_round_is_read_from_each_sports_game_page(sport, template):
 
 @pytest.mark.parametrize("field, refused", [
     ("", False), ("|טבלת ליגה=\n", False), (f"|טבלת ליגה={TABLE.replace(' ', '_')}\n", False),
-    ("|טבלת ליגה=נמחקה.jpg\n", False), ("|טבלת ליגה=אחרת.jpg\n", True)])
+    ("|טבלת ליגה=נמחקה.jpg\n", False), ("|טבלת ליגה=<!-- אין -->\n", False), ("|טבלת ליגה=אחרת.jpg\n", True)])
 def test_a_table_the_page_would_not_show_is_refused(wiki, field, refused):
     """The page's own field wins while its file exists, so another table would stay hidden behind it."""
     wiki(files={"אחרת.jpg": ""})
@@ -305,6 +305,14 @@ def test_a_table_the_page_would_not_show_is_refused(wiki, field, refused):
             tool.check_table_field(GAME_TEXT % field, Sport.FOOTBALL, TABLE)
     else:
         tool.check_table_field(GAME_TEXT % field, Sport.FOOTBALL, TABLE)
+
+
+def test_basketball_names_its_table_in_a_field_of_its_own(wiki):
+    wiki(files={"אחרת.jpg": ""})
+    text = "{{משחק כדורסל\n|טבלת ליגה=אחרת.jpg\n|טבלת משחק=%s\n}}"
+    tool.check_table_field(text % "", Sport.BASKETBALL, TABLE)
+    with pytest.raises(NewspaperClipError, match="already shows another table"):
+        tool.check_table_field(text % "אחרת.jpg", Sport.BASKETBALL, TABLE)
 
 
 @pytest.fixture
@@ -320,7 +328,7 @@ def table_run(monkeypatch, tmp_path):
         "file_text": lambda name: None, "current_sha1": lambda name: None, "upload_problems": lambda *a: [],
         "build_image": lambda a: (image, [], [], None), "save_previews": lambda *a: None,
         "finish": lambda *a, **k: None, "verify_after": lambda *a, **k: 0,
-        "rename": lambda *a: writes.append(("rename",)),
+        "rename": lambda old, new, page: writes.append(("rename", old, new)),
     }.items():
         monkeypatch.setattr(tool, name, fake)
     monkeypatch.setattr(wiki_login, "get_site", lambda: "site")
@@ -341,8 +349,14 @@ def test_a_table_is_uploaded_and_the_game_page_is_left_alone(table_run):
     assert table_run() == (0, [("upload", TABLE)])
 
 
-def test_an_old_name_is_replaced_and_renamed(table_run):
-    assert table_run("--replace", "ישנה.jpg", "--rename") == (0, [("upload", "ישנה.jpg"), ("rename",)])
+def test_a_replaced_table_always_gets_the_name_its_game_page_looks_for(table_run):
+    assert table_run("--replace", "ישנה.jpg") == (0, [("upload", "ישנה.jpg"), ("rename", "ישנה.jpg", TABLE)])
+
+
+@pytest.mark.parametrize("replace, code", [((), 2), (("--replace", "טבלת ליגה לאחר מחזור 1 עונת 1947-48.jpg"), 0)])
+def test_a_second_table_for_a_game_is_refused(table_run, monkeypatch, replace, code):
+    monkeypatch.setattr(tool, "linked_newspaper_files", lambda page: ["קובץ:טבלת ליגה לאחר מחזור 1 עונת 1947-48.jpg"])
+    assert table_run(*replace)[0] == code
 
 
 FINAL = dict(paper="חדשות הספורט", publish_date=date(1999, 11, 6), classification="טבלת ליגה", sport=Sport.BASKETBALL,

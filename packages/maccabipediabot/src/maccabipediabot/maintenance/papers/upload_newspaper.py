@@ -42,7 +42,7 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
 )
 from maccabipediabot.maintenance.papers.newspaper_names import (
     FOOTBALL_TABLE_FIELD, GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError,
-    NoGameClip, TableRound, check_cap, game_cap, is_foreign,
+    NoGameClip, TABLE_NAME_STARTS, TableRound, check_cap, game_cap, is_foreign,
     game_page_title, counted_for_cap, wiki_case,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
@@ -211,10 +211,18 @@ def table_round_of(game_text: str, sport: Sport) -> TableRound:
 def check_table_field(game_text: str, sport: Sport, file_name: str) -> None:
     """The game page finds its table by the file's name, but a file named in its own field comes
     first: a new table would not show there. A name whose file is gone is passed over by the template."""
-    named = _field(game_template(game_text, sport), GAME_TEMPLATES[sport][1]).replace("_", " ")
+    template, field = game_template(game_text, sport), GAME_TEMPLATES[sport][1]
+    named = template.get(field).value.strip_code().strip().replace("_", " ") if template.has(field) else ""
     if named and named != file_name and file_text(named) is not None:
-        raise NewspaperClipError(f"the game page already shows another table, {named!r}; "
-                                 f"--replace that file for a better version")
+        raise NewspaperClipError(f"the game page already shows another table, {named!r}, named in its |{field}=")
+
+
+def check_one_table(linked: list[str], clip: NewspaperClip, replace: str) -> None:
+    """A game has one table. One still under an old name is replaced, never joined by a second."""
+    names = [f.split(":", 1)[-1] for f in linked]
+    others = [n for n in names if n.startswith(TABLE_NAME_STARTS) and n not in (clip.file_name, replace)]
+    if others:
+        raise NewspaperClipError(f"the game already has a table, {others[0]!r}; --replace it")
 
 
 def name_new_issue(site, file_name: str, page_text: str) -> None:
@@ -408,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
         file_name = args.replace or clip.file_name
         linked = linked_newspaper_files(game_page)
         existing = counted_for_cap(clip, linked)
+        if is_table:
+            check_one_table(linked, clip, args.replace)
         print(f"game page: {game_page}\nfile:      {file_name}")
         if args.replace and not args.rename_only and rename_target(args.replace, clip, args.rename):
             print(f"rename to: {rename_target(args.replace, clip, args.rename)}  (after the new version)")
@@ -573,13 +583,14 @@ def rename_only(args: argparse.Namespace, clip: NewspaperClip, game_page: str) -
         print("dry run: the rename passes; add --apply to rename")
         return 0
     rename(args.replace, target, game_page)
-    return verify_after(game_page, target, require_media=True)
+    return verify_after(game_page, target, require_media=not clip.is_table)
 
 
 def rename_target(file_name: str, clip: NewspaperClip, force: bool = False) -> str | None:
     """The clip's convention name, for a replaced file still named for a whole page
-    ('... עמוד 68.jpg'), or for any off-convention name when --rename asks for it."""
-    if clip.file_name == file_name or not (force or re.search(r"עמוד \d+", file_name)):
+    ('... עמוד 68.jpg'), for a table (its game page finds it by that name only), or for any
+    off-convention name when --rename asks for it."""
+    if clip.file_name == file_name or not (force or clip.is_table or re.search(r"עמוד \d+", file_name)):
         return None
     return clip.file_name
 
