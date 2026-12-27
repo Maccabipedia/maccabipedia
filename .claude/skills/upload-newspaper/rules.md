@@ -119,7 +119,7 @@ same params.
       That keeps 100% of the "scan", so give `--whole-page-because` (the file is already
       the cropped item; only the marker is added) and a `--comment` saying a marker was
       added, since the default comment says it was re-cropped.
-  - **A table:** the table and its header only (`טבלת ליגה`, `טבלה לאחר משחק …`).
+  - **A table:** the table and its header only (`טבלת ליגה`).
   - **A photo:** the photo with its caption, classified `רגע ממשחק` (see "`סיווג`"). A
     game photo that stands apart from the article (another spot on the page, or another
     library clip) is its own file, even when the article went up from the same paper and
@@ -331,26 +331,33 @@ same params.
 ## League tables
 
 The standings printed after a game, one file per game (`--classification "טבלת ליגה"`).
-- **Name:** by the game date, which the tool builds: `טבלה לאחר משחק כדורעף DD-MM-YYYY.jpg`
-  or `טבלת משחק כדורסל DD-MM-YYYY.jpg` (football: below). The game page finds the table by this exact name
-  and shows it apart from the newspaper gallery, so a table is outside the cap.
+- **Name:** one form in every sport, which the tool builds from the game page's `מפעל`, `שלב במפעל`
+  and `עונה` (the maintainer, 2026-12-27): `טבלת <מפעל> לאחר <שלב> עונת <YYYY-YY> (<ענף>).jpg`, such as
+  `טבלת הליגה הלאומית לאחר מחזור 26 עונת 1967-68 (כדורסל).jpg` or
+  `טבלת גביע הטוטו לאחר שלב הבתים - מחזור 6 עונת 2004-05 (כדורגל).jpg`. The game page builds the same
+  name, finds the file by it and shows it apart from the newspaper gallery, so nothing is written on
+  the page and a table is outside the cap.
+  - It must be `.jpg`, in small letters: the page looks for no other ending.
+  - Correcting a game's competition, stage or season cuts it off from its table: rename the file too.
+  - A file named in the page's own field (`|טבלת ליגה=`, basketball `|טבלת משחק=`) comes first while
+    that file exists.
+  - A game page with no stage has no table name, and the tool refuses it.
+  - The press galleries leave out every name with the word `טבלת` in it, so the tool refuses it in a description.
+  - Two games with one competition, stage and season would share a table: the stage of one of them is wrong.
   `קטגוריה:משחקי כדורעף ללא טבלה לאחר משחק` lists the volleyball games still missing one.
 - **Where:** in the paper 1–7 days after the game, beside the round's report (volleyball:
   the small box headed `הטבלה`). The table has its own header, so it is its own file, not
   part of the report's or round-up's clip. Check that its games-played column matches the
   game's round.
+- **The season's final table** may be printed long after the game (a table of last season, a
+  summary issue): `--final-table-because "<every club played all its games>"` lifts the 7 days
+  (only on Maccabi's last game of those rounds), and with `--replace` puts it over an earlier, incomplete table from another issue, never
+  over a later one. The tool then writes the new paper and date on the file page (the maintainer, 2026-12-26).
 - **Cut:** inside the table's frame, from its header to just under the last row. Leave out
   the frame line, any photo, and a team-of-the-round box below it.
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
   `--replace`.
-- **Football:** the file is named for the league, round and season, which the tool reads from the
-  game page: `טבלת ליגה לאחר מחזור N עונת YYYY-YY.jpg`. A league that ran beside the top one adds
-  its name at the end (`טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg`; the maintainer, 2026-12-23).
-  Never `טבלת ליגת …`: the press gallery leaves tables out by the words `טבלת ליגה`, so such a
-  file shows twice.
-  The page shows the file named in its `|טבלת ליגה=`, and `--apply` fills that field. A
-  competition with no agreed name, or a page that already names another table, is refused.
-- **Not here:** cup tables stay with their report; the tool refuses them as table files.
+- **Not here:** any other cup's table (`טבלת גביע`) stays with its report; the tool refuses it as a table file.
 
 ## Volleyball
 
@@ -403,7 +410,7 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
 
 They are listed here so a reader knows they exist. Change them in the code and its tests.
 - Preview published 0–7 days before the game; report or photo 0–14 days after it;
-  league table 1–7 days after it (`newspaper_names.py`).
+  league table 1–7 days after it, a final table any time from the next day (`newspaper_names.py`).
 - Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
   redirects too. League tables don't count, in any sport. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
 - Tables: `טבלת ליגה` only; `טבלת גביע` is refused, and so is renaming a football table.

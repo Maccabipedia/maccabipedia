@@ -1,7 +1,9 @@
 """The wiki half of uploading a ticket: find its game, check it is new, upload it."""
 from __future__ import annotations
 
+import html
 import os
+import re
 from datetime import date
 
 import requests
@@ -36,6 +38,31 @@ def game_pages_on(sport: Sport, game_date: date) -> list[str]:
     })
     response.raise_for_status()
     return [row["_pageName"] for row in parse_cargo_rows(response)]
+
+
+def later_games_of_stage(sport: Sport, game_page: str, game_date: date) -> list[str]:
+    """Maccabi's games after this one in the same rounds: same competition and season, and a
+    stage that differs only in its number ("מחזור 5" -> "מחזור 6", never a play-off series)."""
+    table = CARGO_TABLES[sport]
+
+    def rows(where: str) -> list[dict]:
+        response = _session.get(CARGO_EXPORT_URL, params={
+            "title": "Special:CargoExport", "format": "json", "tables": table, "limit": 500,
+            "fields": "_pageName,Date,Competition,Season,Leg", "where": where, "order by": "Date",
+        })
+        response.raise_for_status()
+        return parse_cargo_rows(response)
+
+    def stage(row: dict) -> str:
+        return re.sub(r"\d+", "N", row["Leg"] or "")
+
+    day = f"{game_date:%Y-%m-%d}"
+    games = [r for r in rows(f"{table}.Date='{day}'") if html.unescape(r["_pageName"]) == game_page]
+    if len(games) != 1:
+        raise GameLookupError(f"Cargo has {len(games)} rows for {game_page}, not 1")
+    game = games[0]
+    after = rows(f"{table}.Competition='{game['Competition']}' AND {table}.Season='{game['Season']}' AND {table}.Date>'{day}'")
+    return [html.unescape(r["_pageName"]) for r in after if stage(r) == stage(game)]
 
 
 def find_game_page(sport: Sport, game_date: date) -> str:
