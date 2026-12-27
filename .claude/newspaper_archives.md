@@ -50,11 +50,12 @@ A single page adds `_p<N>`, as Yedioth and the foreign press do.
 | `ארכיון ספורט ישראל/<year>/` | 1949–1950 | issues | unverified |
 | `ארכיון מעריב/` | 1994 only | issues | unverified |
 | `מגזין גול/` | 3 files, undated | magazine | unverified |
-| `ארכיון הארץ/<year>/`, `ארכיון דאר היום/<year>/` | 1920–1929 and 1933, selected days | **Full issues** (`MM-DD-YYYY_<paper>.pdf`) | Yes (checked on one 1933 issue of each) |
-| `ארכיון The Palestine Post/<year>/` | single issues, from 1933 | **Full issues** (`MM-DD-YYYY_The Palestine Post.pdf`) | Yes (checked on one 1933 issue of each) |
+| `ארכיון הארץ/<year>/`, `ארכיון דאר היום/<year>/` | 1920s and 1930s, selected days | **Full issues** (`MM-DD-YYYY_<paper>.pdf`) | Yes (checked on one 1933 issue of each) |
+| `ארכיון The Palestine Post/<year>/` | single issues, from 1933 (its predecessor, `ארכיון The Palestine Bulletin/`: 1930–31) | **Full issues** (`MM-DD-YYYY_The Palestine Post.pdf`) | Yes (checked on one 1933 issue of each) |
+| `ארכיון הירדן/<year>/` | single issues, 1934 | **Full issues** (`MM-DD-YYYY_הירדן.pdf`) | Yes, but noisy Hebrew OCR |
 | `ארכיון The Jerusalem Post/<year>/` | the same paper under its name from April 1950: ~2,300 issues 1950–1999 that name Maccabi Tel Aviv, from archive.org | **Full issues** (`MM-DD-YYYY_The Jerusalem Post.pdf`) | Yes (archive.org OCR, good for English) |
 | `ארכיון שבוע ספורט/`, `ארכיון Israel Nachrichten/` | 1985–1988; 1974–1975, from archive.org | **Full issues** (`MM-DD-YYYY_<paper>.pdf`) | Yes, Hebrew OCR noisy |
-| `ארכיון דבר/<year>/` | 1925–1929 and 1933; near-daily only 1.8.1928–31.7.1929 | **Full issues** (`MM-DD-YYYY_דבר.pdf`) | Yes, but noisy Hebrew OCR: check every hit and every miss on the image |
+| `ארכיון דבר/<year>/` | 1925–1929 and selected days of the 1930s; near-daily only 1.8.1928–31.7.1929 | **Full issues** (`MM-DD-YYYY_דבר.pdf`) | Yes, but noisy Hebrew OCR: check every hit and every miss on the image |
 | `ארכיון סייר …/<paper>/<year>/` (named after a collector) | a few single issues: Davar 1967, Zmanim 1954 | full issues (`YYYY-MM-DD.pdf`), from a private collection; `מקור.txt` names where they came from | Yes |
 | `ארכיון עיתונות זרה/<country>/<paper>/<year>/` | pages on Maccabi games from the opponent's country (the countries are `country` in `PAPERS`, `newspaper_names.py`), plus full issues from archive.org 1950–1999 that name Maccabi Tel Aviv (MARCA, La Stampa, Il Piccolo, The Times, The Jewish Chronicle, ...). A paper from abroad that is not the opponent's press (`opponent_press=False`, e.g. a Jewish weekly) is filed here too but takes the regular cap on the wiki | **Single pages**, rarely an issue with no `_p` (`YYYY-MM-DD_p<N>`, printed page number; `.pdf`, `.jpg` or `.jp2` as downloaded). Every foreign page we download goes here in full, not only the crop | PDFs yes, images no. The search script does not cover this folder |
 
