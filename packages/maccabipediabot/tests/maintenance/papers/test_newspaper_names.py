@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from maccabipediabot.maintenance.papers.newspaper_names import (
-    LeagueRound, NewspaperClip, NewspaperClipError, NoGameClip, check_cap, counted_for_cap, game_opponents, game_page_title,
+    NewspaperClip, NewspaperClipError, NoGameClip, TableRound, check_cap, counted_for_cap, game_opponents, game_page_title,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
 
@@ -91,7 +91,7 @@ def test_too_long_file_name_is_refused():
 def test_cup_and_football_tables_are_refused():
     with pytest.raises(NewspaperClipError, match="league tables only"):
         clip(classification="טבלת גביע")
-    with pytest.raises(NewspaperClipError, match="league round"):
+    with pytest.raises(NewspaperClipError, match="table round"):
         clip(classification="טבלת ליגה", sport=Sport.FOOTBALL, opponent="IFK גטבורג",
              game_page="משחק:29-10-1998 מכבי תל אביב נגד IFK גטבורג - ידידות")
 
@@ -103,51 +103,63 @@ FOOTBALL_TABLE = dict(
 )
 
 
-@pytest.mark.parametrize("competition, season, name", [
-    ("ליגת החירום", "1947/48", "טבלת ליגה לאחר מחזור 1 עונת 1947-48 - ליגת החירום.jpg"),
-    ("ליגה לאומית", "1953/54", "טבלת ליגה לאחר מחזור 1 עונת 1953-54.jpg"),
+@pytest.mark.parametrize("sport, competition, stage, season, name", [
+    (Sport.FOOTBALL, "ליגת החירום", "מחזור 1", "1947/48", "טבלת ליגת החירום לאחר מחזור 1 עונת 1947-48 (כדורגל).jpg"),
+    (Sport.FOOTBALL, "גביע הטוטו", "שלב הבתים - מחזור 6", "2004/05",
+     "טבלת גביע הטוטו לאחר שלב הבתים - מחזור 6 עונת 2004-05 (כדורגל).jpg"),
+    (Sport.BASKETBALL, "הליגה הלאומית", "מחזור 26", "1967/68", "טבלת הליגה הלאומית לאחר מחזור 26 עונת 1967-68 (כדורסל).jpg"),
+    (Sport.BASKETBALL, "הליגה הלאומית", "מחזור 22", "1960", "טבלת הליגה הלאומית לאחר מחזור 22 עונת 1960 (כדורסל).jpg"),
+    (Sport.BASKETBALL, "גביע קוראץ'", "שלב הבתים - מחזור 6", "1993/94",
+     "טבלת גביע קוראץ' לאחר שלב הבתים - מחזור 6 עונת 1993-94 (כדורסל).jpg"),
+    (Sport.VOLLEYBALL, "ליגת העל", "בית עליון מחזור 3", "2009/10",
+     "טבלת ליגת העל לאחר בית עליון מחזור 3 עונת 2009-10 (כדורעף).jpg"),
 ])
-def test_football_table_is_named_by_league_round_and_season(competition, season, name):
-    table_clip = NewspaperClip(**FOOTBALL_TABLE, league_round=LeagueRound(competition, "מחזור 1", season))
-    assert table_clip.file_name == name
+def test_a_table_is_named_the_same_way_in_every_sport(sport, competition, stage, season, name):
+    """The game templates build this exact name; another one is a table no page shows."""
+    assert TableRound(competition, stage, season).file_name(sport) == name
+
+
+@pytest.mark.parametrize("competition, stage, season", [
+    ("", "מחזור 1", "1953/54"), ("ליגה לאומית", "", "1953/54"), ("ליגה לאומית", "מחזור 1", ""),
+    ("ליגה לאומית", "מחזור 1", "53/54"), ('ליגה "א"', "מחזור 1", "1953/54"),
+    ("גביע הטוטו", "רבע גמר - משחק 2", "2016/17"), ("גביע הטוטו", "חצי גמר", "2016/17"),
+    ("גביע הטוטו", "שלב הבתים", "2016/17"),
+])
+def test_a_table_the_game_page_cannot_name_is_refused(competition, stage, season):
+    with pytest.raises(NewspaperClipError):
+        TableRound(competition, stage, season)
+
+
+def test_a_table_links_its_game_and_is_outside_the_cap():
+    table_clip = NewspaperClip(**FOOTBALL_TABLE, table_round=TableRound("ליגת החירום", "מחזור 1", "1947/48"))
     assert "|סיווג=טבלת ליגה\n|שיוך משחק=משחק:13-03-1948" in table_clip.page_text
     assert counted_for_cap(table_clip, ["קובץ:דבר 14-03-1948 סיקור משחק א (13.03.1948).jpg"]) == []
 
 
-@pytest.mark.parametrize("competition, stage, season", [
-    ("הליגה האירופית", "מחזור 1", "2020/21"), ("ליגה לאומית", "", "1953/54"), ("ליגה לאומית", "מחזור 1", "1953"),
-])
-def test_football_table_refuses_what_it_cannot_name(competition, stage, season):
-    with pytest.raises(NewspaperClipError):
-        LeagueRound(competition, stage, season)
+@pytest.mark.parametrize("sport_clip", [FOOTBALL_TABLE, dict(classification="טבלת ליגה")])
+def test_a_table_needs_its_round(sport_clip):
+    with pytest.raises(NewspaperClipError, match="table round"):
+        clip(**sport_clip)
 
 
-def test_a_football_report_takes_no_league_round_and_its_cap_skips_tables():
+def test_a_report_takes_no_table_round_and_its_cap_skips_tables():
     report = {**FOOTBALL_TABLE, "classification": "סיקור משחק"}
-    with pytest.raises(NewspaperClipError, match="league round"):
-        NewspaperClip(**report, league_round=LeagueRound("ליגה לאומית", "מחזור 1", "1953/54"))
-    linked = ["קובץ:דבר 14-03-1948 סיקור משחק א (13.03.1948).jpg", "קובץ:טבלת ליגה לאחר מחזור 1 עונת 1953-54.jpg"]
+    with pytest.raises(NewspaperClipError, match="table round"):
+        NewspaperClip(**report, table_round=TableRound("ליגה לאומית", "מחזור 1", "1953/54"))
+    linked = ["קובץ:דבר 14-03-1948 סיקור משחק א (13.03.1948).jpg", "קובץ:טבלת ליגה לאומית לאחר מחזור 1 עונת 1953-54 (כדורגל).jpg"]
     assert counted_for_cap(NewspaperClip(**report), linked) == linked[:1]
-
-
-def test_basketball_table_is_named_by_its_game_date():
-    assert clip(classification="טבלת ליגה").file_name == "טבלת משחק כדורסל 29-10-1998.jpg"
 
 
 HOLON_TABLE = dict(
     paper="ידיעות אחרונות", publish_date=date(1990, 10, 17), classification="טבלת ליגה",
     sport=Sport.VOLLEYBALL, opponent="אליצור חולון", game_date=date(1990, 10, 16),
     game_page="כדורעף:16-10-1990 מכבי תל אביב נגד אליצור חולון - הליגה הלאומית",
+    table_round=TableRound("הליגה הלאומית", "מחזור 1", "1990/91"),
 )
 
 
 def table(**changes):
     return NewspaperClip(**{**HOLON_TABLE, **changes})
-
-
-def test_volleyball_table_is_named_by_its_game_date():
-    assert table().file_name == "טבלה לאחר משחק כדורעף 16-10-1990.jpg"
-    assert "|סיווג=טבלת ליגה\n" in table().page_text
 
 
 @pytest.mark.parametrize("published, ok", [(16, False), (17, True), (23, True), (24, False)])
@@ -159,13 +171,31 @@ def test_table_runs_one_to_seven_days_after_the_game(published, ok):
         table(publish_date=date(1990, 10, published))
 
 
+def test_a_final_table_may_be_printed_late_but_never_before_the_next_day():
+    late = table(publish_date=date(1991, 11, 6), final_table_because="all clubs played 22")
+    assert late.file_name == table().file_name
+    with pytest.raises(NewspaperClipError, match="1-7 days"):
+        table(publish_date=date(1990, 10, 16), final_table_because="all clubs played 22")
+
+
+def test_only_a_table_can_be_final():
+    with pytest.raises(NewspaperClipError, match="only a league table"):
+        clip(final_table_because="all clubs played 22")
+
+
+def test_a_clip_the_press_gallery_would_hide_is_refused():
+    with pytest.raises(NewspaperClipError, match="press galleries"):
+        clip(description="ניתוח טבלת הליגה")
+
+
 def test_table_takes_no_description():
     with pytest.raises(NewspaperClipError, match="drop --description"):
         table(description="טבלה שנייה")
 
 
 def test_cap_skips_tables_and_never_caps_a_table():
-    linked = ["קובץ:א.jpg", "קובץ:טבלה לאחר משחק כדורעף 16-10-1990.jpg", "קובץ:טבלת משחק כדורסל 01-04-1960.jpg"]
+    linked = ["קובץ:א.jpg", "קובץ:טבלה לאחר משחק כדורעף 16-10-1990.jpg",
+              "קובץ:טבלת הליגה הלאומית לאחר מחזור 3 עונת 1960 (כדורסל).jpg"]
     assert counted_for_cap(clip(), linked) == ["קובץ:א.jpg"]
     assert counted_for_cap(table(), ["קובץ:א.jpg", "קובץ:ב.jpg", "קובץ:ג.jpg"]) == []
 

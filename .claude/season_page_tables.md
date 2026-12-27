@@ -213,7 +213,9 @@ for the rollout order of season-page changes in general.
 **`תבנית:קטלוג משחקים` takes `|טבלת ליגה=<file>`, and 72 European group games carry a
 scanned newspaper/UEFA table "after matchday N".** (Match the parameter allowing
 spaces — `|טבלת ליגה =` appears too, and MediaWiki trims it; a strict `=` match finds
-only 71.) That is a primary source for the
+only 71.) Since 2026-12-27 a page also finds its table
+by the file name, with the field empty (`upload-newspaper/rules.md`, "League tables"), so read the
+rendered page. That is a primary source for the
 standings of that round, and for the last matchday it is the final table. It beats
 en.wikipedia, RSSSF and wildstat, which copy each other.
 
