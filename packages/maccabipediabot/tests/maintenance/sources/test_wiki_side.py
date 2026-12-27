@@ -181,3 +181,11 @@ def test_only_one_name_goes_in_the_main_referee_field(value, as_is):
 def test_a_surname_that_starts_with_vav_is_one_name(value):
     text = FOOTBALL.replace("|שופט ראשי=מאיר לוי", "|שופט ראשי=רן ויסמן\n|עוזרי שופט=דן כץ")
     assert field("Refs", value, text=text)[1].status == tool.ALREADY
+
+
+def test_a_book_in_a_slot_takes_it():
+    slots = "".join(f"|כתבה{n}=[https://site{n}.co/a כתבה]\n" for n in range(1, 10)) + "|כתבה10=ספר (ספר), עמ' 5\n"
+    page = tool.Page("משחק:x", "{{קטלוג משחקים\n" + slots + "}}")
+    assert (len(page.articles()), page.slots_taken()) == (9, 10)
+    verdict = tool._article({"wikitext": "[https://new.co/a כתבה]"}, page)
+    assert verdict.status == tool.DIFFERS and "slots are taken" in verdict.why

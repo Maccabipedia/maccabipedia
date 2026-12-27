@@ -11,6 +11,10 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
 
 - **A book against a newspaper has no general winner.** It depends on which book, which paper
   and when. A collision goes to the owner with both sources named. (2026-12-22)
+- **A printed book is a source a page can show**: `<title> (ספר), עמ' 162` in a כתבה slot, with the
+  exact page, and the title as the book's cover has it. Read the footnotes: when they name papers that
+  disagree, that is a collision. The book itself is never uploaded. A hand-kept list of games is not
+  a book. (2026-12-27)
 - **A game page needs a source of our own that states the score** before it is created.
   (2026-12-18)
 - **Everything handed to the owner to decide carries press support**: at least one clipping that
@@ -27,7 +31,7 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   check the result against the halves and the players' points. (2026-12-19; a batch in 2026-09
   overwrote seven correct scores this way.)
 - **A value goes up only with its source shown on the page**: a newspaper clip on that page (old
-  or new paper), a link in one of its article slots, or the game's video on it (highlights, full
+  or new paper), a link in one of its article slots, a printed book with its page in one of them, or the game's video on it (highlights, full
   game or fans video). A source only in a log or a row's notes
   does not count. When it cannot be shown (the slots are full), the owner's yes is recorded on
   the row. Whether such a link counts toward the one-or-two articles cap is not decided yet.

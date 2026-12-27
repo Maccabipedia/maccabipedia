@@ -55,6 +55,9 @@ def wiki_files(monkeypatch):
     monkeypatch.setattr(tool, "file_status", fake_file_status)
 
 
+BOOK = "ליגת ההתאחדות לכדורגל בתקופת המנדט הבריטי 1930-1948 (ספר), עמ' 162"
+
+
 def row(**changes):
     data = {"page": GAME, "field": "כמות קהל", "old": "13,000", "new": "12,000", "evidence": "מעריב 31-01-2005",
             "kind": "change-field", "source_url": WALLA, **changes}
@@ -98,6 +101,15 @@ def plan(*rows, text=TEXT, page=GAME):
     ({"source_url": None, "source_off_page": "2026-12-26: slots full"}, "<who>, <date>: <why>"),
     ({"source_url": None, "source_off_page": "Roee, 2026-12-26:"}, "<who>, <date>: <why>"),
     ({"kind": "article-link", "old": "", "field": "כתבה", "new": LINK}, "its own source"),
+    ({"kind": "book-reference", "old": "", "field": "כתבה", "new": BOOK}, "its own source"),
+    ({"source_book": BOOK}, "one source per row"),
+    ({"source_url": None, "source_book": "ליגת ההתאחדות (ספר)"}, "a book and its page"),
+    ({"kind": "book-reference", "old": "", "new": BOOK, "source_url": None}, "needs a כתבה field"),
+    *(({"kind": "book-reference", "old": "", "field": "כתבה", "new": bad, "source_url": None}, "a value like")
+      for bad in ("ליגת ההתאחדות (ספר)", "(ספר), עמ' 162", "ליגת ההתאחדות (ספר), עמ' 0", LINK,
+                  "https://x.co/book (ספר), עמ' 162", "[[ספר]] (ספר), עמ' 162", "//x.co ספר (ספר), עמ' 1",
+                  "'''ספר (ספר), עמ' 1", "*ספר (ספר), עמ' 1", "# ספר (ספר), עמ' 1", "ספר __NOTOC__ (ספר), עמ' 1",
+                  "ספר (ספר), עמ' 163-162", "ספר (ספר), עמ' 162,")),
 ])
 def test_a_bad_row_is_refused(changes, reason):
     with pytest.raises(tool.Refused, match=reason):
@@ -465,8 +477,44 @@ def test_a_clip_not_uploaded_yet_waits_in_the_dry_run_and_is_refused_on_apply():
 def test_the_owners_yes_lets_a_source_the_page_cannot_show_go_up():
     yes = "Roee, 2026-12-26: all ten slots are full"
     assert plan(crowd(source_url="https://www.maariv.co.il/sport/1", source_off_page=yes)).changes
-    assert plan(crowd(source_off_page=yes)).changes  # a book: no address, no file
+    assert plan(crowd(source_off_page=yes)).changes  # no address, no file
     assert plan(crowd(source_file=OLD_SCAN, source_off_page=yes)).changes
+
+
+def book(value=BOOK):
+    return row(field="כתבה", old="", new=value, kind="book-reference", source_url=None)
+
+
+def test_a_book_goes_in_the_next_free_slot_once():
+    done = plan(book())
+    assert f"|כתבה2={BOOK}\n" in done.new_text
+    assert plan(book(), text=done.new_text).changes == []
+
+
+@pytest.mark.parametrize("written, saved", [
+    ("ספר טוב, 1930–1948 (ספר), עמ׳ 162–163", "ספר טוב, 1930-1948 (ספר), עמ' 162-163"),
+    ("ספר  טוב\u200f (ספר), עמ’ 162, 170", "ספר טוב (ספר), עמ' 162, 170"),
+])
+def test_one_book_written_two_ways_is_one_line(written, saved):
+    done = plan(book(written))
+    assert f"|כתבה2={saved}\n" in done.new_text
+    by_hand = TEXT.replace("|מדים=", f"|כתבה2={written}\n|מדים=")
+    assert plan(book(saved), text=by_hand).changes == []
+    assert plan(row(source_url=None, source_book=saved), text=by_hand).changes
+
+
+def test_a_book_the_page_names_is_the_source():
+    by_book = row(source_url=None, source_book=BOOK)
+    with pytest.raises(tool.Refused, match="Add a book-reference row"):
+        plan(by_book)
+    done = plan(by_book, book())
+    assert len(done.changes) == 2
+    assert plan(row(old="12,000", new="12,500", source_url=None, source_book=BOOK), text=done.new_text).changes
+    other_page = BOOK.replace("162", "16")
+    with pytest.raises(tool.Refused, match="not in a כתבה slot"):
+        plan(row(source_url=None, source_book=other_page), text=TEXT.replace("|מדים=", f"|כתבה2={BOOK}\n|מדים="))
+    with pytest.raises(tool.Refused, match="not in a כתבה slot"):
+        plan(by_book, text=TEXT.replace("|מדים=", f"|כתבה2=<!--{BOOK}-->\n|מדים="))
 
 
 def test_a_row_already_on_the_page_needs_no_source_check():
@@ -531,6 +579,16 @@ def test_an_article_cited_elsewhere_on_the_page_still_gets_its_slot_and_counts()
     cited = TEXT.replace("|מדים=", f"|סיכום משחק=ניצחון. {LINK}\n|מדים=")
     done = plan(crowd(source_url=url), article(), text=cited)
     assert f"|כתבה2={LINK}\n" in done.new_text and "12,000" in done.new_text
+
+
+def test_a_revert_that_takes_a_book_off_says_so(monkeypatch, rows_file, capsys):
+    FakeWiki(monkeypatch, {GAME: TEXT})
+    path = rows_file(book(), row(source_url=None, source_book=BOOK))
+    assert tool.main([str(path), *APPLY]) == 0
+    out = capsys.readouterr().out
+    assert f"source_book: {BOOK}" in out and "NOTE" not in out
+    assert tool.main(["--revert", only_log(path)]) == 0
+    assert f"NOTE: this takes {BOOK} off the page" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("slot, source", [

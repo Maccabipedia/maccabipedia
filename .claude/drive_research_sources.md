@@ -89,7 +89,8 @@ Leads only. The links and names never go on the wiki or in this repo; the rules 
 
 **Books, compiled lists and our own writing are secondary sources.** Use them for leads: a
 date, an opponent, a score. Round names and any field you are unsure of come from the press
-of the time (`.claude/adding_a_game.md` §3b). For league tables, the rule on which source
+of the time (`.claude/adding_a_game.md` §3b). When the press for that date was searched and gives nothing, a printed
+book may fill a field, with its page shown on the wiki page ("Citing a book" below); a list may not. For league tables, the rule on which source
 wins is in `.claude/season_page_tables.md`.
 
 **Uploading and quoting.** Do not upload a scan from any of these folders to the wiki
@@ -146,6 +147,11 @@ text layer is listed below.
 | `פרויקט תיעוד ענף הכדורעף - השנים שטרם המיסוד 1932-1956` (+ `.gdoc`) | volleyball before the league, 1932–56 | PDF | **yes** |
 | `עלייתם ונפילתם של כתבי העת הספורטיביים בישראל.pdf` | essay on Israel's sports magazines, which helps tell which paper covered which years | PDF | **yes** |
 | `קשור למכבי בעקיפין/` | general Israeli football and basketball books that mention Maccabi: `100_שנות_כדורגל` and `ספר_הכדורסל_הישראלי` (PDF, no text), Hapoel Ramat Gan's league games, the 1910–28 beginnings of Hebrew football, a second copy of the Mandate league book (PDF, text), two illustrated histories of Israeli sport for 1916–48 and 1948–58, a hall of fame of 50 basketball players, and a study of club ownership (jpg) | mixed | mixed |
+
+**Citing a book on a game page:** put `<title> (ספר), עמ' 162` in a `כתבה` slot, through `wiki_apply`
+(kind `book-reference`, and `source_book` on the rows it supports). In the Mandate league book the
+printed page number is also the PDF's page number, and its title there is
+`ליגת ההתאחדות לכדורגל בתקופת המנדט הבריטי 1930-1948`.
 
 The PDFs marked **yes** above (and the Mandate league book and the 1910–28 article in `קשור למכבי בעקיפין/`) carry text, so `pdftotext <pdf> - | grep`
 searches them. The bidi output scrambles some letters (`מ‪ð‬דט` for מנדט), so search with a
