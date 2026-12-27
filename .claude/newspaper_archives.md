@@ -20,6 +20,11 @@ yourself, never leave it in a temp folder, and never put it in the general uploa
 - **Read the paper, the date and the page number off the page.** The National Library names every
   paper of a day alike: `19331120_01.pdf` was Doar HaYom, Haaretz and the Palestine Post.
   timarit.is counts from 0, so `i1p7` is printed page 8.
+- National Library codes for the papers of the 1930s, as used in its issue links: `dav` דבר, `dhy`
+  דאר היום, `haretz` הארץ, `hbkr` הבקר, `yarden` הירדן, `plb` The Palestine Bulletin, `pls` The
+  Palestine Post. Plain `pdftotext` on its PDFs gives Hebrew in normal order; `pdftotext -bbox`
+  gives each word reversed. The OCR is poor, so a miss proves nothing: look at the sports column on
+  the image.
 - `--page` for a single page, one number per file; none for a full issue. A page with no
   number to read takes `--no-page-number` (filed as `_p0`); a one-page file that is the whole
   issue takes `--whole-issue`. `--section sport` when a section numbers its own pages.

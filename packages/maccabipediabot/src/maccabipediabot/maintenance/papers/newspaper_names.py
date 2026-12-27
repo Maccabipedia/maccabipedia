@@ -85,6 +85,8 @@ PAPERS = (
     Paper("Bieler Tagblatt", country="שווייץ", archive_name=ISO),
     Paper("Die Tat", country="שווייץ", archive_name=ISO),
     Paper("Berner Tagwacht", country="שווייץ", archive_name=ISO),
+    Paper("Der Bund", country="שווייץ", archive_name=ISO),
+    Paper("Neue Zürcher Zeitung", country="שווייץ", archive_name=ISO),
     Paper("Arbeiter-Zeitung", country="אוסטריה", archive_name=ISO),
     Paper("Alþýðublaðið", country="איסלנד", archive_name=ISO),
     Paper("DV", country="איסלנד", archive_name=ISO),

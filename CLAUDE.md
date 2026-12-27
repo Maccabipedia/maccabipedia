@@ -19,7 +19,7 @@ you write a brief for another session, do not add such a gate yourself.
 |---|---|---|---|
 | Link to an outside article, in a free slot | a game report that passed a script check (the page loads, has a body, states the score), from a source and section the owner has already reviewed a batch of | news items, interviews and galleries, each one read | the first batch from a new source: cards on the decisions page, grouped by wiki page, with one accept-all |
 | Newspaper clip on an existing game | — | the upload tool passes with no override other than `--whole-page-because` on a crop that is only the Maccabi article; the reviewer saw the before/after | replacing a clip to make room; most of the piece is not about Maccabi (the opponent's celebration is one case); a crop that has to take in another article; any override flag, except `--whole-page-because` on a crop that is only the Maccabi article; a tier above regular (old-international needs no ask) |
-| Empty field | a press clip already on the page states it, or two independent sources agree | one official source (a federation or club record) | a fan site alone: keep it as a lead, change nothing |
+| Empty field | a press clip already on the page states it, or two independent sources agree | one official source (a federation or club record), or a book alone, after the press for that date was searched | a fan site alone: keep it as a lead, change nothing |
 | Changing a non-empty field | — | every source on the page agrees with the new value and the supporting clip goes up with the edit; a goal minute off by one, or a rounded crowd, is skipped | a score, date or time the page already has; any disagreement between sources |
 | New game page | — | a press score plus a second paper or the game sheet, with no disagreement between them on anything; its clips go up with it; unsure names stay as printed; the owner gets the link afterwards | any disagreement between its sources; no press score (then no page); a new competition; official status; a naming convention |
 | Prose readers see, the homepage, photos of people to identify; page moves, deletions, templates, modules, skin, LocalSettings, Cargo recreate | — | — | always; the second group follows the `maccabipedia-add-feature` skill |
@@ -33,11 +33,12 @@ Rules that hold in every column:
   A repo tool that refuses is a finding to report, not something to route around.
 - An edit and its evidence go up together or not at all. The evidence is on the page itself: a
   newspaper clip shown on that page (an old scan or a modern paper, already there or uploaded
-  for it with the edit), a link to the source in one of that page's article slots, or the game's
+  for it with the edit), a link to the source in one of that page's article slots, a printed book
+  with its page number in one of those slots (`<title> (ספר), עמ' 162`), or the game's
   video in one of its video fields (highlights, full game, fans), each already there or added in
   the same batch. A source written only in the row's evidence, the log or a
-  report does not count. `wiki_apply` refuses a field row whose `source_url` / `source_file` the
-  page will not show. When the source cannot go on the page (the slots are full, a book), the
+  report does not count. `wiki_apply` refuses a field row whose `source_url` / `source_file` / `source_book` the
+  page will not show. When the source cannot go on the page (the slots are full), the
   row needs the owner's yes in `source_off_page`, written `<who>, <date>: <why>`.
 - After each save, check the page: `uv run python -m maccabipediabot.maintenance.verify_page
   "<title>"` (no error text, images load at the size the page uses, no new red link), or
@@ -113,6 +114,11 @@ Do not wait to be asked for a reviewer.
   link or a local path.
 - A question carries its proof image, what the page's own sources say, and your recommendation.
   One question per message, asked so that "yes" is a complete answer.
+- On a question about a value, quote every source you tried under 0.2 point 4 in its own words
+  ("כעשרת אלפים", "oltre 20.000", or "nothing there"), and read each quote off the source itself:
+  the clip, the article, the video. A summary from memory or from a crawl's notes is how the
+  owner once said yes to a value its sources did not support. A yes given on a wrong quote is no
+  yes: ask again (this overrides "do not ask again" below).
 - Reports and pages use Maccabi's yellow and blue, never red.
 - A job with many items to decide (a crawl, a sweep) puts them on one decisions page. The
   owner's pick on a card approves exactly that card's action: act on it and do not ask again
