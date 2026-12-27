@@ -16,7 +16,7 @@ the live value is refused. ``kind`` is the row of the table in CLAUDE.md section
 * ``article-link``: field ``כתבה`` (or ``כתבה3``), old "", new ``[https://... text]``. Plain
   ``כתבה`` takes the first free slot.
 * ``book-reference``: the same fields, old "", new ``<title> (ספר), עמ' 162``: a printed book,
-  with the page (``עמ' 162-163`` for two). It shows as a line among the page's outside articles.
+  with the page (``עמ' 162-163`` or ``עמ' 162, 170`` for more). It shows as a line among the page's outside articles.
   Give the title as the book's own cover has it. Never upload the book itself.
 * ``empty-field``: old is "".
 * ``change-field``: old is not "".
@@ -100,8 +100,10 @@ _YOUTUBE_ID = re.compile(r"(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|em
                          r"(?!videoseries)([\w-]{11})(?![\w-])")
 _ARCHIVE = re.compile(r"^https?://web\.archive\.org/web/\d+[a-z_]*/", re.I)
 _ARTICLE_VALUE = re.compile(r"\[(https?://\S+) [^\[\]]+\]")
-# A printed book, by title and page: "ליגת ההתאחדות ... (ספר), עמ' 162". No address and no wiki markup.
-_BOOK_VALUE = re.compile(r"(?!.*https?:)[^\[\]{}|<>\n]*\w[^\[\]{}|<>\n]* \(ספר\), עמ' [1-9]\d*(?:-[1-9]\d*)?")
+# A printed book, by title and page: "ליגת ההתאחדות ... (ספר), עמ' 162". No address and no wiki markup:
+# the slot is a list item, so a title that opens with * # : ; would start a list inside it.
+_BOOK_VALUE = re.compile(r"(?![*#:;])(?!.*(?://|''|__|~~~))(?=.*\w.* \(ספר\))[^\[\]{}|<>\n]+ \(ספר\), "
+                         r"עמ' (?P<pages>[1-9]\d*(?:-[1-9]\d*)?(?:, [1-9]\d*(?:-[1-9]\d*)?)*)")
 _BOOK_EXAMPLE = "'<title> (ספר), עמ' 162'"
 _MAX_ARTICLES = 10
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
@@ -177,6 +179,10 @@ def parse_row(data: object) -> Row:
     values = {k: v.strip() for k, v in data.items()}
     if "source_file" in values:
         values["source_file"] = file_name(values["source_file"])
+    if "source_book" in values:
+        values["source_book"] = book_line(values["source_book"])
+    if values["kind"] == BOOK_REFERENCE:
+        values["new"] = book_line(values["new"])
     row = Row(**values)
     _check_kind(row)
     _check_source(row)
@@ -189,6 +195,19 @@ def file_name(text: str) -> str:
     return name[:1].upper() + name[1:]
 
 
+def book_line(text: str) -> str:
+    """A book reference as this tool writes it: no direction marks, single spaces, a plain
+    apostrophe after עמ and a plain hyphen in years and page ranges."""
+    text = re.sub(r"\s+", " ", text.translate(_DIRECTION_MARKS)).strip()
+    return re.sub(r"(?<=\d)[–—](?=\d)", "-", re.sub(r"עמ[׳’‘`´](?= \d)", "עמ'", text))
+
+
+def _is_book(text: str) -> bool:
+    match = _BOOK_VALUE.fullmatch(text)
+    ranges = [part.split("-") for part in match["pages"].split(", ")] if match else []
+    return bool(match) and all(int(r[0]) < int(r[1]) for r in ranges if len(r) == 2)
+
+
 def _check_source(row: Row) -> None:
     named = [k for k in ("source_url", "source_file", "source_book") if getattr(row, k)]
     if row.kind in _SLOT_KINDS:
@@ -197,7 +216,7 @@ def _check_source(row: Row) -> None:
         return
     if len(named) > 1:
         raise Refused("one source per row: source_url, source_file or source_book; name the other in evidence")
-    if row.source_book and not _BOOK_VALUE.fullmatch(row.source_book):
+    if row.source_book and not _is_book(row.source_book):
         raise Refused(f"source_book names a book and its page: {_BOOK_EXAMPLE}")
     if row.source_url and not _URL.fullmatch(row.source_url):
         raise Refused(f"source_url {row.source_url!r} is not a web address")
@@ -226,7 +245,7 @@ def _check_kind(row: Row) -> None:
     is_article = bool(_ARTICLE_FIELD.fullmatch(row.field))
     if row.kind == ARTICLE_LINK and not (is_article and _ARTICLE_VALUE.fullmatch(row.new)):
         raise Refused(f"{ARTICLE_LINK} needs a כתבה field and a value like [https://... text]")
-    if row.kind == BOOK_REFERENCE and not (is_article and _BOOK_VALUE.fullmatch(row.new)):
+    if row.kind == BOOK_REFERENCE and not (is_article and _is_book(row.new)):
         raise Refused(f"{BOOK_REFERENCE} needs a כתבה field and a value like {_BOOK_EXAMPLE}")
     if is_article and int(_ARTICLE_FIELD.fullmatch(row.field)[1] or 1) not in range(1, _MAX_ARTICLES + 1):
         raise Refused(f"the templates show only כתבה1 to כתבה{_MAX_ARTICLES}")
@@ -317,7 +336,7 @@ def plan_row(text: str, row: Row) -> Change | None:
         # Already there only in a slot: the same address in a summary or a ref is no slot.
         if _url_key(_ARTICLE_VALUE.fullmatch(row.new)[1]) in {_url_key(u) for u in article_urls(text)}:
             return None
-    if row.kind == BOOK_REFERENCE and row.new in article_values(text):
+    if row.kind == BOOK_REFERENCE and row.new in books(text):
         return None
     if field == "כתבה":
         # The article fields live together, so whichever slot exists names the template.
@@ -441,7 +460,7 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
                           f"page. Add an {ARTICLE_LINK} row for it in this file (a video: a row that fills its video "
                           f"field), or, if it cannot go on the page, "
                           f"source_off_page: '<who>, <date>: <why>', the owner's yes")
-        if row.source_book and not row.source_off_page and row.source_book not in article_values(new_text):
+        if row.source_book and not row.source_off_page and row.source_book not in books(new_text):
             raise Refused(f"{row.field}: its source {row.source_book!r} is not in a כתבה slot of the page. "
                           f"Add a {BOOK_REFERENCE} row for it in this file")
     files = list(dict.fromkeys(r.source_file for r in rows if r.source_file and not r.source_off_page))
@@ -462,10 +481,11 @@ def check_sources(page: str, new_text: str, rows: list[Row], *, uploads_may_wait
     return tuple(waiting)
 
 
-def article_values(text: str) -> list[str]:
-    """What each כתבה field on the page holds, comments left out: they are not shown."""
-    return [_COMMENT.sub("", str(param.value)).strip() for template in mw.parse(text).filter_templates()
-            for param in template.params if _ARTICLE_FIELD.fullmatch(_name(param))]
+def books(text: str) -> list[str]:
+    """The כתבה fields that name a book, as ``book_line`` writes them. A commented-out one is not shown."""
+    values = [book_line(_COMMENT.sub("", str(param.value))) for template in mw.parse(text).filter_templates()
+              for param in template.params if _ARTICLE_FIELD.fullmatch(_name(param))]
+    return [value for value in values if _is_book(value)]
 
 
 def article_urls(text: str) -> list[str]:
@@ -801,8 +821,8 @@ def run(pages: list[str], planner, *, apply: bool, limit: int | None, summary: s
         for change in plan.changes:
             after = {_url_key(u) for u in _URL.findall(change.after or "")}
             gone = [u for u in _URL.findall(change.before or "") if _url_key(u) not in after]
-            book = (change.before or "").strip()
-            if _BOOK_VALUE.fullmatch(book) and book != (change.after or "").strip():
+            book = book_line(change.before or "")
+            if _is_book(book) and book != book_line(change.after or ""):
                 gone.append(book)
             if (_ARTICLE_FIELD.fullmatch(change.field) or _VIDEO_FIELD.fullmatch(change.field)) and gone:
                 print(f"    NOTE: this takes {', '.join(sorted(gone))} off the page; a value saved since with it "

@@ -89,7 +89,8 @@ Leads only. The links and names never go on the wiki or in this repo; the rules 
 
 **Books, compiled lists and our own writing are secondary sources.** Use them for leads: a
 date, an opponent, a score. Round names and any field you are unsure of come from the press
-of the time (`.claude/adding_a_game.md` §3b). For league tables, the rule on which source
+of the time (`.claude/adding_a_game.md` §3b). When the press for that date was searched and gives nothing, a printed
+book may fill a field, with its page shown on the wiki page ("Citing a book" below); a list may not. For league tables, the rule on which source
 wins is in `.claude/season_page_tables.md`.
 
 **Uploading and quoting.** Do not upload a scan from any of these folders to the wiki

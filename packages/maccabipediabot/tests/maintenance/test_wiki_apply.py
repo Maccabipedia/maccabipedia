@@ -107,7 +107,9 @@ def plan(*rows, text=TEXT, page=GAME):
     ({"kind": "book-reference", "old": "", "new": BOOK, "source_url": None}, "needs a כתבה field"),
     *(({"kind": "book-reference", "old": "", "field": "כתבה", "new": bad, "source_url": None}, "a value like")
       for bad in ("ליגת ההתאחדות (ספר)", "(ספר), עמ' 162", "ליגת ההתאחדות (ספר), עמ' 0", LINK,
-                  "https://x.co/book (ספר), עמ' 162", "[[ספר]] (ספר), עמ' 162")),
+                  "https://x.co/book (ספר), עמ' 162", "[[ספר]] (ספר), עמ' 162", "//x.co ספר (ספר), עמ' 1",
+                  "'''ספר (ספר), עמ' 1", "*ספר (ספר), עמ' 1", "# ספר (ספר), עמ' 1", "ספר __NOTOC__ (ספר), עמ' 1",
+                  "ספר (ספר), עמ' 163-162", "ספר (ספר), עמ' 162,")),
 ])
 def test_a_bad_row_is_refused(changes, reason):
     with pytest.raises(tool.Refused, match=reason):
@@ -487,6 +489,18 @@ def test_a_book_goes_in_the_next_free_slot_once():
     done = plan(book())
     assert f"|כתבה2={BOOK}\n" in done.new_text
     assert plan(book(), text=done.new_text).changes == []
+
+
+@pytest.mark.parametrize("written, saved", [
+    ("ספר טוב, 1930–1948 (ספר), עמ׳ 162–163", "ספר טוב, 1930-1948 (ספר), עמ' 162-163"),
+    ("ספר  טוב\u200f (ספר), עמ’ 162, 170", "ספר טוב (ספר), עמ' 162, 170"),
+])
+def test_one_book_written_two_ways_is_one_line(written, saved):
+    done = plan(book(written))
+    assert f"|כתבה2={saved}\n" in done.new_text
+    by_hand = TEXT.replace("|מדים=", f"|כתבה2={written}\n|מדים=")
+    assert plan(book(saved), text=by_hand).changes == []
+    assert plan(row(source_url=None, source_book=saved), text=by_hand).changes
 
 
 def test_a_book_the_page_names_is_the_source():

@@ -89,8 +89,12 @@ class Page:
     def articles(self) -> list[str]:
         return [m[0] for name, value in self._params.items() if _ARTICLE.fullmatch(name) and (m := _LINK.search(value))]
 
+    def slots_taken(self) -> int:
+        """Filled article slots, also one that holds a printed book and so no address."""
+        return sum(bool(_ARTICLE.fullmatch(name) and value) for name, value in self._params.items())
+
     def sources(self) -> list[str]:
-        """What the page already carries: its clips, its videos and its articles."""
+        """What the page already carries and a card can link to: its clips, its videos and its articles."""
         videos = [v for name, v in self._params.items() if name.startswith(("משחק מלא", "תקציר וידאו")) and v]
         return [*self.clips, *videos, *self.articles()]
 
@@ -317,7 +321,7 @@ def _article(finding: dict, page: Page) -> Verdict:
     now = "; ".join(there)
     if wanted in {original(u) for u in _LINK.findall(unescape_entities(page.text))}:
         return Verdict(ALREADY, now)
-    if len(there) >= MAX_ARTICLES:
+    if page.slots_taken() >= MAX_ARTICLES:
         return Verdict(DIFFERS, now, f"all {MAX_ARTICLES} article slots are taken")
     host = wanted.split("/")[0]
     if any(original(u).split("/")[0] == host for u in there):

@@ -49,7 +49,7 @@ none there (see step 7).
 - **Compiled lists and books on the Drive** (`.claude/drive_research_sources.md`): game lists, books, results docs. Many have a searchable text copy beside them. Use them to find a game and to know what to look for; the page itself still needs a press score. A printed book may support a single field (below).
 - Other sources: `.claude/maccabipedia_research_sources.md`.
 
-Every field on the page needs evidence from the time of the game: the press, or a document of the day such as the match poster or programme. A list, a book or a website written later is a lead: it tells you which issues to open. When a list or a website is the only source for a field, leave the field blank. When a printed book is, and the press for that date was searched, fill the field and name the book with its page in a `כתבה` slot (`<title> (ספר), עמ' 162`; `wiki_apply`, kind `book-reference`).
+A field needs evidence from the time of the game: the press, or a document of the day such as the match poster or programme. The one exception is a printed book, below. A list, a book or a website written later is a lead: it tells you which issues to open. When a list or a website is the only source for a field, leave the field blank. When a printed book is, and the press for that date was searched, fill the field and name the book with its page in a `כתבה` slot (`<title> (ספר), עמ' 162`; `wiki_apply`, kind `book-reference`).
 
 ## 3. Read the scans
 
@@ -77,7 +77,8 @@ opponent name, a player's identity.
   (`search_newspaper_archive.py --before 7 --after 3`), in every archive that covers
   the date (Yedioth single pages, Yedioth full issues, Hadashot HaSport up to 1984).
 - A secondary source (a results doc, a book, a fan list) gives a good date, opponent
-  and score, but its labels are its own shorthand. Take the round name from the press.
+  and score, but its labels are its own shorthand. Take the round name from the press,
+  never from a book alone.
   Example: a hand-kept results doc called the 26.6.1964 basketball cup game "גביע מוקדם";
   Yedioth's preview of 22.6.1964 says "הסבוב ה-4", so the page says `סיבוב רביעי`.
 - Round numbering changed from season to season (the basketball cup's early rounds
