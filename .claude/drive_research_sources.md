@@ -89,7 +89,8 @@ Leads only. The links and names never go on the wiki or in this repo; the rules 
 
 **Books, compiled lists and our own writing are secondary sources.** Use them for leads: a
 date, an opponent, a score. Round names and any field you are unsure of come from the press
-of the time (`.claude/adding_a_game.md` §3b). For league tables, the rule on which source
+of the time (`.claude/adding_a_game.md` §3b). When the press for that date was searched and gives nothing, a printed
+book may fill a field, with its page shown on the wiki page ("Citing a book" below); a list may not. For league tables, the rule on which source
 wins is in `.claude/season_page_tables.md`.
 
 **Uploading and quoting.** Do not upload a scan from any of these folders to the wiki
@@ -131,7 +132,7 @@ text layer is listed below.
 |---|---|---|---|
 | `50 שנה אלופים` | the club's first 50 years, 1906 to the 1950s, football first. Pages 10–12 (chapter `בהופעות על-פני כדור העולם`) list the 1936 US and 1939 Australia tour results with scorers; the 1936 games in France on the way to the US are missing | jpg pages | no (OCR works) |
 | `אלבום היובל למכבי יפו תל-אביב` | jubilee album, printed 1957 | jpg | no |
-| `מאה שנים ראשונות` | club centenary book, 1906–2006, football | jpg | no |
+| `מאה שנים ראשונות` | club centenary book, 1906–2006, football. `<N>.jpg` is printed page N. Pages 58–62 tell the 1929–39 cup runs with scores, few dates; page 264 lists friendlies against foreign teams | jpg | no |
 | `מכבי תל אביב - אלופים!` (with the author's name) | club history, football; carries the same tour-results lists as `50 שנה אלופים` | jpg (`מקור`/`ערוך`) | no |
 | `מועדון האלופים - אלבום הניצחון` | football season review, 1966–68 | jpg | no |
 | `חוברת מכבי תל אביב אלוף אסיה 1969` (+ a `.rar` of the same) | the 1969 Asian club title, football | jpg | no |
@@ -141,15 +142,47 @@ text layer is listed below.
 | `החולצה מספר תשע - שייע גלזר`, `הקפטן של הכדורגל הישראלי - אלי פוקס` | biographies of two football players | jpg | no |
 | `חיי סביב הכדור - ג'רי בית הלוי` | football player and coach memoir | PDF (phone scan) | no |
 | `הכתר הראשון.pdf` | the 1964/65 league season told round by round (Hakoah's first title), with the final table and the season's best XI; football | PDF | no |
-| `ליגת ההתאחדות לכדורגל בתקופת המנדט הבריטי-1930-1948.pdf` | every Mandate-era league, 1930–48, results and tables | PDF | **yes** |
+| `ליגת ההתאחדות לכדורגל בתקופת המנדט הבריטי-1930-1948.pdf` | every Mandate-era league, 1930–48, results and tables. Printed page = PDF page. See "The two Mandate-era football books" below | PDF | **yes** |
 | `עומדים בשער ... 1917-1948` | academic history of Mandate-era football | PDF | **yes** |
 | `פרויקט תיעוד ענף הכדורעף - השנים שטרם המיסוד 1932-1956` (+ `.gdoc`) | volleyball before the league, 1932–56 | PDF | **yes** |
 | `עלייתם ונפילתם של כתבי העת הספורטיביים בישראל.pdf` | essay on Israel's sports magazines, which helps tell which paper covered which years | PDF | **yes** |
 | `קשור למכבי בעקיפין/` | general Israeli football and basketball books that mention Maccabi: `100_שנות_כדורגל` and `ספר_הכדורסל_הישראלי` (PDF, no text), Hapoel Ramat Gan's league games, the 1910–28 beginnings of Hebrew football, a second copy of the Mandate league book (PDF, text), two illustrated histories of Israeli sport for 1916–48 and 1948–58, a hall of fame of 50 basketball players, and a study of club ownership (jpg) | mixed | mixed |
 
+**Citing a book on a game page:** put `<title> (ספר), עמ' 162` in a `כתבה` slot, through `wiki_apply`
+(kind `book-reference`, and `source_book` on the rows it supports). In the Mandate league book the
+printed page number is also the PDF's page number, and its title there is
+`ליגת ההתאחדות לכדורגל בתקופת המנדט הבריטי 1930-1948`.
+
 The PDFs marked **yes** above (and the Mandate league book and the 1910–28 article in `קשור למכבי בעקיפין/`) carry text, so `pdftotext <pdf> - | grep`
 searches them. The bidi output scrambles some letters (`מ‪ð‬דט` for מנדט), so search with a
 gap: `מ.{0,3}דט`.
+
+### The two Mandate-era football books
+
+Read before taking a date or a table from either (measured on Maccabi's 1930s games, 2026-12).
+
+- **The league book** (`ליגת ההתאחדות ... 1930-1948.pdf`) covers the league only; the cup comes up in
+  passing. It cites the paper for most claims, so follow the footnote. It has its own misprints: the
+  Tel Aviv derby it dates 13.1.1939 was on 14.1.1939 in three papers. The Drive's
+  `תוצאות ליגה 1932-1940.pdf` is a draft of it, so the two count as one source.
+- **`100_שנות_כדורגל`** has cup results, league tables and quotes from the press. Printed page = PDF
+  page + 6. Its scores held up; its dates often did not (it puts the 1933 cup semi-final a week late
+  and the 10.12.1938 derby on the 9th), so take a date from the paper. The league book started from
+  it and corrected it, so the two are not fully independent.
+- **The wiki's pages for these years were imported from the league book in 2026-04**, next to older
+  pages made by hand under the newspaper's date. Before you call a game missing or wrong, look for a
+  twin page within about ten days, and compare the season's games with the league table.
+- **Games that were decided off the pitch:** a season's table can count more games than were played.
+  For 1933/34 the table Doar HaYom printed has 14 games per team, but the book found no report of the
+  last five and thinks the association set their results. The book's own table leaves them out (13
+  for Maccabi, as on the wiki).
+- **The league book's `הכח מכבי ת"א`** (1–4 v מכבי ר"ג, late 1939) is a misprint for Hakoah Maccabi
+  Petah Tikva. It is not a Maccabi Tel Aviv game.
+- **A match poster is a lead for the referee, not proof.** It names who was appointed: of six posters
+  checked against a recorded referee, two were wrong (19.12.1931, 18.11.1933). Date, ground and
+  kick-off time are what was announced.
+- **"באצטדיון"** with no name, in Sport HaBoker of 1939–40, is `אצטדיון המכביה` (checked against a
+  match poster for one of the games).
 
 ## Archives — `ארכיונים/`
 

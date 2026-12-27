@@ -60,7 +60,9 @@ job; then your answer starts with `coverage | given by an earlier call`.
 5. **The page will show the row's source.** For a row that fills or changes a field, proposed or
    made: once the batch is applied, its source must be on that page, as a newspaper clip tagged
    for it (old scan or modern paper, already up or uploaded for it in the same batch), as a
-   link in one of its כתבה slots, or as the game's video in one of its video fields
+   link in one of its כתבה slots, as a printed book with its page number in one of those slots
+   (`<title> (ספר), עמ' 162`; open the book on the Drive at that page and read its footnotes), or
+   as the game's video in one of its video fields
    (highlights, full game, fans; not a tifo clip), each already there or added by a row of the
    same batch. A source only in the row's evidence, the log or a report is not on the page:
    **disagree**, however good the source. The one exception is a row whose `source_off_page`

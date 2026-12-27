@@ -121,7 +121,9 @@ Read the pieces, and see the articles rules in `.claude/data_rulings.md`.
 - `uv run python -m maccabipediabot.maintenance.wiki_apply <folder>/approved.jsonl` is a dry run;
   its docstring has the rest. It runs `verify_page` after each save.
 - Upload a row's clip with its edit (`upload-newspaper` skill).
-- A field row names its source in `source_url` (the crawled article) or `source_file` (a clip),
+- A field row names its source in `source_url` (the crawled article), `source_file` (a clip) or
+  `source_book` (a printed book and its page, with a `book-reference` row that puts it on the page;
+  `cards` writes `source_url` on every row, so for a crawled book change that by hand),
   and `wiki_apply` refuses it unless the page shows that source once the batch is saved. For an
   article, add an `article-link` row for the same page and address to `approved.jsonl` when it
   is not in a כתבה slot yet; when the slots are full, the owner's yes goes in `source_off_page`.

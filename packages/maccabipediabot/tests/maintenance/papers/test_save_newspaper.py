@@ -264,6 +264,7 @@ def test_archive_not_mounted_is_refused(downloads, tmp_path, monkeypatch, capsys
 
 @pytest.mark.parametrize(("name", "country"), [
     ("l'Unità", "איטליה"), ("The Glasgow Herald", "סקוטלנד"), ("Milliyet", "טורקיה"),
+    ("Der Bund", "שווייץ"), ("Neue Zürcher Zeitung", "שווייץ"),
 ])
 def test_opponent_papers_file_under_their_country(tmp_path, name, country):
     paper = next(p for p in PAPERS if p.name == name)
