@@ -358,10 +358,12 @@ The standings printed after a game, one file per game (`--classification "טבל
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
   `--replace`.
 - **Not here:** any other cup's table (`טבלת גביע`) stays with its report; the tool refuses it as a table file.
-- **A table printed inside an article** (a box in the report, or places and points in a sentence) stays in the
-  article: one file, classified by the article. Its file page gets `|טבלה בכתבה=כן`, which adds a line there and the
-  category `קטגוריה:כתבות עם טבלת ליגה (<ענף>)`, in all three tagging templates (the maintainer, 2026-12-28).
-  The upload tool does not write it: add it to the file page after the upload. `--replace` keeps it.
+- **Standings written into an article's text** (places and points in a sentence, with no box to cut out) are not
+  a table file. The article goes up under its own classification, and its file page gets `|טבלה בכתבה=כן`, which adds
+  a line there and the category `קטגוריה:כתבות עם טבלת ליגה (<ענף>)` (all three tagging templates; the maintainer,
+  2026-12-28). A table with its own box and header is still its own file. The mark also fits a clip
+  already on the wiki that holds the season's final table, when no table file exists for that game.
+  The upload tool does not write the mark: add it to the file page after the upload. `--replace` keeps it.
 
 ## Volleyball
 
