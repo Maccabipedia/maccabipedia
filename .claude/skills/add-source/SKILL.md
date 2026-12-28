@@ -35,6 +35,9 @@ a new one. A personal profile is private, also a former player's; a public page 
 - Get the number of items first (a sitemap, an index, the archive's CDX list). Without it nobody
   can say what was missed.
 - Read five items of each kind by eye, then write the parser.
+- Hebrew sites from before about 2005 often store the text backwards (`יבכמ` for מכבי), so a plain search
+  for a name finds nothing there. Read every page through `reader_side.text_of(html)`: it notices by itself
+  and turns the text. Zero hits for "מכבי" on a sports site is a parsing fault until you have looked.
 
 ## 2. Crawl
 

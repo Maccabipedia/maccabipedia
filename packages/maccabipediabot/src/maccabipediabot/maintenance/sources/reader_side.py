@@ -40,7 +40,8 @@ _ARCHIVE = re.compile(r"(https?://web\.archive\.org/web/\d+)[a-z_]*/")
 _GAME = re.compile(r"^[^:]+:(\d\d)-(\d\d)-(\d{4}) (.+?) נגד (.+?) - ")
 _IMAGE_LINK = re.compile(r"\.(jpe?g|png|gif)(\?|$)", re.I)
 _GALLERY_WORDS = re.compile(r"גלרי|תמונות")
-_COMMON_HEBREW = {"של", "את", "על", "מכבי", "עם", "אחרי"}  # backwards, only את is a word (תא)
+_FINAL_LETTERS = "ךםןףץ"
+_COMMON_HEBREW = {"של", "על", "מכבי", "עם", "אחרי"}  # none is a word when read backwards
 _WORD = r"(?:[0-9A-Za-z:/.,'\-+%]*[0-9A-Za-z])?"
 _LEFT_TO_RIGHT = re.compile(  # a Latin phrase with the number after it, or one number, score or date; read on the turned line
     rf"(?:[0-9]{_WORD} )?[A-Za-z]{_WORD}(?: [A-Za-z]{_WORD})*|[0-9]{_WORD}")
@@ -143,11 +144,13 @@ def text_of(html: str) -> str:
 
 
 def _is_backwards(text: str) -> bool:
-    """Sites from before about 2005 stored each Hebrew line in the order it is drawn, so מכבי is written יבכמ.
-    One answer for the whole page: on a page that mixes both, the smaller part is not matched."""
-    words = re.findall("[א-ת]+", text)
-    backwards = [w for w in words if w[::-1] in _COMMON_HEBREW]
-    return len(set(backwards)) > 1 and len(backwards) > sum(w in _COMMON_HEBREW for w in words)
+    """Sites from before about 2005 stored each Hebrew line in the order it is drawn, so מכבי תל אביב is
+    written ביבא לת יבכמ. No Hebrew word starts with a final letter, so words that do, and the commonest
+    words reversed, give it away, also on a page of a few words. One answer for the whole page: on a page that mixes both, the smaller part
+    is not matched."""
+    words = re.findall("[א-ת]{2,}", text)
+    backwards = sum(word[0] in _FINAL_LETTERS or word[::-1] in _COMMON_HEBREW for word in words)
+    return backwards > 1 and backwards > sum(word[-1] in _FINAL_LETTERS or word in _COMMON_HEBREW for word in words)
 
 
 def _drawn_lines(soup: BeautifulSoup) -> list[str]:
