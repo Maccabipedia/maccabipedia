@@ -46,6 +46,30 @@ that misses items.
 - **Save finds somewhere durable right away:** a Drive folder per source, with a file
   listing each item's link. Track anything not yet on the wiki in a Trello card.
 
+### Facebook groups of collectors
+
+What a crawl of ticket, programme and memorabilia groups (Israel, Italy, the Balkans, Romania,
+Ukraine and more) taught. The owner closed it on 2026-12-28 with part of it unread, so it does not
+show that a group is empty. Links to private people's posts: the `add-source` skill says where they go.
+
+- **Search inside Facebook, then read the feed.** A search inside a group finds posts whose text
+  names Maccabi; a ticket that shows only in the photo is not found. "Searched" is not "read".
+- **Basketball and ex-Yugoslav ticket groups gave the most new tickets**, mainly European away games.
+  The general football groups read after them mostly repeated tickets we had, with a few new
+  programmes. Check the game's page, the Drive, and any session that owns tickets before
+  calling one new.
+- **"+N" on the last picture hides photos**, also in posts that have comments under them. Opening
+  every such post is the rule ("Open every item" above). Sorting them first by text and visible
+  pictures saves days but can lose a ticket, so it needs the owner's yes, and what was left out is
+  listed as NOT CHECKED.
+- **Save the photos soon after the walk.** Their links expire.
+- **Read by eye and by OCR.** Each caught tickets the other missed. Plant known tickets in every
+  batch of contact sheets, small, tilted and blurred ones too, and report which were missed. Small
+  tickets inside a pile were missed again and again: read crowded photos a second time, enlarged,
+  and do not take "nothing found" as proof.
+- **A badge or shirt with no year is dated by its crest and sponsor** against the kit pictures on the
+  wiki. Open the pictures: the file names give the sponsor, not the crest.
+
 ## Cross-sport sources
 
 **Old Maccabi websites (Wayback Machine):**
@@ -296,6 +320,7 @@ Pace for every Wayback source in this file, whatever its section: all sessions o
 **Photos, posters & tickets:**
 - Tickets vs Maccabi Haifa, 1990s (archive.org item): https://archive.org/details/11-ISRAEL-MACCABI-HAIFA-BASKETBALL-TICKETS-STUBS-PC-80-90s-HAPOEL-TEL-AVIV-moka18
 - Programmes and tickets in the `historicalbasketballguides` collection: https://archive.org/details/historicalbasketballguides?query=maccabi — about 34 programmes, 1988–2004
+- Facebook group "Collector's Basketball Tickets": https://www.facebook.com/groups/139896060057554 — tickets of European basketball, Maccabi's away games among them. Read back to its first post in December 2026; look only at newer posts. See "Facebook groups of collectors" above
 
 **Books:**
 - "The Israeli Basketball Book" by Eliyahu Shochat: https://www.yumpu.com/ar/document/read/61848121/-
