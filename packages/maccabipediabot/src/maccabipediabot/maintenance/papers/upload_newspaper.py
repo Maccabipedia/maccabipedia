@@ -73,6 +73,15 @@ def _date(text: str) -> date:
         raise argparse.ArgumentTypeError(f"{text!r} is not a DD-MM-YYYY date") from None
 
 
+def _owner_yes(text: str) -> str:
+    """Who agreed, when and why. A bare reason is refused: it is the session's own, not a yes."""
+    match = re.fullmatch(r"[^,:]*[^\W\d][^,:]*, (\d{2}-\d{2}-\d{4}): *\S.*", text.strip())
+    if not match:
+        raise argparse.ArgumentTypeError(f"{text!r} must be '<who>, DD-MM-YYYY: <why>'")
+    _date(match[1])
+    return text.strip()
+
+
 def _edge_note(text: str) -> tuple[str, str]:
     label, sep, reason = text.partition("=")
     if not sep or not label.strip() or not reason.strip():
@@ -114,6 +123,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--final-table-because", default="", metavar="REASON",
                    help="the table is the season's final one (every club played all its games): it may be printed "
                         "more than a week after the game, and --replace may put it over another issue's table")
+    p.add_argument("--deleted-name-ok", type=_owner_yes, metavar="WHO, DATE: WHY",
+                   help="the name was deleted before and the owner agreed to use it again, e.g. a wrong "
+                        "table deleted to make room for the right one: '<who>, DD-MM-YYYY: <why>'")
     p.add_argument("--comment", default="", help="upload summary; a new file has none, a new version a short default")
     p.add_argument("--rename", action="store_true",
                    help="with --replace: rename to the convention name even without an 'עמוד N' suffix")
@@ -123,6 +135,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     args = p.parse_args(argv)
     if args.rename_only and (not args.replace or args.orig or args.image):
         p.error("--rename-only needs --replace and no image")
+    if args.deleted_name_ok and args.replace:
+        p.error("--deleted-name-ok is for a new file; --replace needs a file that exists")
     if args.orig and not args.spec:
         p.error("--orig needs --spec")
     if args.image and not args.no_edge_check_because:
@@ -656,7 +670,11 @@ def new_file_problems(args: argparse.Namespace, clip: NewspaperClip | NoGameClip
     if file_text(file_name) is not None:
         problems.append(f"{file_name} already exists with a different image; {taken_hint(clip)}")
     if was_deleted(file_name):
-        problems.append(f"{file_name} was deleted by an admin before; ask before uploading it again")
+        if args.deleted_name_ok:
+            print(f"deleted:   {file_name} was deleted before; uploading it again was agreed: {args.deleted_name_ok}")
+        else:
+            problems.append(f"{file_name} was deleted by an admin before; ask before uploading it again, "
+                            f"then --deleted-name-ok '<who>, DD-MM-YYYY: <why>'")
     return problems
 
 
