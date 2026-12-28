@@ -25,8 +25,8 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   (2026-12-19)
 - **A book is cited by name and page; a newspaper goes up as a clip.** "עיתונות אפשר להעלות, לספר
   אפשר לרפרנס (שם + עמ)." In a summary or an intro the citation is a footnote:
-  `<ref>author, "title", עמ' N</ref>`. A field value that rests on a book still needs the owner's
-  yes in `source_off_page`. (2026-12-27)
+  `<ref>author, "title", עמ' N</ref>`. A field value that rests on a book names
+  it in a כתבה slot (the ruling on printed books below). (2026-12-27)
 - **A score is never changed on one newspaper.** Open the links already on the game page, and
   check the result against the halves and the players' points. (2026-12-19; a batch in 2026-09
   overwrote seven correct scores this way.)

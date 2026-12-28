@@ -82,6 +82,7 @@ PAPERS = (
     Paper("שערים"),
     Paper("המשקיף"),
     Paper("דאר היום"),
+    Paper("הירדן"),
     Paper("The Palestine Bulletin"),
     Paper("The Palestine Post"),
     # Papers from the opponent's country, under their own name as printed on the masthead.
