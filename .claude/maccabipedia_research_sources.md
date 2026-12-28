@@ -320,6 +320,7 @@ Pace for every Wayback source in this file, whatever its section: all sessions o
 **Photos, posters & tickets:**
 - Tickets vs Maccabi Haifa, 1990s (archive.org item): https://archive.org/details/11-ISRAEL-MACCABI-HAIFA-BASKETBALL-TICKETS-STUBS-PC-80-90s-HAPOEL-TEL-AVIV-moka18
 - Programmes and tickets in the `historicalbasketballguides` collection: https://archive.org/details/historicalbasketballguides?query=maccabi — about 34 programmes, 1988–2004
+- Facebook group "Collector's Basketball Tickets": https://www.facebook.com/groups/139896060057554 — tickets of European basketball, Maccabi's away games among them. Read back to its first post in December 2026; look only at newer posts. See "Facebook groups of collectors" above
 
 **Books:**
 - "The Israeli Basketball Book" by Eliyahu Shochat: https://www.yumpu.com/ar/document/read/61848121/-
