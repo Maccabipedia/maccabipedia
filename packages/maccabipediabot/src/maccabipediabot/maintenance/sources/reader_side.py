@@ -148,9 +148,10 @@ def _is_backwards(text: str) -> bool:
     written ביבא לת יבכמ. No Hebrew word starts with a final letter, so words that do, and the commonest
     words reversed, give it away, also on a page of a few words. One answer for the whole page: on a page that mixes both, the smaller part
     is not matched."""
-    words = re.findall("[א-ת]{2,}", text)
-    backwards = sum(word[0] in _FINAL_LETTERS or word[::-1] in _COMMON_HEBREW for word in words)
-    return backwards > 1 and backwards > sum(word[-1] in _FINAL_LETTERS or word in _COMMON_HEBREW for word in words)
+    words = re.findall("[א-ת]{2,}(?![א-ת\"״])", text)  # not the לע of לע"מ, a photo credit
+    backwards = [word for word in words if word[0] in _FINAL_LETTERS or word[::-1] in _COMMON_HEBREW]
+    forwards = sum(word[-1] in _FINAL_LETTERS or word in _COMMON_HEBREW for word in words)
+    return len(set(backwards)) > 1 and len(backwards) > forwards
 
 
 def _drawn_lines(soup: BeautifulSoup) -> list[str]:

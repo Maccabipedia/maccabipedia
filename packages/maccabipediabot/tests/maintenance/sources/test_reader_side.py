@@ -182,6 +182,11 @@ def test_what_a_drawn_page_must_not_mix_up(body, reads):
     assert tool.text_of(_drawn(body)) == f"דוח המשחק של מכבי {reads}"
 
 
+@pytest.mark.parametrize("page", ['<p>גלריה: מכבי חיפה 1969</p><p>לע"מ</p><p>לע"מ</p>', "<p>מכבי חיפה 1969</p><p>לע</p><p>לע</p><p>לע</p>"])
+def test_a_repeated_photo_credit_does_not_turn_a_page(page):
+    assert "מכבי חיפה 1969" in tool.text_of(page)
+
+
 def test_a_short_page_with_none_of_the_common_words_is_turned_too():
     page = "<html><p>2001 תונומת</p><p>ןהכ ןריל</p><p>ןמגרות רימע</p></html>"
     assert tool.text_of(page) == "תמונות 2001 לירן כהן עמיר תורגמן"

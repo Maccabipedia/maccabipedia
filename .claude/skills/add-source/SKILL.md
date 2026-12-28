@@ -37,7 +37,9 @@ a new one. A personal profile is private, also a former player's; a public page 
 - Read five items of each kind by eye, then write the parser.
 - Hebrew sites from before about 2005 often store the text backwards (`יבכמ` for מכבי), so a plain search
   for a name finds nothing there. Read every page through `reader_side.text_of(html)`: it notices by itself
-  and turns the text. Zero hits for "מכבי" on a sports site is a parsing fault until you have looked.
+  and turns the text. It leaves two kinds as they are: a mostly normal page with a backwards part (a long
+  normal menu around the article), and a page of a few words with no telling one. So search for `יבכמ` too.
+  Zero hits for "מכבי" on a sports site is a parsing fault until you have looked.
 
 ## 2. Crawl
 
