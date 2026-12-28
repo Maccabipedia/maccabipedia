@@ -237,3 +237,19 @@ The scans also name clubs as the Israeli press did: "משטרת בגדאד" for 
 as do RSSSF and en.wikipedia (Persepolis won the 1968-69 Tehran tournament; PAS
 Tehran, the actual police club, finished 4th and did not travel). The contemporary
 Israeli press contradicts itself — don't "fix" one to the other without new evidence.
+
+## Checking a table's numbers against the press (every season, 2026-12)
+
+Tables on the site were compared with the printed final table, where one was found. What decided:
+- **Maccabi's row: add up our own game pages.** When the printed row equals that sum, it settles the row, and
+  Wikipedia with another number is wrong. Wikipedia was usually the source of our wrong rows, so its agreement with
+  us proves nothing. When its page prints every result, add those up too: 2001/02 EuroLeague contradicts its own table.
+- **Another club's row:** wins to losses, points to the record, and goals or baskets for to against over the whole
+  table. This finds a wrong table. It does not prove a right one, because a paper can leave one game out of both
+  sides. Compare with the round before and the next day's paper.
+- **Final means every club played all its games**, read from the games column. A headline saying "סופית" is not enough,
+  and neither is Maccabi's own row.
+- **Is this table on the right game?** Compare Maccabi's printed record with the sum of our games up to that date.
+- **What does the page show?** Read the rendered page: a table can be named in the field, found by its
+  file name, or be hidden because the page looks for another name. Editing or moving the file does not refresh the game
+  page: purge it with `forcelinkupdate`.
