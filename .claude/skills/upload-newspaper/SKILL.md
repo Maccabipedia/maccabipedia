@@ -100,6 +100,9 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
     Maccabi article itself (its own box score, photo and sidebars included) and still fills more than half
     the page, or a National Library clip that keeps over half of itself (`rules.md`, "Whole
     page" and "Volleyball"). Name the article in the reason.
+- "was deleted by an admin before" means ask the owner. After a yes for that file, pass it as
+  `--deleted-name-ok '<who>, DD-MM-YYYY: <why>'` (a role, not a real name). That yes
+  is the ask: the crop then gets the normal review of step 5, with no second question.
 - Open the `.preview.jpg` and read it zoomed in: all four sides, and every blank.
 
 ## 5. Have it reviewed, then upload

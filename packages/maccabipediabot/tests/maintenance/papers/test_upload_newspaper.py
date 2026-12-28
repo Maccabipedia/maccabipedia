@@ -1,4 +1,5 @@
 """The wiki-side rules of upload_newspaper, with the wiki replaced by a fake ``api()``."""
+import argparse
 import hashlib
 from argparse import Namespace
 from datetime import date
@@ -60,7 +61,7 @@ def wiki(monkeypatch):
 
 
 def args(**changes):
-    base = dict(replace=None, image=None, tier="regular", whole_page_because="")
+    base = dict(replace=None, image=None, tier="regular", whole_page_because="", deleted_name_ok="")
     return Namespace(**{**base, **changes})
 
 
@@ -426,3 +427,43 @@ def test_a_round_that_is_not_the_last_has_no_final_table(final_run, capsys):
 def test_without_the_flag_a_replaced_table_keeps_its_file_page(table_run, monkeypatch):
     monkeypatch.setattr(tool, "name_new_issue", lambda *a: pytest.fail("the file page was rewritten"))
     assert table_run("--replace", TABLE)[0] == 0
+
+
+def test_a_deleted_name_needs_the_owners_yes(wiki, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "image_problems", lambda *a: [])
+    wiki(deleted=[FILE])
+    [problem] = tool.new_file_problems(args(), CLIP, FILE, None, DATA)
+    assert "ask before uploading it again" in problem
+    yes = "the owner, 28-12-2026: another season's table"
+    assert tool.new_file_problems(args(deleted_name_ok=yes), CLIP, FILE, None, DATA) == []
+    assert yes in capsys.readouterr().out
+
+
+def test_the_owners_yes_does_not_open_a_taken_name(wiki, monkeypatch):
+    monkeypatch.setattr(tool, "image_problems", lambda *a: [])
+    wiki(files={FILE: TEXT}, deleted=[FILE])
+    [problem] = tool.new_file_problems(args(deleted_name_ok="the owner, 28-12-2026: x"), CLIP, FILE, None, DATA)
+    assert "already exists" in problem
+
+
+@pytest.mark.parametrize("text", ["the right table", "28-12-2026: the right table", "the owner: the right table",
+                                  "the owner, 28-12-2026:", "the owner, 45-12-2026: the right table", ", 28-12-2026: x"])
+def test_the_owners_yes_names_who_when_and_why(text):
+    with pytest.raises(argparse.ArgumentTypeError):
+        tool._owner_yes(text)
+
+
+TABLE_ARGS = ["--sport", "כדורגל", "--paper", "ידיעות אחרונות", "--publish-date", "14-01-1962",
+              "--classification", "טבלת ליגה", "--opponent", "הפועל חיפה", "--game-date", "13-01-1962"]
+
+
+def test_the_owners_yes_is_read_from_the_command_line():
+    yes = "the owner, 28-12-2026: another season's table"
+    assert tool.parse_args([*TABLE_ARGS, "--deleted-name-ok", yes]).deleted_name_ok == yes
+
+
+@pytest.mark.parametrize("extra", [["--deleted-name-ok", "the right table"],
+                                   ["--deleted-name-ok", "the owner, 28-12-2026: x", "--replace", FILE]])
+def test_the_command_line_refuses_a_bare_reason_and_a_replace(extra):
+    with pytest.raises(SystemExit):
+        tool.parse_args([*TABLE_ARGS, *extra])
