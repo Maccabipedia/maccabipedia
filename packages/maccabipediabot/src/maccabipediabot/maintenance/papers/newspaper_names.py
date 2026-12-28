@@ -118,6 +118,8 @@ PAPERS = (
     Paper("Página 12", country="ארגנטינה", archive_name=ISO),
     Paper("Clarín", country="ארגנטינה", archive_name=ISO),
     Paper("A Noite", country="ברזיל", archive_name=ISO),
+    Paper("Diário Carioca", country="ברזיל", archive_name=ISO),
+    Paper("Diário de Notícias", country="ברזיל", archive_name=ISO),
     Paper("La Nación (Chile)", country="צ'ילה", archive_name=ISO),
     Paper("Presencia", country="בוליביה", archive_name=ISO),
     Paper("The Canadian Jewish News", country="קנדה", archive_name=ISO, opponent_press=False),
