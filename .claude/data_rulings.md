@@ -47,7 +47,12 @@ from. One ruling per bullet. If a new ruling overrides an old one, replace the o
   knows where its number came from. (2026-12-28; 1,103 numbers from maccabi-tlv.nana.co.il refused.)
 - **A blank substitution minute that a site and a newspaper both give goes in; one minute apart,
   the newspaper's minute.** A minute that only the site gives waits. Every such edit still needs its
-  source on the game page. (2026-12-28)
+  source on the game page. (2026-12-28) Later that day, for the 348 minutes still blank after that
+  batch: only Maccabi's own players, and only where the newspaper and an article agree; the
+  opponent's stay blank.
+- **Who came off, came on or was booked: the reports of the time won over the club's current
+  site** in all four games of 2001-05 where they disagreed. Each still went to the owner; bring the
+  next one too, with every source quoted. (2026-12-28)
 
 ## Names and status
 
