@@ -358,6 +358,10 @@ The standings printed after a game, one file per game (`--classification "טבל
 - **Check first:** the tool refuses a name that is already taken. For a better crop, use
   `--replace`.
 - **Not here:** any other cup's table (`טבלת גביע`) stays with its report; the tool refuses it as a table file.
+- **A table printed inside an article** (a box in the report, or places and points in a sentence) stays in the
+  article: one file, classified by the article. Its file page gets `|טבלה בכתבה=כן`, which adds a line there and the
+  category `קטגוריה:כתבות עם טבלת ליגה (<ענף>)`, in all three tagging templates (the maintainer, 2026-12-28).
+  The upload tool does not write it: add it to the file page after the upload. `--replace` keeps it.
 
 ## Volleyball
 
