@@ -154,3 +154,33 @@ def test_a_score_the_other_way_round_is_left_to_a_person():
 ])
 def test_a_number_beside_a_name_is_never_a_full_pass(value, says, status):
     assert field(value, f"הפועל חיפה 30.1.2005 {says}").status == status
+
+
+def test_a_page_stored_in_drawing_order_is_read_like_any_other():
+    page = "<html><p>30.1.2005 םויב הפיח לעופה לע 3-1 החצינ יבכמ</p><p>םיפוצ 13,000 יניעל (רצק) יבכמ לש</p></html>"
+    assert tool.text_of(page) == "מכבי ניצחה 3-1 על הפועל חיפה ביום 30.1.2005 של מכבי (קצר) לעיני 13,000 צופים"
+    assert field("13,000", page).status == tool.OK
+
+
+def test_a_drawn_line_is_turned_whole_across_its_tags_and_source_newlines():
+    page = """<html><p>יבכמ לש קחשמה חוד</p><table><tr><td><b>.66-ה הקדב</b> ןהכ ןועמש
+        תא <font color="blue">ףילחה</font> יול ןד</td></tr></table>רצ<br>west side ultras תריש</html>"""
+    assert tool.text_of(page) == "דוח המשחק של מכבי דן לוי החליף את שמעון כהן בדקה ה-66. צר שירת west side ultras"
+
+
+def _drawn(body: str) -> str:
+    return f"<html><p>יבכמ לש קחשמה חוד</p>{body}</html>"
+
+
+@pytest.mark.parametrize("body, reads", [
+    ("<!-- 13,000 --><p>ףוס</p>", "סוף"),
+    ("<select><option>1</option><option>2</option></select>", "1 2"),
+    ("<pre>הנושאר הרוש\nהינש הרוש</pre>", "שורה ראשונה שורה שניה"),
+    ("<p>ל Euro 2004 תומדקומ</p>", "מוקדמות Euro 2004 ל"),
+])
+def test_what_a_drawn_page_must_not_mix_up(body, reads):
+    assert tool.text_of(_drawn(body)) == f"דוח המשחק של מכבי {reads}"
+
+
+def test_one_word_that_also_reads_backwards_does_not_turn_a_page():
+    assert "הפועל חיפה 3-1" in tool.text_of("<p>תא 12 שורה 5, תא 13, 30.1.2005 הפועל חיפה 3-1</p>")
