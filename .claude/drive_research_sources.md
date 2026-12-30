@@ -142,6 +142,7 @@ text layer is listed below.
 | `החולצה מספר תשע - שייע גלזר`, `הקפטן של הכדורגל הישראלי - אלי פוקס` | biographies of two football players | jpg | no |
 | `חיי סביב הכדור - ג'רי בית הלוי` | football player and coach memoir | PDF (phone scan) | no |
 | `הכתר הראשון.pdf` | the 1964/65 league season told round by round (Hakoah's first title), with the final table and the season's best XI; football | PDF | no |
+| `חוברות סיכום עונה בכדורגל 1955-1965 (מוזיאון הפועל פתח תקווה)/` | nine football season booklets, one per season: 1955 and 1956/57 to 1964/65 (none exists for 1955/56 or 1962/63). Round-by-round text on every top-league game with scorers, minutes, crowds and missed penalties; squads with appearances for 1958/59, 1959/60, 1961/62, 1963/64 and 1964/65; friendlies. See "The season booklets" below | PDF | no (OCR is poor: read the pages) |
 | `ליגת ההתאחדות לכדורגל בתקופת המנדט הבריטי-1930-1948.pdf` | every Mandate-era league, 1930–48, results and tables. Printed page = PDF page. See "The two Mandate-era football books" below | PDF | **yes** |
 | `עומדים בשער ... 1917-1948` | academic history of Mandate-era football | PDF | **yes** |
 | `פרויקט תיעוד ענף הכדורעף - השנים שטרם המיסוד 1932-1956` (+ `.gdoc`) | volleyball before the league, 1932–56 | PDF | **yes** |
@@ -156,6 +157,28 @@ printed page number is also the PDF's page number, and its title there is
 The PDFs marked **yes** above (and the Mandate league book and the 1910–28 article in `קשור למכבי בעקיפין/`) carry text, so `pdftotext <pdf> - | grep`
 searches them. The bidi output scrambles some letters (`מ‪ð‬דט` for מנדט), so search with a
 gap: `מ.{0,3}דט`.
+
+### The season booklets, 1955–1965
+
+From the Hapoel Petah Tikva museum's site (its entry in `maccabipedia_research_sources.md`). Several were
+written by Hadashot HaSport reporters (Israel Paz, Yehiel Arazi), and the text is often close to that
+paper's report, so **a booklet and Hadashot HaSport are one source, not two**. Every league score of
+Maccabi in them agrees with the wiki.
+- **What they are good for:** a minute the wiki has as 0, a missed penalty or a red card it lacks, and telling
+  a free kick (`בעיטת עונשין`) from a penalty (`בעיטת 11`): the wiki had three of these wrong.
+  Look the event up in the papers of the next day. Always include Yedioth (`עמודים בודדים` and `עיתונים מלאים`),
+  whose match reports and boxes give scorers and minutes: it changed the answer on several events that Maariv and
+  Hadashot HaSport had seemed to settle.
+- **Where they are weak:** goal minutes and crowds. Checked against the clips on the game pages, the wiki was
+  right more often than the booklet. The 1956/57 booklet's dates run a day late.
+- **Citing:** the title is the cover's, e.g. `ההכרעה הגורלית (ספר), עמ' 29`, with the printed page number, which
+  is not the PDF's. `upload_newspaper` takes newspapers only, so no page of a booklet goes up as a clip.
+- **Titles:** 1955 `2 נקודות יקרות`, 1956/57 `הפועל תל-אביב - אלוף ישראל`, 1957/58 `המאבק הגדול על 44 הנקודות`, 1958/59
+  `הקרב על כתר האליפות - 1959`, 1959/60 `הנקודה הגורלית`, 1960/61 `הכתר הרביעי`, 1961/62 `ההכרעה הגורלית`,
+  1963/64 `אלוף חדש`, 1964/65 `השבת הגורלית`.
+- **Missing pages:** the museum did not scan every page (1961/62 and 1955 are whole). PDF page 32 of 1959/60
+  is broken in the museum's own file.
+- **Round numbers:** in 1963/64 the booklet counts the league's rounds and the wiki counts Maccabi's games.
 
 ### The two Mandate-era football books
 
