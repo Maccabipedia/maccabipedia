@@ -99,7 +99,8 @@ job; then your answer starts with `coverage | given by an earlier call`.
 
 The caller gives you the `.before_after.jpg` from the upload tool's dry run. Read the image.
 Check it against `.claude/skills/upload-newspaper/rules.md`: all four edges (no cut line of
-text, no neighbouring article), that the piece is about this game on this date, that most of
+text, no neighbouring article), that the piece is about this game on this date (printed more
+than 14 days after it: only by the caption or a source the caller names), that most of
 it is about Maccabi (the opponent's celebration is one case of a piece that is not), and that
 the game stays inside its cap. Verdict per crop, as below.
 

@@ -109,7 +109,8 @@ uv run python -m maccabipediabot.maintenance.papers.upload_newspaper \
 
 1. Give the `wiki-reviewer` agent the `.before_after.jpg` from each dry run: the scan with
    the kept area outlined, with the crop next to it. It checks the crop against `rules.md`
-   and the game it is filed under. Fix what it finds.
+   and the game it is filed under. Fix what it finds. The dry run says `LATE`? Tell the reviewer
+   what proves it is this game: the caption's own words, or another source. No proof, no upload.
 2. A person sees the before/after first only when: you used an override flag
    (`--accept-edge`, `--blanks-read`, `--whole-page-because`; not `--whole-page-because` on a
    crop that is only the Maccabi article, whose size is not the maintainer's question), the

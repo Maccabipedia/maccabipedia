@@ -2,7 +2,8 @@
 import argparse
 import hashlib
 from argparse import Namespace
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 
 import pytest
 from PIL import Image
@@ -467,3 +468,19 @@ def test_the_owners_yes_is_read_from_the_command_line():
 def test_the_command_line_refuses_a_bare_reason_and_a_replace(extra):
     with pytest.raises(SystemExit):
         tool.parse_args([*TABLE_ARGS, *extra])
+
+
+@pytest.mark.parametrize("days_ahead, ok", [(0, True), (1, False)])
+def test_a_publish_date_in_the_future_is_refused(days_ahead, ok):
+    text = f"{date.today() + timedelta(days=days_ahead):%d-%m-%Y}"
+    if ok:
+        assert tool._publish_date(text) == date.today()
+        return
+    with pytest.raises(argparse.ArgumentTypeError, match="future"):
+        tool._publish_date(text)
+
+
+@pytest.mark.parametrize("published, late", [(date(1998, 11, 12), False), (date(1998, 11, 13), True)])
+def test_the_dry_run_points_at_a_clip_printed_late(published, late):
+    clip = replace(CLIP, paper="פנדל", publish_date=published)
+    assert ("published 15 days after the game" in tool.late_note(clip)) == late

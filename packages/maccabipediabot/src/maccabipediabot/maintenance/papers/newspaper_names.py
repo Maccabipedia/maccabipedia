@@ -44,6 +44,8 @@ class Paper:
     ``opponent_press=False`` marks a paper from abroad that is not the opponent's press (a
     Jewish weekly, an English daily printed in Paris or Amman): it is filed under its country
     but takes the game's regular cap, not ``FOREIGN_CAP``.
+    ``prints_old_games`` marks a magazine that prints photos and reports of games long past, so
+    ``MAX_DAYS_AFTER_GAME`` does not hold for it.
     """
     name: str
     country: str = ""
@@ -52,6 +54,7 @@ class Paper:
     issues_folder: str = ""
     not_archived_because: str = ""
     opponent_press: bool = True
+    prints_old_games: bool = False
 
 
 # Every paper the tools know. A new paper is one line here, added on purpose, so a typo
@@ -67,7 +70,8 @@ PAPERS = (
     Paper("הבקר"),
     Paper("חרות"),
     Paper("למרחב"),
-    Paper("פנדל", not_archived_because="its archive (ארכיונים/מגזין פנדל) is by issue number, not by date"),
+    Paper("פנדל", not_archived_because="its archive (ארכיונים/מגזין פנדל) is by issue number, not by date",
+          prints_old_games=True),
     Paper("זמנים"),
     Paper("ספורט ישראל", archive_name=MONTH_FIRST),
     Paper("חדשות"),
@@ -149,6 +153,7 @@ KNOWN_PAPERS = tuple(p.name for p in PAPERS)
 # the opponent's view on every international game (2026-12-22), and it never pushes out an
 # Israeli clip.
 FOREIGN_PAPERS = tuple(p.name for p in PAPERS if p.country and p.opponent_press)
+OLD_GAMES_PAPERS = tuple(p.name for p in PAPERS if p.prints_old_games)
 FOREIGN_CAP = 6
 
 # The values the tagging templates accept.
@@ -371,9 +376,12 @@ def _check_dates(clip: NewspaperClip) -> None:
     if clip.classification == "לקראת משחק" and not -MAX_DAYS_BEFORE_GAME <= days <= 0:
         raise NewspaperClipError(f"a preview must be published on the game day or up to "
                                  f"{MAX_DAYS_BEFORE_GAME} days before it, not {days:+d} days")
-    if clip.classification in ("סיקור משחק", "רגע ממשחק") and not 0 <= days <= MAX_DAYS_AFTER_GAME:
-        raise NewspaperClipError(f"a report must be published on the game day or up to "
-                                 f"{MAX_DAYS_AFTER_GAME} days after it, not {days:+d} days")
+    if clip.classification in ("סיקור משחק", "רגע ממשחק"):
+        if days < 0:
+            raise NewspaperClipError(f"a report can't be published before the game, not {days:+d} days")
+        if days > MAX_DAYS_AFTER_GAME and clip.paper not in OLD_GAMES_PAPERS:
+            raise NewspaperClipError(f"a report must be published on the game day or up to "
+                                     f"{MAX_DAYS_AFTER_GAME} days after it, not {days:+d} days")
     first, last = TABLE_DAYS_AFTER_GAME
     if clip.final_table_because and not clip.is_table:
         raise NewspaperClipError("only a league table can be a season's final table")

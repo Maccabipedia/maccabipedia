@@ -42,7 +42,7 @@ from maccabipediabot.maintenance.papers.newspaper_crop import (
 )
 from maccabipediabot.maintenance.papers.newspaper_names import (
     FOOTBALL_TABLE_FIELD, GAME_CAPS, NO_GAME_PARAM, TEMPLATES, NewspaperClip, NewspaperClipError,
-    NoGameClip, TABLE_NAME_STARTS, TableRound, check_cap, game_cap, is_foreign,
+    MAX_DAYS_AFTER_GAME, NoGameClip, TABLE_NAME_STARTS, TableRound, check_cap, game_cap, is_foreign,
     game_page_title, counted_for_cap, wiki_case,
 )
 from maccabipediabot.maintenance.tickets.ticket_names import Sport
@@ -73,6 +73,22 @@ def _date(text: str) -> date:
         raise argparse.ArgumentTypeError(f"{text!r} is not a DD-MM-YYYY date") from None
 
 
+def _publish_date(text: str) -> date:
+    published = _date(text)
+    if published > date.today():
+        raise argparse.ArgumentTypeError(f"{text} is in the future")
+    return published
+
+
+def late_note(clip: NewspaperClip) -> str:
+    """Shown in the dry run: a wrong year looks like a late clip, and an old photo may show another game."""
+    days = (clip.publish_date - clip.game_date).days
+    if clip.is_table or days <= MAX_DAYS_AFTER_GAME:
+        return ""
+    return (f"LATE:      published {days} days after the game. Is the date right, and does the caption "
+            f"(or another source) say it is this game?")
+
+
 def _owner_yes(text: str) -> str:
     """Who agreed, when and why. A bare reason is refused: it is the session's own, not a yes."""
     match = re.fullmatch(r"[^,:]*[^\W\d][^,:]*, (\d{2}-\d{2}-\d{4}): *\S.*", text.strip())
@@ -93,7 +109,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--sport", required=True, choices=list(_SPORTS))
     p.add_argument("--paper", required=True)
-    p.add_argument("--publish-date", required=True, type=_date, help="DD-MM-YYYY")
+    p.add_argument("--publish-date", required=True, type=_publish_date, help="DD-MM-YYYY")
     p.add_argument("--classification", required=True, help="סיווג, e.g. 'סיקור משחק'")
     p.add_argument("--opponent", help="as in the game page title, without quote marks")
     p.add_argument("--game-date", type=_date, help="DD-MM-YYYY")
@@ -436,6 +452,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.replace and not args.rename_only and rename_target(args.replace, clip, args.rename):
             print(f"rename to: {rename_target(args.replace, clip, args.rename)}  (after the new version)")
         print(file_text(file_name) if args.replace else clip.page_text)
+        if late_note(clip):
+            print(late_note(clip))
         if args.replace and clip.final_table_because:
             print(f"page text becomes:\n{clip.page_text}")
         foreign = is_foreign(clip)

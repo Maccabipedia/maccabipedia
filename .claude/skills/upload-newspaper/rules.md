@@ -417,6 +417,9 @@ files (date first, opponent written `מכבי תל אביב נגד …`; don't c
 They are listed here so a reader knows they exist. Change them in the code and its tests.
 - Preview published 0–7 days before the game; report or photo 0–14 days after it;
   league table 1–7 days after it, a final table any time from the next day (`newspaper_names.py`).
+- The magazine Pendel has no upper limit for a report or a photo: it printed games months and years
+  later (the maintainer, 2027-01-02). The tool can't tell which game a late photo shows, so the
+  caption has to, or another source you name to the reviewer.
 - Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
   redirects too. League tables don't count, in any sport. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
 - Tables: `טבלת ליגה` only; `טבלת גביע` is refused, and so is renaming a football table.
