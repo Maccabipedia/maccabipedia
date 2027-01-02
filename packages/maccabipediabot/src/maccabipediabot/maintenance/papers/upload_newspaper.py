@@ -126,6 +126,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--deleted-name-ok", type=_owner_yes, metavar="WHO, DATE: WHY",
                    help="the name was deleted before and the owner agreed to use it again, e.g. a wrong "
                         "table deleted to make room for the right one: '<who>, DD-MM-YYYY: <why>'")
+    p.add_argument("--over-cap-ok", type=_owner_yes, metavar="WHO, DATE: WHY",
+                   help="the game is at its cap and the owner agreed to add this one clip anyway, e.g. the "
+                        "only one that proves the score: '<who>, DD-MM-YYYY: <why>'")
     p.add_argument("--comment", default="", help="upload summary; a new file has none, a new version a short default")
     p.add_argument("--rename", action="store_true",
                    help="with --replace: rename to the convention name even without an 'עמוד N' suffix")
@@ -137,6 +140,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         p.error("--rename-only needs --replace and no image")
     if args.deleted_name_ok and args.replace:
         p.error("--deleted-name-ok is for a new file; --replace needs a file that exists")
+    if args.over_cap_ok and args.replace:
+        p.error("--over-cap-ok is for a new file; --replace adds none")
     if args.orig and not args.spec:
         p.error("--orig needs --spec")
     if args.image and not args.no_edge_check_because:
@@ -147,7 +152,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         game_only = [flag for flag, value in (("--opponent", args.opponent), ("--game-date", args.game_date),
                                               ("--game-page", args.game_page), ("--tier", args.tier),
                                               ("--rename", args.rename), ("--rename-only", args.rename_only),
-                                              ("--final-table-because", args.final_table_because))
+                                              ("--final-table-because", args.final_table_because),
+                                              ("--over-cap-ok", args.over_cap_ok))
                      if value]
         if game_only:
             p.error(f"--no-game-because has no game: drop {', '.join(game_only)}")
@@ -447,7 +453,8 @@ def main(argv: list[str] | None = None) -> int:
               f"{''.join(chr(10) + '           ' + f for f in linked)}")
         if not args.replace and not clip.is_table and len(existing) >= cap:
             hint = "" if foreign else f" ({args.tier}; ask whether the game is a higher --tier)"
-            print(f"AT CAP:    no room for a new file; a swap needs the maintainer's choice{hint}")
+            print(f"AT CAP:    this makes {len(existing) + 1} on a cap of {cap}, agreed: {args.over_cap_ok}" if args.over_cap_ok
+                  else f"AT CAP:    no room for a new file; a swap needs the maintainer's choice{hint}")
         if not args.replace and file_text(file_name) is not None:
             print(f"EXISTS:    {file_name} is already on the wiki; {taken_hint(clip)}")
         if not (args.orig or args.image):
@@ -652,7 +659,9 @@ def upload_problems(args: argparse.Namespace, clip: NewspaperClip, file_name: st
         try:
             check_cap(existing, 1, args.tier, is_foreign(clip))
         except NewspaperClipError as error:
-            problems.append(str(error))
+            if not args.over_cap_ok:
+                problems.append(f"{error}. If the owner agreed to this clip on top of the cap: "
+                                f"--over-cap-ok '<who>, DD-MM-YYYY: <why>'")
         return problems
     problems = image_problems(args, file_name, image, data)
     problems += check_replace_target(args.replace, game_page, data, clip)

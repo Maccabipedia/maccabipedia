@@ -419,6 +419,7 @@ They are listed here so a reader knows they exist. Change them in the code and i
   league table 1–7 days after it, a final table any time from the next day (`newspaper_names.py`).
 - Cap by `--tier`: regular 3, iconic 6, legendary 9, old-international 10 Israeli newspaper files per game, counting files linked through
   redirects too. League tables don't count, in any sport. The opponent's press (`FOREIGN_PAPERS`) has its own cap of 6.
+  `--over-cap-ok` records the maintainer's yes to one clip on top of the cap; every other check still runs.
 - Tables: `טבלת ליגה` only; `טבלת גביע` is refused, and so is renaming a football table.
 - Whole page: the crop keeps more than 50% of one page (a landscape scan counts as a
   two-page spread), or a finished `--image` is over 4 MP. Either needs

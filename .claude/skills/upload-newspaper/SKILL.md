@@ -37,11 +37,15 @@ doesn't have.
 - **Count** what the game already has, before you crop anything. Run the tool with the
   game params and no image. It prints the game page, the file name it would build, and
   every newspaper already linked against the cap. A game at its cap needs a swap
-  decision from the maintainer, not a new crop.
+  decision from the maintainer, or their yes to one more clip, before a new crop.
 - **Cap by tier** (`--tier`, the maintainer decides): regular **3**, iconic **6**, old-international **10** (any international game before 2000: no need to ask),
   legendary **9**. More candidates than room? Show them to the maintainer as pictures
   and let them choose, or ask whether the game is a higher tier. The opponent's press
   (`FOREIGN_PAPERS`) has its own cap of **6**, outside the tier's.
+  When the owner says yes to one clip on top of the cap (it is the only proof of a value on
+  the page), pass `--over-cap-ok '<who>, DD-MM-YYYY: <why>'` (a role, not a real name). The
+  yes is for that clip only; don't pick a higher tier to make room. If they said it before
+  seeing the crop, show them the before/after (step 5).
 - **League table:** a file of its own, outside the cap
   (`--classification "טבלת ליגה"`; `rules.md`, "League tables").
 - **One image per article.** Anything with its own headline in another area of the
