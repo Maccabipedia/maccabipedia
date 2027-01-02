@@ -142,7 +142,7 @@ Pace for every Wayback source in this file, whatever its section: all sessions o
   - Matching to the wiki: sport5 writes `בית"ר`, `פ"ת`, `ראשל"צ`, `כפ"ס`, and Cargo returns quote marks as `&quot;`: unescape and normalise both sides first, or whole opponents never match.
   - Crawled 2026-12: about 10,400 articles saved. The site from 2007 on (`articles.aspx?docID=N`) was not crawled.
 - JTA archive (Jewish Telegraphic Agency, 1923–): https://www.jta.org/archive — short English cables, a lead below the Hebrew press. A WordPress site: `https://www.jta.org/wp-json/wp/v2/archive?search=<word>&after=1919-01-01T00:00:00&before=1949-01-01T00:00:00&per_page=100` returns posts with their full text (tags: soccer 5592, sports 39623), one polite request every few seconds. Palestine sport is thin and stops around 1935: the 1927 Maccabi Palestine tour of the USA, the 1929 cup, Maccabi TA's coach Pollak in 1935; nothing on the 1936 or 1939 tours. "Maccabee" can be any Maccabi club (often Hasmonean Jerusalem), and a post's date trails the game by days.
-- Pendel magazines: http://www.pendelmag.com/index.html
+- Pendel magazine (youth sports magazine, 1971–1981): https://pendelmag.com/index.html. It gives each issue's date (issues.html and the pages it links to) and serves issues 100–213 and 228 as PDFs at `https://pendelmag.com/pdf/<NNN>.pdf`. All of them are also on the Drive (see the Pendel row in `.claude/drive_research_sources.md`, which says where 228 is), so read from there.
 - HaOlam HaZeh (weekly magazine archive): https://thisworld.online/
 - Children's reading booklets (hpt.co.il): https://www.hpt.co.il/?Reading=1
 - Trove (Australian newspapers — Maccabi tours): https://trove.nla.gov.au/
