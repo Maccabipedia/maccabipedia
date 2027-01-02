@@ -60,6 +60,21 @@ def test_broken_params_are_refused(changes):
         clip(**changes)
 
 
+@pytest.mark.parametrize("classification", ["סיקור משחק", "רגע ממשחק"])
+def test_pendel_may_print_a_game_long_after_it(classification):
+    late = clip(paper="פנדל", publish_date=date(2001, 4, 1), classification=classification)
+    assert late.file_name.startswith(f"פנדל 01-04-2001 {classification}")
+
+
+@pytest.mark.parametrize("changes", [
+    {"publish_date": date(1998, 10, 28)},                                        # before the game
+    {"publish_date": date(1998, 12, 30), "classification": "לקראת משחק"},        # late preview
+])
+def test_pendel_keeps_the_other_date_limits(changes):
+    with pytest.raises(NewspaperClipError, match="days"):
+        clip(paper="פנדל", **changes)
+
+
 def test_quoted_team_is_written_without_quotes():
     assert game_opponents('משחק:17-02-2003 בית"ר ירושלים נגד מכבי תל אביב - ליגת העל') == {"ביתר ירושלים"}
 
@@ -169,6 +184,11 @@ def test_table_runs_one_to_seven_days_after_the_game(published, ok):
         return
     with pytest.raises(NewspaperClipError, match="1-7 days"):
         table(publish_date=date(1990, 10, published))
+
+
+def test_a_late_table_is_refused_in_pendel_too():
+    with pytest.raises(NewspaperClipError, match="1-7 days"):
+        table(paper="פנדל", publish_date=date(1990, 10, 24))
 
 
 def test_a_final_table_may_be_printed_late_but_never_before_the_next_day():
