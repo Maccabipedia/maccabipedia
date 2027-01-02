@@ -61,7 +61,7 @@ def wiki(monkeypatch):
 
 
 def args(**changes):
-    base = dict(replace=None, image=None, tier="regular", whole_page_because="", deleted_name_ok="")
+    base = dict(replace=None, image=None, tier="regular", whole_page_because="", deleted_name_ok="", over_cap_ok="")
     return Namespace(**{**base, **changes})
 
 
@@ -97,6 +97,35 @@ def test_new_upload_over_the_cap_is_refused(wiki):
     problems = tool.upload_problems(args(), CLIP, CLIP.file_name, GAME, ["קובץ:א.jpg", "קובץ:ב.jpg", "קובץ:ג.jpg"],
                                     Image.new("RGB", (800, 600)), DATA)
     assert any("up to 3" in p for p in problems)
+
+
+def test_the_owners_yes_opens_a_full_game_but_no_other_rule(wiki):
+    full = ["קובץ:א.jpg", "קובץ:ב.jpg", "קובץ:ג.jpg"]
+    image = Image.new("RGB", (800, 600))
+    agreed = args(over_cap_ok="the owner, 02-01-2027: the only clip that prints the score")
+    wiki()
+    assert tool.upload_problems(agreed, CLIP, CLIP.file_name, GAME, full, image, DATA) == []
+    wiki(files={CLIP.file_name: TEXT})
+    [problem] = tool.upload_problems(agreed, CLIP, CLIP.file_name, GAME, full, image, DATA)
+    assert "already exists" in problem
+
+
+def test_the_yes_to_go_over_the_cap_is_read_from_the_command_line():
+    yes = "the owner, 02-01-2027: the only clip that prints the score"
+    assert tool.parse_args([*TABLE_ARGS, "--over-cap-ok", yes]).over_cap_ok == yes
+
+
+def test_a_clip_with_no_game_has_no_cap_to_go_over(capsys):
+    with pytest.raises(SystemExit):
+        tool.parse_args([*NO_GAME, "--over-cap-ok", "the owner, 02-01-2027: x"])
+    assert "drop --over-cap-ok" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("extra", [["--over-cap-ok", "it proves the score"],
+                                   ["--over-cap-ok", "the owner, 02-01-2027: x", "--replace", FILE]])
+def test_over_the_cap_needs_a_named_yes_and_a_new_file(extra):
+    with pytest.raises(SystemExit):
+        tool.parse_args([*TABLE_ARGS, *extra])
 
 
 def test_new_upload_refuses_taken_deleted_or_duplicate(wiki):
